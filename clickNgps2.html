@@ -62,6 +62,74 @@
             border-color: #0056b3;
         }
 
+        /* 우측 상단 온라인/오프라인 모드 및 스택 제어 박스 */
+        #network-mode-box {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 10;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            padding: 6px 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            user-select: none;
+        }
+        .mode-row {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        #network-mode-select {
+            width: auto;
+            height: 28px;
+            font-size: 12px;
+            font-weight: bold;
+            padding: 0 6px;
+            border-radius: 5px;
+            border: 1px solid #adb5bd;
+            background-color: #ebfbee;
+            color: #2b8a3e;
+            cursor: pointer;
+        }
+        #network-mode-select.offline {
+            background-color: #fff4e6;
+            color: #d9480f;
+            border-color: #ffa94d;
+        }
+        .stack-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 11px;
+            color: #495057;
+            border-top: 1px solid #f1f3f5;
+            padding-top: 4px;
+        }
+        .btn-mini {
+            width: auto;
+            height: 24px;
+            padding: 0 7px;
+            font-size: 11px;
+            font-weight: bold;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            color: #ffffff;
+            background-color: #1c7ed6;
+        }
+        .btn-mini:active { opacity: 0.85; }
+        .btn-mini.clear {
+            background-color: #868e96;
+            padding: 0 5px;
+        }
+
         #compass-btn {
             position: absolute;
             top: 50%;
@@ -222,6 +290,9 @@
             border-radius: 6px; 
             cursor: pointer;
         }
+        .btn-send.offline-btn {
+            background-color: #d9480f;
+        }
         .btn-send:disabled { background-color: #82c91e; cursor: not-allowed; }
 
         #last-sent-box {
@@ -257,6 +328,22 @@
 <body>
     <div id="map-wrapper">
         <button id="zoom-toggle-btn">🔍 2배 확대 ON/OFF</button>
+
+        <div id="network-mode-box">
+            <div class="mode-row">
+                <span>연결:</span>
+                <select id="network-mode-select" onchange="changeNetworkMode(this.value)">
+                    <option value="online" selected>온라인</option>
+                    <option value="offline">오프라인</option>
+                </select>
+            </div>
+            <div class="stack-row">
+                <span>스택: <b id="stack-count">0</b>건</span>
+                <button type="button" class="btn-mini" onclick="copyOfflineStackAsCSV()">CSV 복사</button>
+                <button type="button" class="btn-mini clear" onclick="clearOfflineStack()" title="오프라인 스택 비우기">비움</button>
+            </div>
+        </div>
+
         <button id="compass-btn" onclick="toggleCompassMode()" title="실시간 시선 방향 및 위치 표시 토글">🧭</button>
         <div id="map"></div>
     </div>
@@ -327,6 +414,130 @@
             const mapWrapper = document.getElementById("map-wrapper");
             const webhookUrl = "https://hook.eu2.make.com/mayg8iuujzutftye9q0ntf6uw91zubi4";
             let lastPayload = null;
+
+            // 온라인 / 오프라인 상태 및 웹앱 자체 오프라인 스택
+            let networkMode = "online"; // "online" | "offline"
+            const STORAGE_KEY = "tree_injection_offline_stack_" + (masterId || "default");
+            let offlineStack = [];
+
+            function loadOfflineStack() {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    offlineStack = saved ? JSON.parse(saved) : [];
+                    if (!Array.isArray(offlineStack)) offlineStack = [];
+                } catch (e) {
+                    offlineStack = [];
+                }
+                updateStackCountUI();
+            }
+
+            function saveOfflineStackToStorage() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(offlineStack));
+                } catch (e) {
+                    console.error("스토리지 저장 오류:", e);
+                }
+                updateStackCountUI();
+            }
+
+            function updateStackCountUI() {
+                const countEl = document.getElementById("stack-count");
+                if (countEl) {
+                    countEl.innerText = offlineStack.length;
+                }
+            }
+
+            window.changeNetworkMode = function(mode) {
+                networkMode = (mode === "offline") ? "offline" : "online";
+                const selectEl = document.getElementById("network-mode-select");
+                const sendBtn = document.getElementById("sendBtn");
+
+                if (networkMode === "offline") {
+                    selectEl.classList.add("offline");
+                    if (!sendBtn.disabled) {
+                        sendBtn.innerText = "저장";
+                        sendBtn.classList.add("offline-btn");
+                    }
+                } else {
+                    selectEl.classList.remove("offline");
+                    if (!sendBtn.disabled) {
+                        sendBtn.innerText = "노션 DB로 전송";
+                        sendBtn.classList.remove("offline-btn");
+                    }
+                }
+            };
+
+            function escapeCSVCell(val) {
+                if (val === null || val === undefined) return "";
+                const str = String(val);
+                if (str.includes('"') || str.includes(",") || str.includes("\n") || str.includes("\r")) {
+                    return '"' + str.replace(/"/g, '""') + '"';
+                }
+                return str;
+            }
+
+            window.copyOfflineStackAsCSV = function() {
+                if (!offlineStack.length) {
+                    alert("복사할 오프라인 스택 데이터가 없습니다.");
+                    return;
+                }
+
+                const headers = ["master_id", "tree_id", "species", "quantity", "lat", "lng", "saved_at"];
+                const rows = offlineStack.map(item => [
+                    escapeCSVCell(item.master_id),
+                    escapeCSVCell(item.tree_id),
+                    escapeCSVCell(item.species),
+                    escapeCSVCell(item.quantity),
+                    escapeCSVCell(item.lat),
+                    escapeCSVCell(item.lng),
+                    escapeCSVCell(item.saved_at || "")
+                ].join(","));
+
+                const csvText = [headers.join(","), ...rows].join("\n");
+
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(csvText)
+                        .then(() => {
+                            alert(`오프라인 스택 ${offlineStack.length}건이 CSV 형식으로 클립보드에 복사되었습니다.\n텍스트 편집기 등에 붙여넣어 .csv 파일로 저장한 뒤 노션에 가져오세요.`);
+                        })
+                        .catch(() => {
+                            fallbackCopyText(csvText);
+                        });
+                } else {
+                    fallbackCopyText(csvText);
+                }
+            };
+
+            function fallbackCopyText(text) {
+                const textarea = document.createElement("textarea");
+                textarea.value = text;
+                textarea.style.position = "fixed";
+                textarea.style.opacity = "0";
+                document.body.appendChild(textarea);
+                textarea.focus();
+                textarea.select();
+                try {
+                    document.execCommand("copy");
+                    alert(`오프라인 스택 ${offlineStack.length}건이 CSV 형식으로 복사되었습니다.`);
+                } catch (err) {
+                    alert("클립보드 복사에 실패했습니다.");
+                }
+                document.body.removeChild(textarea);
+            }
+
+            window.clearOfflineStack = function() {
+                if (!offlineStack.length) {
+                    alert("비울 오프라인 스택 데이터가 없습니다.");
+                    return;
+                }
+                if (confirm(`저장된 오프라인 데이터 ${offlineStack.length}건을 모두 삭제하시겠습니까?`)) {
+                    offlineStack = [];
+                    saveOfflineStackToStorage();
+                    alert("오프라인 스택이 비워졌습니다.");
+                }
+            };
+
+            loadOfflineStack();
 
             function updateMyLocation(lat, lng, heading) {
                 const locPosition = new kakao.maps.LatLng(lat, lng);
@@ -518,6 +729,25 @@
                 }
             });
 
+            // 전송/저장 후 공통 후처리 (마커 생성, 수종 학습, 선택 마커 제거, 폼 초기화)
+            function finalizeAfterSubmit(payload, statusLabel) {
+                createCircleNumberMarker(payload);
+                learnNewOptions(payload.species);
+
+                if (activeMarker) {
+                    activeMarker.setMap(null);
+                    activeMarker = null;
+                }
+
+                updateDisplayBox(payload, true, statusLabel);
+
+                document.getElementById('treeId').value = '';
+                document.getElementById('quantity').value = '';
+                document.getElementById('species').value = '';
+                document.getElementById('coords').value = '';
+                selectedCoords = null;
+            }
+
             window.sendToNotion = function() {
                 const treeId = document.getElementById('treeId').value;
                 const quantity = document.getElementById('quantity').value;
@@ -536,6 +766,19 @@
                     lat: selectedCoords.lat,
                     lng: selectedCoords.lng
                 };
+
+                if (networkMode === "offline") {
+                    const stackItem = {
+                        ...lastPayload,
+                        saved_at: new Date().toISOString()
+                    };
+                    offlineStack.push(stackItem);
+                    saveOfflineStackToStorage();
+
+                    alert(`오프라인 스택에 저장되었습니다! (현재 ${offlineStack.length}건)`);
+                    finalizeAfterSubmit(lastPayload, '[오프라인 저장]');
+                    return;
+                }
 
                 executeFetch(lastPayload);
             };
@@ -557,22 +800,7 @@
                 .then(data => {
                     if (data && data.status === "success") {
                         alert('노션 DB에 정상적으로 데이터가 입력되었습니다!');
-                        
-                        createCircleNumberMarker(payload);
-                        learnNewOptions(payload.species);
-
-                        if (activeMarker) {
-                            activeMarker.setMap(null);
-                            activeMarker = null;
-                        }
-
-                        updateDisplayBox(payload, true, '[저장 성공]');
-
-                        document.getElementById('treeId').value = '';
-                        document.getElementById('quantity').value = '';
-                        document.getElementById('species').value = '';
-                        document.getElementById('coords').value = '';
-                        selectedCoords = null;
+                        finalizeAfterSubmit(payload, '[저장 성공]');
                     } else {
                         throw new Error('노션 DB 입력 처리 실패');
                     }
@@ -583,7 +811,7 @@
                 })
                 .finally(() => {
                     sendBtn.disabled = false;
-                    sendBtn.innerText = "노션 DB로 전송";
+                    sendBtn.innerText = (networkMode === "offline") ? "저장" : "노션 DB로 전송";
                 });
             }
 
