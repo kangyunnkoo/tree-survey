@@ -62,6 +62,63 @@
             border-color: #0056b3;
         }
 
+        /* 좌측 하단: 위치 생성 작업주수 확인 패널 */
+        #work-qty-panel {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            z-index: 10;
+            min-width: 168px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid #ced4da;
+            border-left: 4px solid #2b8a3e;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+            overflow: hidden;
+            user-select: none;
+        }
+        #work-qty-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 5px 9px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+            font-size: 11px;
+            font-weight: bold;
+            color: #343a40;
+            cursor: pointer;
+        }
+        #work-qty-body {
+            padding: 6px 9px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        #work-qty-panel.collapsed #work-qty-body {
+            display: none;
+        }
+        .work-qty-main {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 12px;
+            color: #495057;
+        }
+        .work-qty-number {
+            font-size: 16px;
+            font-weight: 800;
+            color: #2b8a3e;
+        }
+        .work-qty-sub {
+            font-size: 11px;
+            color: #6c757d;
+            display: flex;
+            justify-content: space-between;
+        }
+
         /* 우측 상단 온라인/오프라인 모드 및 스택 제어 박스 */
         #network-mode-box {
             position: absolute;
@@ -425,6 +482,24 @@
     <div id="map-wrapper">
         <button id="zoom-toggle-btn">🔍 2배 확대 ON/OFF</button>
 
+        <!-- 현재까지 위치를 생성한 작업주수 확인 패널 -->
+        <div id="work-qty-panel">
+            <div id="work-qty-header" onclick="toggleWorkQtyPanel()">
+                <span>📊 생성 위치 작업주수</span>
+                <span id="work-qty-toggle-icon">▲</span>
+            </div>
+            <div id="work-qty-body">
+                <div class="work-qty-main">
+                    <span>총 작업주수</span>
+                    <span><b id="created-total-qty" class="work-qty-number">0</b>주</span>
+                </div>
+                <div class="work-qty-sub">
+                    <span>위치 생성 건수</span>
+                    <span><b id="created-marker-count">0</b>개소</span>
+                </div>
+            </div>
+        </div>
+
         <div id="network-mode-box">
             <div class="mode-row">
                 <span>연결:</span>
@@ -522,6 +597,28 @@
             const webhookUrl = "https://hook.eu2.make.com/mayg8iuujzutftye9q0ntf6uw91zubi4";
             let lastPayload = null;
 
+            // 현재까지 위치를 생성한 마커 데이터(번호별 주수 관리)
+            const createdLocationRecords = new Map();
+
+            function refreshCreatedWorkQuantityPanel() {
+                let totalQty = 0;
+                createdLocationRecords.forEach(rec => {
+                    totalQty += (parseInt(rec.quantity, 10) || 0);
+                });
+                const qtyEl = document.getElementById("created-total-qty");
+                const countEl = document.getElementById("created-marker-count");
+                if (qtyEl) qtyEl.textContent = totalQty.toLocaleString();
+                if (countEl) countEl.textContent = createdLocationRecords.size.toLocaleString();
+            }
+
+            window.toggleWorkQtyPanel = function() {
+                const panel = document.getElementById("work-qty-panel");
+                const icon = document.getElementById("work-qty-toggle-icon");
+                if (!panel || !icon) return;
+                panel.classList.toggle("collapsed");
+                icon.textContent = panel.classList.contains("collapsed") ? "▼" : "▲";
+            };
+
             // 번호 자동 생성 상태 관리 (처음 1, 이후 이전 번호 + 1)
             const LAST_NUM_KEY = "tree_injection_last_number_" + (masterId || "default");
             let lastTreeNumber = 0;
@@ -563,6 +660,8 @@
                     overlay.setMap(null);
                     stackBadgeMap.delete(key);
                 }
+                createdLocationRecords.delete(key);
+                refreshCreatedWorkQuantityPanel();
             }
 
             function renderOfflineStackDrawer() {
@@ -686,6 +785,7 @@
                 });
                 updateStackCountUI();
                 renderOfflineStackDrawer();
+                refreshCreatedWorkQuantityPanel();
             }
 
             function saveOfflineStackToStorage() {
@@ -1080,7 +1180,12 @@
             }
 
             function createCircleNumberMarker(payload, isOfflineItem) {
-                removeStackBadge(payload.tree_id);
+                const existingStackBadge = stackBadgeMap.get(String(payload.tree_id));
+                if (existingStackBadge) {
+                    existingStackBadge.setMap(null);
+                    stackBadgeMap.delete(String(payload.tree_id));
+                }
+
                 const position = new kakao.maps.LatLng(payload.lat, payload.lng);
 
                 const content = document.createElement('div');
@@ -1098,6 +1203,12 @@
                 if (isOfflineItem) {
                     stackBadgeMap.set(String(payload.tree_id), customOverlay);
                 }
+
+                createdLocationRecords.set(String(payload.tree_id), {
+                    tree_id: payload.tree_id,
+                    quantity: parseInt(payload.quantity, 10) || 1
+                });
+                refreshCreatedWorkQuantityPanel();
 
                 function handleOverlayClick(e) {
                     if (e) {
