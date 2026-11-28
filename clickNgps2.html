@@ -522,6 +522,34 @@
             const webhookUrl = "https://hook.eu2.make.com/mayg8iuujzutftye9q0ntf6uw91zubi4";
             let lastPayload = null;
 
+            // 번호 자동 생성 상태 관리 (처음 1, 이후 이전 번호 + 1)
+            const LAST_NUM_KEY = "tree_injection_last_number_" + (masterId || "default");
+            let lastTreeNumber = 0;
+
+            function loadLastTreeNumber() {
+                try {
+                    const savedNum = localStorage.getItem(LAST_NUM_KEY);
+                    const parsed = savedNum !== null ? parseInt(savedNum, 10) : 0;
+                    lastTreeNumber = (!isNaN(parsed) && parsed >= 0) ? parsed : 0;
+                } catch (e) {
+                    lastTreeNumber = 0;
+                }
+            }
+
+            function setNextAutoTreeNumber(submittedTreeId) {
+                const num = parseInt(String(submittedTreeId).trim(), 10);
+                if (!isNaN(num) && num >= 1) {
+                    lastTreeNumber = num;
+                    try {
+                        localStorage.setItem(LAST_NUM_KEY, String(lastTreeNumber));
+                    } catch (e) {
+                        console.error("마지막 번호 저장 오류:", e);
+                    }
+                }
+                const nextNum = (lastTreeNumber >= 1) ? (lastTreeNumber + 1) : 1;
+                document.getElementById('treeId').value = String(nextNum);
+            }
+
             // 온라인 / 오프라인 상태 및 웹앱 자체 오프라인 스택
             let networkMode = "online"; // "online" | "offline"
             const STORAGE_KEY = "tree_injection_offline_stack_" + (masterId || "default");
@@ -651,6 +679,10 @@
                     if (typeof item.lat === "number" && typeof item.lng === "number" && !isNaN(item.lat) && !isNaN(item.lng)) {
                         createCircleNumberMarker(item, true);
                     }
+                    const n = parseInt(String(item.tree_id).trim(), 10);
+                    if (!isNaN(n) && n > lastTreeNumber) {
+                        lastTreeNumber = n;
+                    }
                 });
                 updateStackCountUI();
                 renderOfflineStackDrawer();
@@ -766,7 +798,9 @@
                 }
             };
 
+            loadLastTreeNumber();
             loadOfflineStack();
+            setNextAutoTreeNumber(lastTreeNumber > 0 ? lastTreeNumber : null);
 
             function updateMyLocation(lat, lng, heading) {
                 const locPosition = new kakao.maps.LatLng(lat, lng);
@@ -958,7 +992,7 @@
                 }
             });
 
-            // 전송/저장 후 공통 후처리 (마커 생성, 수종 학습, 선택 마커 제거, 폼 초기화)
+            // 전송/저장 후 공통 후처리 (마커 생성, 수종 학습, 선택 마커 제거, 폼 초기화 및 다음 번호 자동 생성)
             function finalizeAfterSubmit(payload, statusLabel, isOfflineItem) {
                 createCircleNumberMarker(payload, !!isOfflineItem);
                 learnNewOptions(payload.species);
@@ -970,15 +1004,16 @@
 
                 updateDisplayBox(payload, true, statusLabel);
 
-                document.getElementById('treeId').value = '';
                 document.getElementById('quantity').value = '';
                 document.getElementById('species').value = '';
                 document.getElementById('coords').value = '';
                 selectedCoords = null;
+
+                setNextAutoTreeNumber(payload.tree_id);
             }
 
             window.sendToNotion = function() {
-                const treeId = document.getElementById('treeId').value;
+                const treeId = document.getElementById('treeId').value.trim();
                 const quantity = document.getElementById('quantity').value;
                 const species = document.getElementById('species').value;
 
