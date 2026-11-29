@@ -10,13 +10,62 @@
   .container { max-width:1100px; margin:0 auto; }
   header { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
   h1 { font-size:1.1rem; margin:0; }
-  #map { width:100%; height:72vh; border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,0.08); }
-  .controls { margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-  .info { background:#fff; padding:10px 12px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.04); display:flex; gap:12px; align-items:center; }
-  button { padding:8px 14px; border-radius:6px; border:0; cursor:pointer; background:#2563eb; color:#fff; font-weight:bold; }
-  input.copybox { border:1px solid #ddd; padding:6px 8px; border-radius:6px; width:260px; }
-  small.note { color:#666; display:block; margin-top:6px; }
-  @media (max-width:720px) { #map { height:56vh; } .info { flex-direction:column; align-items:flex-start; } }
+  #map { width:100%; height:70vh; border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,0.08); }
+  .controls { margin-top:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .info { 
+    background:#fff; 
+    padding:12px 16px; 
+    border-radius:8px; 
+    box-shadow:0 2px 6px rgba(0,0,0,0.04); 
+    display:flex; 
+    gap:20px; 
+    align-items:center; 
+    flex-wrap:wrap;
+  }
+  .coord-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .coord-group label {
+    font-weight: bold;
+    font-size: 0.9rem;
+    min-width: 65px;
+  }
+  input.copybox { 
+    border:1px solid #ddd; 
+    padding:7px 10px; 
+    border-radius:6px; 
+    width:150px; 
+    font-family:monospace;
+    font-size: 0.95rem;
+    background: #fafafa;
+  }
+  button { 
+    padding:7px 14px; 
+    border-radius:6px; 
+    border:0; 
+    cursor:pointer; 
+    background:#2563eb; 
+    color:#fff; 
+    font-weight:bold; 
+    transition: background 0.15s;
+  }
+  button:hover { background:#1d4ed8; }
+  button.copied { background:#16a34a; }
+  .divider {
+    width: 1px;
+    height: 28px;
+    background: #e5e7eb;
+  }
+  small.note { color:#666; display:block; margin-top:8px; }
+  @media (max-width:720px) { 
+    #map { height:55vh; } 
+    .info { flex-direction:column; align-items:stretch; gap:10px; } 
+    .divider { display:none; }
+    .coord-group { justify-content: space-between; }
+    input.copybox { flex: 1; }
+  }
 </style>
 </head>
 <body>
@@ -29,26 +78,28 @@
     <!-- Map 렌더 타겟 -->
     <div id="map"></div>
 
-    <!-- 하단 컨트롤: 선택 좌표 및 복사 -->
+    <!-- 하단 컨트롤: 위도 / 경도 개별 표시 및 복사 -->
     <div class="controls">
       <div class="info">
-        <div>
-          <div><strong>선택 좌표</strong></div>
-          <div id="coords" style="font-family:monospace">-</div>
+        <!-- 위도(Latitude) -->
+        <div class="coord-group">
+          <label for="latInput">위도 (Lat)</label>
+          <input id="latInput" class="copybox" readonly placeholder="-" />
+          <button id="copyLatBtn" type="button" title="위도 복사">위도 복사</button>
         </div>
 
-        <div>
-          <label for="copyInput"><small>복사(클릭으로 복사)</small></label><br>
-          <input id="copyInput" class="copybox" readonly />
-        </div>
+        <div class="divider"></div>
 
-        <div>
-          <button id="copyBtn" type="button" title="클립보드로 좌표 복사">복사</button>
+        <!-- 경도(Longitude) -->
+        <div class="coord-group">
+          <label for="lngInput">경도 (Lng)</label>
+          <input id="lngInput" class="copybox" readonly placeholder="-" />
+          <button id="copyLngBtn" type="button" title="경도 복사">경도 복사</button>
         </div>
       </div>
     </div>
 
-    <p class="note">사용법: centerLat/centerLng나 address가 전달되지 않으면 기본 중앙(서울)이 로드됩니다. 지도를 클릭해 좌표를 고른 뒤 복사 버튼을 눌러 사용하세요.</p>
+    <p class="note">사용법: centerLat/centerLng나 address가 전달되지 않으면 기본 중앙(서울)이 로드됩니다. 지도를 클릭해 좌표를 고른 뒤 각각의 복사 버튼을 눌러 사용하세요.</p>
   </div>
 
   <!-- 카카오맵 JS SDK: 'libraries=services' 포함(좌표 변환/주소 검색 등) -->
@@ -56,13 +107,6 @@
 
   <script>
   (function(){
-    // ========== 설정 ==========
-    // URL 파라미터:
-    //  - centerLat=<위도>, centerLng=<경도> (선택, 둘 다 유효할 때 우선 적용)
-    //  - address=<주소 문자열> (url-encoded)
-    //  - level=<map level> (선택, 기본 3)
-    // ==========================
-
     const params = new URLSearchParams(location.search);
     const rawCenterLat = params.get('centerLat');
     const rawCenterLng = params.get('centerLng');
@@ -71,22 +115,23 @@
     const hasCustomCenter = Number.isFinite(parsedCenterLat) && Number.isFinite(parsedCenterLng);
 
     const address = params.get('address') ? decodeURIComponent(params.get('address')) : null;
-    const requestedLevel = parseInt(params.get('level')) || 3; // 권장 2~3
+    const requestedLevel = parseInt(params.get('level')) || 3;
     const clampedLevel = Math.max(1, Math.min(8, requestedLevel));
 
-    // DOM
+    // DOM 요소
     const mapDiv = document.getElementById('map');
-    const coordsEl = document.getElementById('coords');
-    const copyInput = document.getElementById('copyInput');
-    const copyBtn = document.getElementById('copyBtn');
+    const latInput = document.getElementById('latInput');
+    const lngInput = document.getElementById('lngInput');
+    const copyLatBtn = document.getElementById('copyLatBtn');
+    const copyLngBtn = document.getElementById('copyLngBtn');
 
-    // 기본 중심(서울 중간) — centerLat/Lng 및 address 없을 때 사용
+    // 기본 중심(서울 중간)
     const DEFAULT_CENTER = new kakao.maps.LatLng(37.566536, 126.977966);
     const initialCenter = hasCustomCenter
       ? new kakao.maps.LatLng(parsedCenterLat, parsedCenterLng)
       : DEFAULT_CENTER;
 
-    // 지도 옵션
+    // 지도 옵션 및 생성
     const mapOptions = { center: initialCenter, level: clampedLevel, draggable: true };
     const map = new kakao.maps.Map(mapDiv, mapOptions);
 
@@ -101,8 +146,10 @@
     function setCoords(lat, lng, shouldMoveCenter = true) {
       const latf = Number(lat).toFixed(7);
       const lngf = Number(lng).toFixed(7);
-      coordsEl.textContent = `${latf}, ${lngf}`;
-      copyInput.value = `${latf},${lngf}`;
+      
+      latInput.value = latf;
+      lngInput.value = lngf;
+
       const targetLatLng = new kakao.maps.LatLng(lat, lng);
       marker.setPosition(targetLatLng);
       if (shouldMoveCenter) {
@@ -111,12 +158,31 @@
       }
     }
 
-    // 1) centerLat, centerLng가 있으면 우선 중심 지정, 없으면 address -> geocode, 둘 다 없으면 기본 중심
+    // 공통 클립보드 복사 함수
+    async function copyToClipboard(inputEl, btnEl, defaultText) {
+      const txt = inputEl.value;
+      if (!txt) {
+        alert('먼저 지도를 클릭해 좌표를 선택하세요.');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(txt);
+      } catch (e) {
+        inputEl.select();
+        document.execCommand('copy');
+      }
+      btnEl.textContent = '복사됨 ✓';
+      btnEl.classList.add('copied');
+      setTimeout(() => {
+        btnEl.textContent = defaultText;
+        btnEl.classList.remove('copied');
+      }, 1200);
+    }
+
+    // 1) 초기 좌표 설정
     if (hasCustomCenter) {
       setCoords(parsedCenterLat, parsedCenterLng, true);
     } else if (address) {
-      console.log('주소 파라미터:', address);
-
       geocoder.addressSearch(address, function(result, status) {
         if (status === kakao.maps.services.Status.OK && result && result[0]) {
           const y = parseFloat(result[0].y);
@@ -134,26 +200,12 @@
     // 2) 지도 클릭 시 좌표 선택
     kakao.maps.event.addListener(map, 'click', function(mouseEvent) {
       const latlng = mouseEvent.latLng;
-      const lat = latlng.getLat();
-      const lng = latlng.getLng();
-      setCoords(lat, lng, false);
+      setCoords(latlng.getLat(), latlng.getLng(), false);
     });
 
-    // 3) 복사 버튼: 클립보드에 'lat,lng' 복사
-    copyBtn.addEventListener('click', async () => {
-      const txt = copyInput.value;
-      if (!txt) { alert('먼저 좌표를 선택하세요.'); return; }
-      try {
-        await navigator.clipboard.writeText(txt);
-        copyBtn.textContent = '복사됨 ✓';
-        setTimeout(() => copyBtn.textContent = '복사', 1200);
-      } catch (e) {
-        copyInput.select();
-        document.execCommand('copy');
-        copyBtn.textContent = '복사됨 ✓';
-        setTimeout(() => copyBtn.textContent = '복사', 1200);
-      }
-    });
+    // 3) 개별 복사 버튼 이벤트 연결
+    copyLatBtn.addEventListener('click', () => copyToClipboard(latInput, copyLatBtn, '위도 복사'));
+    copyLngBtn.addEventListener('click', () => copyToClipboard(lngInput, copyLngBtn, '경도 복사'));
   })();
   </script>
 </body>
