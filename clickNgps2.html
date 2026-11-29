@@ -704,7 +704,7 @@
 
                     const textEl = document.createElement("div");
                     textEl.className = "stack-item-text";
-                    textEl.textContent = `${index + 1}. No.${item.tree_id} (${item.species || "-"}/${item.quantity})`;
+                    textEl.textContent = `${index + 1}. No.${item.tree_id} (${item.species || "-"}/${item.quantity}주)`;
                     textEl.title = "눌러서 폼으로 불러와 수정";
                     textEl.addEventListener("click", () => editOfflineStackItem(index));
 
@@ -1222,7 +1222,7 @@
 
                 const qtyLabel = document.createElement('span');
                 qtyLabel.className = 'tree-qty-label';
-                qtyLabel.innerText = `(${qtyVal}주)`;
+                qtyLabel.innerText = `(${qtyVal})`;
 
                 wrap.appendChild(circle);
                 wrap.appendChild(qtyLabel);
