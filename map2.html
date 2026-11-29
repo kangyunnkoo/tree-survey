@@ -130,7 +130,7 @@
             left: 10px;
             bottom: 10px;
             z-index: 15;
-            width: 310px;
+            width: 315px;
             max-width: calc(100vw - 115px);
             max-height: 230px;
             background: #ffffff;
@@ -145,12 +145,28 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 6px;
             font-size: 12px;
             font-weight: bold;
             color: #1e293b;
             padding-bottom: 6px;
             margin-bottom: 6px;
             border-bottom: 1px solid #e2e8f0;
+        }
+        .stack-drawer-actions {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .btn-clear-all {
+            background: #fef2f2;
+            color: #b91c1c;
+            border: 1px solid #fca5a5;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
         }
         .stack-item-row {
             display: flex;
@@ -431,11 +447,14 @@
             </div>
         </div>
 
-        <!-- 스택 목록 확인 및 수정/삭제 창 -->
+        <!-- 스택 목록 확인 및 수정/삭제/비우기 창 -->
         <div id="stack-list-drawer">
             <div class="stack-drawer-header">
                 <span>스택 데이터 목록</span>
-                <button type="button" class="btn-row-del" onclick="toggleStackDrawer(false)">닫기</button>
+                <div class="stack-drawer-actions">
+                    <button type="button" class="btn-clear-all" onclick="clearSendStack()">스택 비우기</button>
+                    <button type="button" class="btn-row-del" onclick="toggleStackDrawer(false)">닫기</button>
+                </div>
             </div>
             <div id="stack-list-items"></div>
         </div>
@@ -505,7 +524,7 @@
         // 마커 초기 조회용 웹훅 URL (action=load)
         const webhookUrl = "https://hook.eu2.make.com/w53mbrle7l602lux6nfjb9o0qq66c7yi";
 
-        // 웹앱 자체 스택 관리
+        // 웹앱 자체 스택 관리 (완료=적재/갱신, 취소=스택에서 삭제)
         const STACK_STORAGE_KEY = "tree_work_send_stack_" + (masterId || "default");
         let sendStack = [];
 
@@ -513,7 +532,7 @@
             try {
                 const raw = localStorage.getItem(STACK_STORAGE_KEY);
                 const parsed = raw ? JSON.parse(raw) : [];
-                sendStack = Array.isArray(parsed) ? parsed : [];
+                sendStack = Array.isArray(parsed) ? parsed.filter(item => Boolean(item.finished)) : [];
             } catch (e) {
                 sendStack = [];
             }
@@ -538,18 +557,26 @@
             }
         }
 
-        function pushToSendStack(payload) {
-            const existingIdx = sendStack.findIndex(
-                item => String(item.tree_id).trim() === String(payload.tree_id).trim()
-            );
-            const entry = {
-                ...payload,
-                saved_at: new Date().toISOString()
-            };
-            if (existingIdx !== -1) {
-                sendStack[existingIdx] = entry;
+        function syncSendStackByPayload(payload) {
+            const targetKey = String(payload.tree_id).trim();
+            if (payload.finished) {
+                const existingIdx = sendStack.findIndex(
+                    item => String(item.tree_id).trim() === targetKey
+                );
+                const entry = {
+                    ...payload,
+                    finished: true,
+                    saved_at: new Date().toISOString()
+                };
+                if (existingIdx !== -1) {
+                    sendStack[existingIdx] = entry;
+                } else {
+                    sendStack.push(entry);
+                }
             } else {
-                sendStack.push(entry);
+                sendStack = sendStack.filter(
+                    item => String(item.tree_id).trim() !== targetKey
+                );
             }
             persistSendStack();
         }
@@ -604,6 +631,41 @@
             });
         }
 
+        window.clearSendStack = function() {
+            if (!sendStack.length) {
+                alert("스택에 쌓인 데이터가 없습니다.");
+                return;
+            }
+            if (!confirm(`스택에 쌓인 ${sendStack.length}건을 모두 비우시겠습니까?`)) {
+                return;
+            }
+
+            const clearedIds = new Set(sendStack.map(item => String(item.tree_id).trim()));
+            sendStack = [];
+            persistSendStack();
+
+            markerList.forEach(item => {
+                if (clearedIds.has(String(item.no).trim())) {
+                    item.finished = false;
+                    if (typeof item.baseQuantity === "number") {
+                        item.quantity = item.baseQuantity;
+                    }
+                    if (String(document.getElementById("treeId").value).trim() === String(item.no).trim()) {
+                        document.getElementById("quantity").value = item.quantity;
+                        syncFormByFinishedState(item.finished);
+                    }
+                }
+            });
+
+            stopBlinking();
+            updateMarkersDisplay(isZoomed2X);
+            updateQuantitySummary();
+
+            const { remainingQty } = getQuantityStats();
+            setStatusBanner(`스택 전체 비우기 완료 · 잔여 ${remainingQty.toLocaleString()}주`, "normal");
+            playBeep("cancel");
+        };
+
         window.toggleStackDrawer = function(forceOpen) {
             if (typeof forceOpen === "boolean") {
                 isStackDrawerOpen = forceOpen;
@@ -635,7 +697,6 @@
             document.getElementById("species").value = item.species || "-";
             document.getElementById("quantity").value = item.quantity;
 
-            // 수정 불러오기 시 해당 항목의 현재 상태를 폼에 반영
             const sendBtn = document.getElementById("sendBtn");
             const finishedInput = document.getElementById("finished");
             if (item.finished) {
@@ -657,7 +718,6 @@
             const removed = sendStack.splice(index, 1)[0];
             persistSendStack();
 
-            // 동일 번호의 다른 스택 항목이 남아있다면 그 상태로 동기화, 없으면 기본 false로 복원
             const remainingSame = [...sendStack].reverse().find(
                 it => String(it.tree_id).trim() === String(removed.tree_id).trim()
             );
@@ -666,6 +726,8 @@
                 markerItem.finished = remainingSame ? Boolean(remainingSame.finished) : false;
                 if (remainingSame && remainingSame.quantity) {
                     markerItem.quantity = remainingSame.quantity;
+                } else if (typeof markerItem.baseQuantity === "number") {
+                    markerItem.quantity = markerItem.baseQuantity;
                 }
                 if (String(document.getElementById("treeId").value).trim() === String(markerItem.no).trim()) {
                     document.getElementById("quantity").value = markerItem.quantity;
@@ -1121,6 +1183,7 @@
                 const item = {
                     no: row.no,
                     quantity: resolvedQty,
+                    baseQuantity: row.quantity,
                     species: row.species,
                     finished: resolvedFinished,
                     lat: row.lat,
@@ -1139,7 +1202,7 @@
         }
 
         // -------------------------------------------------------------
-        // 8. 스택 저장 및 기존 후처리 과정 (노션 웹훅 전송 없음)
+        // 8. 스택 저장/삭제 및 기존 후처리 과정
         // -------------------------------------------------------------
         function applyPostSendState(payload, options = {}) {
             const { boxTitleOverride = null, statusPrefix = "" } = options;
@@ -1171,7 +1234,7 @@
             } else {
                 const statusMsg = `${statusPrefix}No.${payload.tree_id} ${actionLabel} · 잔여 ${remainingQty.toLocaleString()}주${stackSuffix}`;
                 setStatusBanner(statusMsg, 'success');
-                updateDisplayBox(payload, true, boxTitleOverride || `[스택 저장 · ${actionLabel}]`);
+                updateDisplayBox(payload, true, boxTitleOverride || (payload.finished ? `[스택 저장 · 완료]` : `[스택 삭제 · 취소]`));
                 playBeep(payload.finished ? 'success' : 'cancel');
             }
         }
@@ -1212,7 +1275,7 @@
                 lng: targetItem ? targetItem.lng : null
             };
 
-            pushToSendStack(lastPayload);
+            syncSendStackByPayload(lastPayload);
             applyPostSendState(lastPayload);
         };
 
@@ -1244,7 +1307,7 @@
                 alert('재저장할 최근 정보가 없습니다.');
                 return;
             }
-            pushToSendStack(lastPayload);
+            syncSendStackByPayload(lastPayload);
             applyPostSendState(lastPayload, { boxTitleOverride: '[재저장 완료]' });
         };
 
@@ -1495,7 +1558,7 @@
 
             populateFormOnly(found);
             document.getElementById('finished').value = finishedState ? "true" : "false";
-            setStatusBanner(`"${rawTranscript}" 인식 → ${found.no}번 ${actionName} 스택 저장 중...`, 'normal');
+            setStatusBanner(`"${rawTranscript}" 인식 → ${found.no}번 ${actionName} 스택 처리 중...`, 'normal');
 
             sendToNotion({
                 treeId: found.no,
@@ -1545,7 +1608,7 @@
                     return;
                 }
                 document.getElementById('finished').value = "false";
-                setStatusBanner(`"${transcript}" 인식 → No.${currentTreeId} 취소 스택 저장 중...`, 'normal');
+                setStatusBanner(`"${transcript}" 인식 → No.${currentTreeId} 취소 스택 삭제 중...`, 'normal');
                 sendToNotion({ finished: false });
                 return;
             }
