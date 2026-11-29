@@ -704,7 +704,7 @@
 
                     const textEl = document.createElement("div");
                     textEl.className = "stack-item-text";
-                    textEl.textContent = `${index + 1}. No.${item.tree_id} (${item.species || "-"}/${item.quantity}주)`;
+                    textEl.textContent = `${index + 1}. No.${item.tree_id} (${item.species || "-"}/${item.quantity})`;
                     textEl.title = "눌러서 폼으로 불러와 수정";
                     textEl.addEventListener("click", () => editOfflineStackItem(index));
 
