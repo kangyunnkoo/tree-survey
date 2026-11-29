@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>수목 위치도 및 노션 전송</title>
+    <title>수목 위치도 및 작업 저장</title>
     <style>
         html, body { 
             margin: 0; 
@@ -123,6 +123,94 @@
             color: #d32f2f;
         }
 
+        /* 스택 목록 팝오버 */
+        #stack-list-drawer {
+            display: none;
+            position: absolute;
+            left: 10px;
+            bottom: 10px;
+            z-index: 15;
+            width: 310px;
+            max-width: calc(100vw - 115px);
+            max-height: 230px;
+            background: #ffffff;
+            border: 1px solid #94a3b8;
+            border-radius: 8px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+            padding: 8px;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+        .stack-drawer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            font-weight: bold;
+            color: #1e293b;
+            padding-bottom: 6px;
+            margin-bottom: 6px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .stack-item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 7px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            margin-bottom: 5px;
+            font-size: 11px;
+        }
+        .stack-item-row:last-child {
+            margin-bottom: 0;
+        }
+        .stack-item-text {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            cursor: pointer;
+            color: #0f172a;
+        }
+        .stack-item-text:hover {
+            color: #0d47a1;
+            text-decoration: underline;
+        }
+        .stack-item-actions {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .btn-row-edit {
+            background: #dbeafe;
+            color: #1d4ed8;
+            border: 1px solid #93c5fd;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn-row-del {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fca5a5;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .stack-empty-text {
+            font-size: 11px;
+            color: #64748b;
+            text-align: center;
+            padding: 12px 0;
+        }
+
         /* 하단 입력 패널 (항상 열려 있고 내용에 따라 높이 유동 조절) */
         #panel {
             width: 100%;
@@ -169,6 +257,11 @@
             cursor: pointer;
             white-space: nowrap;
             flex-shrink: 0;
+        }
+        .bar-btn.stack-btn {
+            background: #e0f2fe;
+            color: #0369a1;
+            border-color: #7dd3fc;
         }
         .bar-btn.listening {
             background: #dc2626;
@@ -276,7 +369,7 @@
         }
         .btn-send:disabled { background-color: #90caf9 !important; cursor: not-allowed; }
 
-        /* 최근 전송 내용 표시 영역 */
+        /* 최근 저장 내용 표시 영역 */
         #last-sent-box {
             min-height: 36px;
             padding: 8px 10px;
@@ -337,13 +430,24 @@
                 </span>
             </div>
         </div>
+
+        <!-- 스택 목록 확인 및 수정/삭제 창 -->
+        <div id="stack-list-drawer">
+            <div class="stack-drawer-header">
+                <span>스택 데이터 목록</span>
+                <button type="button" class="btn-row-del" onclick="toggleStackDrawer(false)">닫기</button>
+            </div>
+            <div id="stack-list-items"></div>
+        </div>
+
         <div id="map"></div>
     </div>
 
     <!-- 하단 입력 폼 패널 (항상 열려 있음) -->
     <div id="panel">
         <div id="panel-header-bar">
-            <span class="header-title-text">🌳 작업·노션 전송</span>
+            <span class="header-title-text">🌳 작업 스택 저장</span>
+            <button id="stack-list-btn" class="bar-btn stack-btn" type="button" onclick="toggleStackDrawer()">📋 스택 (<span id="stack-count">0</span>)</button>
             <button id="test-voice-btn" class="bar-btn" type="button" onclick="testBeepAlert()">🔔 비프테스트</button>
             <button id="mute-btn" class="bar-btn" type="button" onclick="toggleMuteAlert()">🔊 알림 ON</button>
             <button id="voice-btn" class="bar-btn" type="button" onclick="toggleVoiceRecognition()">🎙️ 음성 OFF</button>
@@ -354,23 +458,23 @@
                 <strong>🎙️ 상태:</strong> <span id="voice-status-text">대기 중 ("15번 시작", "완료", "14번 완료", "14번 취소")</span>
             </div>
 
-            <!-- 화면 크기에 따라 유동적으로 줄바꿈되는 입력 및 전송 영역 -->
+            <!-- 화면 크기에 따라 유동적으로 줄바꿈되는 입력 및 저장 영역 -->
             <div class="input-row-inline">
                 <input type="text" id="treeId" class="field-no" readonly placeholder="번호">
                 <input type="text" id="species" class="field-species" readonly placeholder="수종">
                 <input type="number" id="quantity" class="field-qty" placeholder="주수">
-                <!-- finished 상태를 담는 숨은 필드 (전송할 목표 상태) -->
+                <!-- finished 상태를 담는 숨은 필드 (저장할 목표 상태) -->
                 <input type="hidden" id="finished" value="false">
-                <button id="sendBtn" class="btn-send" onclick="sendToNotion()">완료</button>
+                <button id="sendBtn" class="btn-send" onclick="sendToNotion()">저장</button>
             </div>
 
             <div id="last-sent-box">
                 <div class="last-sent-header">
                     <div class="last-sent-text">
-                        <strong id="status-title" style="color: #2b8a3e;">[전송 상태]</strong>
+                        <strong id="status-title" style="color: #2b8a3e;">[저장 상태]</strong>
                         <span id="last-sent-info">-</span>
                     </div>
-                    <button class="btn-resend" onclick="resendToNotion()">↻ 재전송</button>
+                    <button class="btn-resend" onclick="resendToNotion()">↻ 재저장</button>
                 </div>
             </div>
         </div>
@@ -396,9 +500,188 @@
 
         const markerList = [];
         let lastPayload = null;
+        let isStackDrawerOpen = false;
 
-        // 단일 Make 웹훅 URL (조회: action=load / 전송: action=update)
+        // 마커 초기 조회용 웹훅 URL (action=load)
         const webhookUrl = "https://hook.eu2.make.com/w53mbrle7l602lux6nfjb9o0qq66c7yi";
+
+        // 웹앱 자체 스택 관리
+        const STACK_STORAGE_KEY = "tree_work_send_stack_" + (masterId || "default");
+        let sendStack = [];
+
+        function loadSendStack() {
+            try {
+                const raw = localStorage.getItem(STACK_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                sendStack = Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                sendStack = [];
+            }
+            updateStackUI();
+            renderStackDrawer();
+        }
+
+        function persistSendStack() {
+            try {
+                localStorage.setItem(STACK_STORAGE_KEY, JSON.stringify(sendStack));
+            } catch (e) {
+                console.error("스택 저장 실패:", e);
+            }
+            updateStackUI();
+            renderStackDrawer();
+        }
+
+        function updateStackUI() {
+            const countEl = document.getElementById("stack-count");
+            if (countEl) {
+                countEl.textContent = String(sendStack.length);
+            }
+        }
+
+        function pushToSendStack(payload) {
+            const existingIdx = sendStack.findIndex(
+                item => String(item.tree_id).trim() === String(payload.tree_id).trim()
+            );
+            const entry = {
+                ...payload,
+                saved_at: new Date().toISOString()
+            };
+            if (existingIdx !== -1) {
+                sendStack[existingIdx] = entry;
+            } else {
+                sendStack.push(entry);
+            }
+            persistSendStack();
+        }
+
+        function renderStackDrawer() {
+            const listEl = document.getElementById("stack-list-items");
+            if (!listEl) return;
+
+            if (!sendStack.length) {
+                listEl.innerHTML = '<div class="stack-empty-text">스택에 쌓인 데이터가 없습니다.</div>';
+                return;
+            }
+
+            listEl.innerHTML = "";
+            sendStack.forEach((item, index) => {
+                const row = document.createElement("div");
+                row.className = "stack-item-row";
+
+                const statusLabel = item.finished ? "완료" : "취소";
+                const textEl = document.createElement("div");
+                textEl.className = "stack-item-text";
+                textEl.textContent = `${index + 1}. No.${item.tree_id} · ${item.species || "-"} · ${item.quantity}주 (${statusLabel})`;
+                textEl.title = "눌러서 폼으로 불러와 수정";
+                textEl.addEventListener("click", () => editStackItem(index));
+
+                const actionsEl = document.createElement("div");
+                actionsEl.className = "stack-item-actions";
+
+                const editBtn = document.createElement("button");
+                editBtn.type = "button";
+                editBtn.className = "btn-row-edit";
+                editBtn.textContent = "수정";
+                editBtn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    editStackItem(index);
+                });
+
+                const delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.className = "btn-row-del";
+                delBtn.textContent = "삭제";
+                delBtn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    deleteStackItem(index);
+                });
+
+                actionsEl.appendChild(editBtn);
+                actionsEl.appendChild(delBtn);
+                row.appendChild(textEl);
+                row.appendChild(actionsEl);
+                listEl.appendChild(row);
+            });
+        }
+
+        window.toggleStackDrawer = function(forceOpen) {
+            if (typeof forceOpen === "boolean") {
+                isStackDrawerOpen = forceOpen;
+            } else {
+                isStackDrawerOpen = !isStackDrawerOpen;
+            }
+            const drawer = document.getElementById("stack-list-drawer");
+            if (drawer) {
+                drawer.style.display = isStackDrawerOpen ? "block" : "none";
+            }
+            if (isStackDrawerOpen) {
+                renderStackDrawer();
+            }
+        };
+
+        window.editStackItem = function(index) {
+            if (index < 0 || index >= sendStack.length) return;
+            const item = sendStack[index];
+
+            sendStack.splice(index, 1);
+            persistSendStack();
+
+            const targetMarkerItem = markerList.find(m => String(m.no).trim() === String(item.tree_id).trim());
+            if (targetMarkerItem) {
+                selectMarkerByItem(targetMarkerItem);
+            }
+
+            document.getElementById("treeId").value = item.tree_id;
+            document.getElementById("species").value = item.species || "-";
+            document.getElementById("quantity").value = item.quantity;
+
+            // 수정 불러오기 시 해당 항목의 현재 상태를 폼에 반영
+            const sendBtn = document.getElementById("sendBtn");
+            const finishedInput = document.getElementById("finished");
+            if (item.finished) {
+                sendBtn.innerText = "완료";
+                sendBtn.style.backgroundColor = "#0d47a1";
+                finishedInput.value = "true";
+            } else {
+                sendBtn.innerText = "취소";
+                sendBtn.style.backgroundColor = "#d32f2f";
+                finishedInput.value = "false";
+            }
+
+            setStatusBanner(`No.${item.tree_id} 스택 항목을 폼으로 불러왔습니다. 수정 후 [저장]을 눌러주세요.`, "normal");
+            updateDisplayBox(item, true, `[No.${item.tree_id} 수정 불러오기]`);
+        };
+
+        window.deleteStackItem = function(index) {
+            if (index < 0 || index >= sendStack.length) return;
+            const removed = sendStack.splice(index, 1)[0];
+            persistSendStack();
+
+            // 동일 번호의 다른 스택 항목이 남아있다면 그 상태로 동기화, 없으면 기본 false로 복원
+            const remainingSame = [...sendStack].reverse().find(
+                it => String(it.tree_id).trim() === String(removed.tree_id).trim()
+            );
+            const markerItem = markerList.find(m => String(m.no).trim() === String(removed.tree_id).trim());
+            if (markerItem) {
+                markerItem.finished = remainingSame ? Boolean(remainingSame.finished) : false;
+                if (remainingSame && remainingSame.quantity) {
+                    markerItem.quantity = remainingSame.quantity;
+                }
+                if (String(document.getElementById("treeId").value).trim() === String(markerItem.no).trim()) {
+                    document.getElementById("quantity").value = markerItem.quantity;
+                    syncFormByFinishedState(markerItem.finished);
+                }
+            }
+
+            stopBlinking();
+            updateMarkersDisplay(isZoomed2X);
+            updateQuantitySummary();
+
+            const { remainingQty } = getQuantityStats();
+            setStatusBanner(`No.${removed.tree_id} 스택 항목 삭제 · 잔여 ${remainingQty.toLocaleString()}주`, "normal");
+            updateDisplayBox(removed, true, `[No.${removed.tree_id} 스택 삭제]`);
+            playBeep("cancel");
+        };
 
         // 깜빡임(Blink) 상태 관리 변수
         let activeBlinkItem = null; 
@@ -755,7 +1038,7 @@
                 sendBtn.style.backgroundColor = "#d32f2f";
                 finishedInput.value = "false";
             } else {
-                sendBtn.innerText = "완료";
+                sendBtn.innerText = "저장";
                 sendBtn.style.backgroundColor = "#0d47a1";
                 finishedInput.value = "true";
             }
@@ -820,9 +1103,15 @@
 
             data.forEach((row) => {
                 if (isNaN(row.lat) || isNaN(row.lng)) return;
+
+                const stackedForNo = [...sendStack].reverse().find(
+                    st => String(st.tree_id).trim() === String(row.no).trim()
+                );
+                const resolvedFinished = stackedForNo ? Boolean(stackedForNo.finished) : row.finished;
+                const resolvedQty = stackedForNo && stackedForNo.quantity ? stackedForNo.quantity : row.quantity;
                 
-                const defaultBg = row.finished ? "#d32f2f" : "#0d47a1";
-                const markerImage = createNumberMarker(row.no, row.quantity, defaultBg, isZoomed2X);
+                const defaultBg = resolvedFinished ? "#d32f2f" : "#0d47a1";
+                const markerImage = createNumberMarker(row.no, resolvedQty, defaultBg, isZoomed2X);
                 const marker = new kakao.maps.Marker({
                     position: new kakao.maps.LatLng(row.lat, row.lng),
                     image: markerImage,
@@ -831,9 +1120,9 @@
 
                 const item = {
                     no: row.no,
-                    quantity: row.quantity,
+                    quantity: resolvedQty,
                     species: row.species,
-                    finished: row.finished,
+                    finished: resolvedFinished,
                     lat: row.lat,
                     lng: row.lng,
                     marker: marker,
@@ -850,8 +1139,43 @@
         }
 
         // -------------------------------------------------------------
-        // 8. 노션 전송 및 재전송 처리 (단일 웹훅 action=update 사용)
+        // 8. 스택 저장 및 기존 후처리 과정 (노션 웹훅 전송 없음)
         // -------------------------------------------------------------
+        function applyPostSendState(payload, options = {}) {
+            const { boxTitleOverride = null, statusPrefix = "" } = options;
+            const actionLabel = payload.finished ? "완료" : "취소";
+
+            const target = markerList.find(item => String(item.no).trim() === String(payload.tree_id).trim());
+            if (target) {
+                target.finished = payload.finished;
+                target.quantity = payload.quantity;
+            }
+
+            if (String(document.getElementById('treeId').value).trim() === String(payload.tree_id).trim()) {
+                document.getElementById('quantity').value = payload.quantity;
+                syncFormByFinishedState(payload.finished);
+            }
+
+            stopBlinking();
+            updateMarkersDisplay(isZoomed2X);
+            updateQuantitySummary();
+
+            const { totalQty, remainingQty } = getQuantityStats();
+            const isAllFinished = totalQty > 0 && remainingQty === 0;
+            const stackSuffix = ` · 스택 ${sendStack.length}건`;
+
+            if (isAllFinished) {
+                setStatusBanner(`${statusPrefix}No.${payload.tree_id} ${actionLabel} · 모든 작업이 끝났습니다! (잔여 0주)${stackSuffix}`, 'all-done');
+                updateDisplayBox(payload, true, boxTitleOverride || `[${actionLabel} · 전체 완료]`);
+                playAllDoneNotification();
+            } else {
+                const statusMsg = `${statusPrefix}No.${payload.tree_id} ${actionLabel} · 잔여 ${remainingQty.toLocaleString()}주${stackSuffix}`;
+                setStatusBanner(statusMsg, 'success');
+                updateDisplayBox(payload, true, boxTitleOverride || `[스택 저장 · ${actionLabel}]`);
+                playBeep(payload.finished ? 'success' : 'cancel');
+            }
+        }
+
         window.sendToNotion = function(overrideOptions = null) {
             const treeId = overrideOptions && overrideOptions.treeId !== undefined
                 ? String(overrideOptions.treeId)
@@ -888,71 +1212,9 @@
                 lng: targetItem ? targetItem.lng : null
             };
 
-            executeFetch(lastPayload);
+            pushToSendStack(lastPayload);
+            applyPostSendState(lastPayload);
         };
-
-        function executeFetch(payload) {
-            const sendBtn = document.getElementById('sendBtn');
-            const originalText = sendBtn.innerText;
-            const originalBgColor = sendBtn.style.backgroundColor;
-            
-            sendBtn.disabled = true;
-            sendBtn.innerText = "전송 중...";
-
-            fetch(webhookUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            })
-            .then(response => {
-                if (!response.ok) throw new Error('서버 응답 오류 (' + response.status + ')');
-                return response.json().catch(() => ({ status: 'success' }));
-            })
-            .then(data => {
-                const actionLabel = payload.finished ? "완료" : "취소";
-
-                const target = markerList.find(item => String(item.no).trim() === String(payload.tree_id).trim());
-                if (target) {
-                    target.finished = payload.finished;
-                    target.quantity = payload.quantity;
-                }
-
-                if (String(document.getElementById('treeId').value).trim() === String(payload.tree_id).trim()) {
-                    document.getElementById('quantity').value = payload.quantity;
-                    syncFormByFinishedState(payload.finished);
-                }
-
-                stopBlinking();
-                updateMarkersDisplay(isZoomed2X);
-                updateQuantitySummary();
-
-                const { totalQty, remainingQty } = getQuantityStats();
-                const isAllFinished = totalQty > 0 && remainingQty === 0;
-
-                if (isAllFinished) {
-                    setStatusBanner(`No.${payload.tree_id} ${actionLabel} · 모든 작업이 끝났습니다! (잔여 0주)`, 'all-done');
-                    updateDisplayBox(payload, true, `[${actionLabel} · 전체 완료]`);
-                    playAllDoneNotification();
-                } else {
-                    const statusMsg = `No.${payload.tree_id} ${actionLabel} · 잔여 ${remainingQty.toLocaleString()}주`;
-                    setStatusBanner(statusMsg, 'success');
-                    updateDisplayBox(payload, true, `[${actionLabel} 성공]`);
-                    playBeep(payload.finished ? 'success' : 'cancel');
-                }
-            })
-            .catch(error => {
-                setStatusBanner(`전송 실패: ${error.message}`, 'error');
-                updateDisplayBox(payload, false, '[전송 실패]');
-                playBeep('error');
-            })
-            .finally(() => {
-                sendBtn.disabled = false;
-                if (document.getElementById('sendBtn').innerText === "전송 중...") {
-                    sendBtn.innerText = originalText;
-                    sendBtn.style.backgroundColor = originalBgColor;
-                }
-            });
-        }
 
         function updateDisplayBox(payload, isSuccess, titleText) {
             const displayBox = document.getElementById('last-sent-box');
@@ -973,16 +1235,17 @@
             }
 
             statusTitle.innerText = titleText;
-            displayInfo.innerHTML = `No.<b>${payload.tree_id}</b> · ${payload.species} · <b>${payload.quantity}주</b> (${stateText})`;
+            displayInfo.innerHTML = `No.<b>${payload.tree_id}</b> · ${payload.species} · <b>${payload.quantity}주</b> (${stateText}) · 스택 <b>${sendStack.length}</b>건`;
             displayBox.style.display = 'block';
         }
 
         window.resendToNotion = function() {
             if (!lastPayload) {
-                alert('재전송할 최근 정보가 없습니다.');
+                alert('재저장할 최근 정보가 없습니다.');
                 return;
             }
-            executeFetch(lastPayload);
+            pushToSendStack(lastPayload);
+            applyPostSendState(lastPayload, { boxTitleOverride: '[재저장 완료]' });
         };
 
         // -------------------------------------------------------------
@@ -1232,7 +1495,7 @@
 
             populateFormOnly(found);
             document.getElementById('finished').value = finishedState ? "true" : "false";
-            setStatusBanner(`"${rawTranscript}" 인식 → ${found.no}번 ${actionName} 바로 전송 중...`, 'normal');
+            setStatusBanner(`"${rawTranscript}" 인식 → ${found.no}번 ${actionName} 스택 저장 중...`, 'normal');
 
             sendToNotion({
                 treeId: found.no,
@@ -1269,7 +1532,7 @@
                     return;
                 }
                 document.getElementById('finished').value = "true";
-                setStatusBanner(`"${transcript}" 인식 → No.${currentTreeId} 완료 전송 중...`, 'normal');
+                setStatusBanner(`"${transcript}" 인식 → No.${currentTreeId} 완료 스택 저장 중...`, 'normal');
                 sendToNotion({ finished: true });
                 return;
             }
@@ -1282,7 +1545,7 @@
                     return;
                 }
                 document.getElementById('finished').value = "false";
-                setStatusBanner(`"${transcript}" 인식 → No.${currentTreeId} 취소 전송 중...`, 'normal');
+                setStatusBanner(`"${transcript}" 인식 → No.${currentTreeId} 취소 스택 저장 중...`, 'normal');
                 sendToNotion({ finished: false });
                 return;
             }
@@ -1310,7 +1573,7 @@
                 const found = markerList.find(item => String(item.no).trim() === targetNo);
                 if (found) {
                     selectMarkerByItem(found);
-                    const nextActionText = found.finished ? "완료됨 → '취소' 가능" : "미완료 → '완료' 가능";
+                    const nextActionText = found.finished ? "완료됨 → '취소' 가능" : "미완료 → '저장' 가능";
                     setStatusBanner(`"${transcript}" 인식 → ${found.no}번 선택 (${nextActionText})`, 'success');
                     playBeep('info');
                 } else {
@@ -1445,7 +1708,8 @@
             }
         };
 
-        // 초기 레이아웃 재배치 및 중심좌표 고정
+        // 초기 레이아웃 재배치, 스택 로드 및 중심좌표 고정
+        loadSendStack();
         setTimeout(() => {
             map.relayout();
             map.setCenter(initialCenter);
