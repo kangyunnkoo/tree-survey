@@ -306,12 +306,12 @@
             color: #ffffff;
         }
 
-        /* 원번호 중심이 위치 중심이 되도록 배치하는 래퍼 */
+        /* 원번호 중심이 위치 중심이 되도록 배치하는 래퍼 (원 크기 18px 기준 절반 -9px) */
         .number-badge-wrap {
             position: relative;
             display: inline-flex;
             align-items: center;
-            margin-left: -7px;
+            margin-left: -9px;
             cursor: pointer;
             user-select: none;
             white-space: nowrap;
@@ -320,37 +320,40 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 14px;
-            height: 14px;
+            width: 18px;
+            height: 18px;
             background-color: #2b8a3e;
             color: #ffffff;
-            font-size: 9pt;
-            font-weight: bold;
+            font-size: 8pt;
+            font-weight: 800;
             border-radius: 50%;
             border: 1.5px solid #ffffff;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+            box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+            text-shadow: 0 0 2px rgba(0, 0, 0, 0.55);
             line-height: 1;
             flex-shrink: 0;
             box-sizing: border-box;
+            overflow: hidden;
+            padding: 0 1px;
         }
         .number-badge.offline-saved {
             background-color: #d9480f;
         }
-        /* 원번호 폰트 크기(9pt)보다 2pt 작은 7pt, blue 색상으로 오른쪽에 표시 */
+        /* 원번호 폰트 크기(8pt)보다 2pt 작은 6pt, blue 색상으로 오른쪽에 표시 */
         .tree-qty-label {
             position: absolute;
             left: 100%;
             top: 50%;
             transform: translateY(-50%);
             margin-left: 2px;
-            font-size: 7pt;
+            font-size: 6pt;
             font-weight: bold;
             color: blue;
             line-height: 1;
             pointer-events: none;
         }
         .number-badge-wrap:active .number-badge {
-            transform: scale(1.2);
+            transform: scale(1.15);
         }
 
         .my-location-badge {
@@ -1204,6 +1207,18 @@
                 });
             }
 
+            // 두 자리 이상 번호도 원둘레에 닿거나 잘리지 않도록 폰트 크기를 자동 조절
+            function fitNumberFontSize(circleEl, numText) {
+                const len = String(numText || '').length;
+                if (len <= 1) {
+                    circleEl.style.fontSize = '8pt';
+                } else if (len === 2) {
+                    circleEl.style.fontSize = '6.5pt';
+                } else {
+                    circleEl.style.fontSize = '5.5pt';
+                }
+            }
+
             function createCircleNumberMarker(payload, isOfflineItem) {
                 const existingStackBadge = stackBadgeMap.get(String(payload.tree_id));
                 if (existingStackBadge) {
@@ -1220,6 +1235,7 @@
                 const circle = document.createElement('div');
                 circle.className = isOfflineItem ? 'number-badge offline-saved' : 'number-badge';
                 circle.innerText = payload.tree_id;
+                fitNumberFontSize(circle, payload.tree_id);
 
                 const qtyLabel = document.createElement('span');
                 qtyLabel.className = 'tree-qty-label';
@@ -1228,7 +1244,7 @@
                 wrap.appendChild(circle);
                 wrap.appendChild(qtyLabel);
 
-                // 원번호(14px x 14px)의 정중앙이 위치 좌표가 되도록 xAnchor, yAnchor 설정
+                // xAnchor: 0 + margin-left: -9px로 원번호(18px)의 정중앙을 위치 좌표에 고정
                 const customOverlay = new kakao.maps.CustomOverlay({
                     position: position,
                     content: wrap,
