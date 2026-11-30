@@ -11,9 +11,9 @@
     body {
       font-family: 'Malgun Gothic', Arial, sans-serif;
       text-align: center;
-      background: #f9f9f9;
+      background: #f4f6f8;
       margin: 0;
-      padding: 1.5rem;
+      padding: 1.25rem;
       color: #222;
     }
 
@@ -21,61 +21,85 @@
       margin: 0 0 12px 0;
     }
 
-    /* 🎛️ 지도 뷰 사이즈 및 출력 용지 컨트롤러 영역 */
+    /* 🎛️ 용지/방향 기반 뷰 사이즈 및 조절 컨트롤러 영역 */
     .size-control-group {
-      margin-bottom: 15px;
+      margin-bottom: 14px;
       display: flex;
       justify-content: center;
       align-items: center;
       gap: 10px;
       flex-wrap: wrap;
+      background: #ffffff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid #d0d7de;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
     }
+
     .size-control-group label {
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       font-weight: bold;
       color: #333;
     }
+
     .size-control-group select,
-    .size-control-group input {
+    .size-control-group input[type="number"] {
       padding: 6px 10px;
-      font-size: 0.95rem;
-      border-radius: 4px;
-      border: 1px solid #ccc;
+      font-size: 0.92rem;
+      border-radius: 5px;
+      border: 1px solid #bbb;
       background-color: #fff;
     }
+
     .size-control-group input[type="number"] {
-      width: 76px;
+      width: 74px;
       text-align: center;
     }
+
+    .size-control-group input[type="range"] {
+      width: 110px;
+      cursor: pointer;
+    }
+
+    .size-badge {
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: #0d47a1;
+      background: #e8f0fe;
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+
     .apply-btn {
       padding: 6px 12px;
-      font-size: 0.9rem;
-      background-color: #607D8B;
+      font-size: 0.88rem;
+      background-color: #546e7a;
       color: white;
       border: none;
-      border-radius: 4px;
+      border-radius: 5px;
       cursor: pointer;
       font-weight: bold;
     }
     .apply-btn:hover {
-      background-color: #455A64;
+      background-color: #37474f;
     }
 
-    /* 화면 기본 지도 크기 (동적으로 변경됨) */
+    /* 화면 기본 지도 프레임 (용지/방향 및 스케일에 따라 동적 산출) */
     #map-container {
-      width: 1200px;
-      height: 800px;
+      width: 636px;
+      height: 900px;
+      max-width: 100%;
       margin: 0 auto;
-      border: 2px solid #333;
+      border: 2px solid #222;
       border-radius: 8px;
-      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
       background: #ffffff;
       position: relative;
       overflow: hidden;
       transition: width 0.2s ease, height 0.2s ease;
     }
 
-    /* 중심 기준 정렬 래퍼 */
+    /* 중심 기준 정렬 스테이지 */
     #map-center-stage {
       position: relative;
       width: 100%;
@@ -88,6 +112,39 @@
     #map {
       width: 100%;
       height: 100%;
+    }
+
+    /* 프레임 정중앙 십자 가이드(화면 표시 전용, 인쇄 시 숨김) */
+    .center-crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0.45;
+    }
+    .center-crosshair::before,
+    .center-crosshair::after {
+      content: "";
+      position: absolute;
+      background: #d32f2f;
+    }
+    .center-crosshair::before {
+      top: 50%;
+      left: 0;
+      width: 100%;
+      height: 1.5px;
+      transform: translateY(-50%);
+    }
+    .center-crosshair::after {
+      left: 50%;
+      top: 0;
+      height: 100%;
+      width: 1.5px;
+      transform: translateX(-50%);
     }
 
     /* 좌측 상단 작업장명 박스 (name 파라미터 전용) */
@@ -106,7 +163,7 @@
       font-weight: 800;
       line-height: 1.25;
       box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
-      max-width: 75%;
+      max-width: 78%;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -115,7 +172,7 @@
 
     /* 버튼 컨트롤 영역 */
     .btn-group {
-      margin-top: 20px;
+      margin-top: 18px;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -125,24 +182,24 @@
 
     .action-btn {
       padding: 12px 24px;
-      font-size: 1.05rem;
-      background-color: #4CAF50;
+      font-size: 1.02rem;
+      background-color: #2e7d32;
       color: white;
       border: none;
-      border-radius: 5px;
+      border-radius: 6px;
       cursor: pointer;
       font-weight: bold;
       transition: background-color 0.2s;
     }
     .action-btn:hover {
-      background-color: #45a049;
+      background-color: #1b5e20;
     }
 
     .landscape-btn {
-      background-color: #2196F3;
+      background-color: #1565c0;
     }
     .landscape-btn:hover {
-      background-color: #0b7dda;
+      background-color: #0d47a1;
     }
 
     p.guide-text {
@@ -151,7 +208,7 @@
       font-size: 0.92rem;
     }
 
-    /* 🖨️ 인쇄 시 중심 기준으로 뷰 영역을 용지에 맞춰 출력 */
+    /* 🖨️ 인쇄 시 현재 뷰 프레임의 중심 영역을 용지에 맞춰 출력 */
     @media print {
       @page {
         margin: 6mm;
@@ -168,8 +225,9 @@
         print-color-adjust: exact;
       }
 
-      /* 인쇄 시 불필요한 UI 숨김 */
-      body > *:not(#print-wrapper) {
+      /* 인쇄 시 불필요한 UI 및 화면 가이드 숨김 */
+      body > *:not(#print-wrapper),
+      .center-crosshair {
         display: none !important;
       }
 
@@ -190,6 +248,7 @@
         position: relative !important;
         width: var(--print-w, 100%) !important;
         height: var(--print-h, 100%) !important;
+        max-width: 100% !important;
         margin: auto !important;
         border: 1.5px solid #222 !important;
         border-radius: 4px !important;
@@ -204,8 +263,7 @@
         left: 50% !important;
         width: var(--stage-w, 100%) !important;
         height: var(--stage-h, 100%) !important;
-        transform: translate(-50%, -50%) scale(var(--stage-scale, 1)) !important;
-        transform-origin: center center !important;
+        transform: translate(-50%, -50%) !important;
       }
 
       #map {
@@ -237,36 +295,39 @@
 
   <h2>📍 아파트 수목조사용 지도</h2>
 
-  <!-- 📐 지도 View 사이즈 및 출력 용지 설정 UI -->
+  <!-- 📐 (A4/A3) + (가로/세로) 기반 뷰 크기 생성 및 조절 UI -->
   <div class="size-control-group">
-    <label for="mapSizePreset">🔍 뷰 프리셋:</label>
-    <select id="mapSizePreset" onchange="handlePresetChange(this.value)">
-      <option value="1200x800">기본 (1200 × 800)</option>
-      <option value="1000x600">중형 (1000 × 600)</option>
-      <option value="800x500">소형 (800 × 500)</option>
-      <option value="1400x900">대형 (1400 × 900)</option>
-      <option value="custom" selected>커스텀 직접 입력</option>
-    </select>
-
-    <label for="customWidth">가로(px):</label>
-    <input type="number" id="customWidth" value="1200" min="300" max="4000">
-
-    <label for="customHeight">세로(px):</label>
-    <input type="number" id="customHeight" value="800" min="300" max="4000">
-
-    <button class="apply-btn" onclick="applyCustomSize()">크기 적용</button>
-
-    <label for="paperSize" style="margin-left: 10px;">📄 출력 용지:</label>
-    <select id="paperSize">
+    <label for="paperSize">📄 용지:</label>
+    <select id="paperSize" onchange="rebuildViewByPaperAndOrientation()">
       <option value="A4" selected>A4</option>
       <option value="A3">A3</option>
     </select>
+
+    <label for="viewOrientation">🧭 방향:</label>
+    <select id="viewOrientation" onchange="rebuildViewByPaperAndOrientation()">
+      <option value="portrait" selected>세로 방향</option>
+      <option value="landscape">가로 방향</option>
+    </select>
+
+    <label for="viewScaleRange">🔎 뷰 크기:</label>
+    <input type="range" id="viewScaleRange" min="50" max="150" step="5" value="100" oninput="handleScaleChange(this.value)">
+    <span id="viewScaleLabel" class="size-badge">100%</span>
+
+    <label for="customWidth">가로(px):</label>
+    <input type="number" id="customWidth" value="636" min="250" max="3000">
+
+    <label for="customHeight">세로(px):</label>
+    <input type="number" id="customHeight" value="900" min="250" max="3000">
+
+    <button class="apply-btn" type="button" onclick="applyManualDimensions()">직접 크기 적용</button>
+    <button class="apply-btn" type="button" onclick="rebuildViewByPaperAndOrientation()">용지 비율 초기화</button>
   </div>
 
   <!-- 인쇄 시 격리하여 출력하기 위한 인쇄 래퍼 -->
   <div id="print-wrapper">
     <div id="map-container">
       <div id="site-name-left" class="site-name-box"></div>
+      <div class="center-crosshair" title="프레임 중심"></div>
       <div id="map-center-stage">
         <div id="map"></div>
       </div>
@@ -274,10 +335,10 @@
   </div>
 
   <div class="btn-group">
-    <button class="action-btn" onclick="printMap('portrait')">📱 세로 방향 인쇄 / PDF</button>
-    <button class="action-btn landscape-btn" onclick="printMap('landscape')">🖥️ 가로 방향 인쇄 / PDF</button>
+    <button class="action-btn" type="button" onclick="printMap('portrait')">📱 세로 방향 인쇄 / PDF</button>
+    <button class="action-btn landscape-btn" type="button" onclick="printMap('landscape')">🖥️ 가로 방향 인쇄 / PDF</button>
   </div>
-  <p class="guide-text">지도를 드래그하거나 뷰 크기를 조절한 뒤 인쇄 버튼을 누르면, 현재 보이는 중심 영역 그대로 용지에 맞춰 출력됩니다.</p>
+  <p class="guide-text">용지(A4/A3)와 방향에 맞춰 생성된 프레임 안에서 지도를 드래그하거나 줌을 조절한 뒤 인쇄 버튼을 누르세요.</p>
 
   <!-- ✅ 카카오맵 JS SDK -->
   <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6"></script>
@@ -318,27 +379,52 @@
     let activePrintOrientation = 'portrait';
     let isPreparingPrint = false;
 
-    // 📐 프리셋 변경 시 입력창 값 연동
-    function handlePresetChange(value) {
-      if (value === 'custom') return;
-      const [w, h] = value.split('x');
-      document.getElementById('customWidth').value = w;
-      document.getElementById('customHeight').value = h;
-      applySize(w, h);
+    // 용지(mm) 규격 반환
+    function getPaperDimensionsMm(paper, orientation) {
+      const sizes = {
+        A4: { w: 210, h: 297 },
+        A3: { w: 297, h: 420 }
+      };
+      const base = sizes[paper] || sizes.A4;
+      const pageW = orientation === 'landscape' ? Math.max(base.w, base.h) : Math.min(base.w, base.h);
+      const pageH = orientation === 'landscape' ? Math.min(base.w, base.h) : Math.max(base.w, base.h);
+
+      return {
+        pageW,
+        pageH,
+        printableW: Math.max(50, pageW - 12),
+        printableH: Math.max(50, pageH - 12)
+      };
     }
 
-    // 📐 커스텀 크기 적용 버튼 클릭 시
-    function applyCustomSize() {
-      document.getElementById('mapSizePreset').value = 'custom';
-      const w = document.getElementById('customWidth').value;
-      const h = document.getElementById('customHeight').value;
-      applySize(w, h);
+    // 선택된 (용지 + 방향) 비율에 맞춘 화면 뷰 프레임 크기(px) 계산
+    function computeViewFramePx(paper, orientation, scalePercent = 100) {
+      const { printableW, printableH } = getPaperDimensionsMm(paper, orientation);
+      const paperRatio = printableW / printableH;
+      const scaleFactor = Math.max(0.3, (parseInt(scalePercent, 10) || 100) / 100);
+
+      // 화면에서 보기 편한 기준 장변(900px)에 배율 반영
+      const baseLongSide = 900 * scaleFactor;
+      let widthPx, heightPx;
+
+      if (paperRatio >= 1) {
+        widthPx = Math.round(baseLongSide);
+        heightPx = Math.round(baseLongSide / paperRatio);
+      } else {
+        heightPx = Math.round(baseLongSide);
+        widthPx = Math.round(baseLongSide * paperRatio);
+      }
+
+      return {
+        width: Math.max(250, widthPx),
+        height: Math.max(250, heightPx)
+      };
     }
 
-    // 공통 사이즈 적용 함수 (현재 중심 좌표를 기준으로 프레임 크기 변경)
-    function applySize(w, h) {
-      const parsedW = Math.max(300, parseInt(w, 10) || 1200);
-      const parsedH = Math.max(300, parseInt(h, 10) || 800);
+    // 현재 중심 좌표를 유지하면서 프레임 크기 적용
+    function applyFrameSize(widthPx, heightPx) {
+      const parsedW = Math.max(250, parseInt(widthPx, 10) || 636);
+      const parsedH = Math.max(250, parseInt(heightPx, 10) || 900);
       const currentCenter = map.getCenter();
 
       document.getElementById('customWidth').value = parsedW;
@@ -350,33 +436,40 @@
       setTimeout(() => {
         map.relayout();
         map.setCenter(currentCenter);
-      }, 220);
+      }, 200);
     }
 
-    // 용지 규격(mm) 반환 (여백 6mm 양쪽 제외 기준)
-    function getPaperPrintableSizeMm(paper, orientation) {
-      const sizes = {
-        A4: { w: 210, h: 297 },
-        A3: { w: 297, h: 420 }
-      };
-      const base = sizes[paper] || sizes.A4;
-      const pageW = orientation === 'landscape' ? Math.max(base.w, base.h) : Math.min(base.w, base.h);
-      const pageH = orientation === 'landscape' ? Math.min(base.w, base.h) : Math.max(base.w, base.h);
+    // (A4/A3) + (가로/세로) 선택에 맞춰 뷰 프레임 재생성
+    function rebuildViewByPaperAndOrientation() {
+      const paper = document.getElementById('paperSize').value || 'A4';
+      const orientation = document.getElementById('viewOrientation').value || 'portrait';
+      const scalePercent = parseInt(document.getElementById('viewScaleRange').value, 10) || 100;
 
-      return {
-        printableW: Math.max(50, pageW - 12),
-        printableH: Math.max(50, pageH - 12)
-      };
+      document.getElementById('viewScaleLabel').textContent = `${scalePercent}%`;
+
+      const { width, height } = computeViewFramePx(paper, orientation, scalePercent);
+      applyFrameSize(width, height);
     }
 
-    // 현재 뷰 프레임의 중심점을 기준으로 비율을 유지하며 인쇄 용지에 맞춤
+    function handleScaleChange(val) {
+      document.getElementById('viewScaleLabel').textContent = `${val}%`;
+      rebuildViewByPaperAndOrientation();
+    }
+
+    function applyManualDimensions() {
+      const w = document.getElementById('customWidth').value;
+      const h = document.getElementById('customHeight').value;
+      applyFrameSize(w, h);
+    }
+
+    // 현재 뷰 프레임의 중심 영역을 유지한 채 인쇄 용지에 맞춤
     function syncPrintLayout(paper, orientation) {
       const currentCenter = map.getCenter();
-      const currentW = mapContainer.clientWidth || parseInt(document.getElementById('customWidth').value, 10) || 1200;
-      const currentH = mapContainer.clientHeight || parseInt(document.getElementById('customHeight').value, 10) || 800;
+      const currentW = mapContainer.clientWidth || parseInt(document.getElementById('customWidth').value, 10) || 636;
+      const currentH = mapContainer.clientHeight || parseInt(document.getElementById('customHeight').value, 10) || 900;
       const aspectRatio = currentW / currentH;
 
-      const { printableW, printableH } = getPaperPrintableSizeMm(paper, orientation);
+      const { printableW, printableH } = getPaperDimensionsMm(paper, orientation);
       const paperRatio = printableW / printableH;
 
       let targetWmm, targetHmm;
@@ -392,7 +485,6 @@
       mapContainer.style.setProperty('--print-h', `${targetHmm.toFixed(2)}mm`);
       mapCenterStage.style.setProperty('--stage-w', `${currentW}px`);
       mapCenterStage.style.setProperty('--stage-h', `${currentH}px`);
-      mapCenterStage.style.setProperty('--stage-scale', '1');
 
       map.relayout();
       map.setCenter(currentCenter);
@@ -405,7 +497,6 @@
       mapContainer.style.removeProperty('--print-h');
       mapCenterStage.style.removeProperty('--stage-w');
       mapCenterStage.style.removeProperty('--stage-h');
-      mapCenterStage.style.removeProperty('--stage-scale');
       map.relayout();
       map.setCenter(currentCenter);
     }
@@ -419,10 +510,23 @@
 
     window.addEventListener('afterprint', resetPrintedSize);
 
-    // 🖨️ 선택한 용지(A4/A3) 및 가로/세로 방향 맞춤 인쇄 처리
+    // 🖨️ 선택한 방향 및 용지(A4/A3)에 맞춰 인쇄
     function printMap(orientation) {
       isPreparingPrint = true;
       activePrintOrientation = orientation === 'landscape' ? 'landscape' : 'portrait';
+
+      // 인쇄 방향 버튼 클릭 시 방향 셀렉트 및 뷰 비율도 동기화
+      const orientationSelect = document.getElementById('viewOrientation');
+      if (orientationSelect.value !== activePrintOrientation) {
+        orientationSelect.value = activePrintOrientation;
+        const paper = document.getElementById('paperSize').value || 'A4';
+        const scalePercent = parseInt(document.getElementById('viewScaleRange').value, 10) || 100;
+        const { width, height } = computeViewFramePx(paper, activePrintOrientation, scalePercent);
+        mapContainer.style.width = width + 'px';
+        mapContainer.style.height = height + 'px';
+        document.getElementById('customWidth').value = width;
+        document.getElementById('customHeight').value = height;
+      }
 
       const paper = document.getElementById('paperSize').value || 'A4';
       const styleTag = document.getElementById('print-page-style');
@@ -438,6 +542,9 @@
         }, 500);
       }, 250);
     }
+
+    // 초기 진입 시 선택된 (A4 + 세로) 기준 뷰 프레임 생성
+    rebuildViewByPaperAndOrientation();
   </script>
 </body>
 </html>
