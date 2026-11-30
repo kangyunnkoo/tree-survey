@@ -80,13 +80,14 @@
       height: 100%;
     }
 
-    /* 좌측 / 우측 상단 작업장명 박스 */
+    /* 좌측 상단 작업장명 박스 (name 파라미터 전용) */
     .site-name-box {
       display: none; /* name 파라미터가 있을 때만 표시 */
       position: absolute;
       top: 14px;
+      left: 14px;
       z-index: 20;
-      background: rgba(255, 255, 255, 0.95);
+      background: rgba(255, 255, 255, 0.96);
       color: #111827;
       border: 2px solid #1f2937;
       border-radius: 6px;
@@ -95,17 +96,11 @@
       font-weight: 800;
       line-height: 1.25;
       box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
-      max-width: 38%;
+      max-width: 75%;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       pointer-events: none;
-    }
-    .site-name-box.left {
-      left: 14px;
-    }
-    .site-name-box.right {
-      right: 14px;
     }
 
     /* 버튼 컨트롤 영역 */
@@ -146,7 +141,7 @@
       font-size: 0.92rem;
     }
 
-    /* 🖨️ 인쇄 시 현재 프레임 크기를 용지 비율에 맞춰 출력 */
+    /* 🖨️ 인쇄 시 현재 뷰 프레임 크기를 용지에 맞춰 출력 */
     @media print {
       @page {
         margin: 6mm;
@@ -199,17 +194,12 @@
 
       .site-name-box {
         top: 10px !important;
+        left: 10px !important;
         font-size: 14pt !important;
         padding: 5px 12px !important;
         border-width: 1.5px !important;
         box-shadow: none !important;
         background: rgba(255, 255, 255, 0.96) !important;
-      }
-      .site-name-box.left {
-        left: 10px !important;
-      }
-      .site-name-box.right {
-        right: 10px !important;
       }
     }
   </style>
@@ -255,8 +245,7 @@
   <!-- 인쇄 시 격리하여 출력하기 위한 인쇄 래퍼 -->
   <div id="print-wrapper">
     <div id="map-container">
-      <div id="site-name-left" class="site-name-box left"></div>
-      <div id="site-name-right" class="site-name-box right"></div>
+      <div id="site-name-left" class="site-name-box"></div>
       <div id="map"></div>
     </div>
   </div>
@@ -265,7 +254,7 @@
     <button class="action-btn" onclick="printMap('portrait')">📱 세로 방향 인쇄 / PDF</button>
     <button class="action-btn landscape-btn" onclick="printMap('landscape')">🖥️ 가로 방향 인쇄 / PDF</button>
   </div>
-  <p class="guide-text">지도를 드래그하여 이동한 뒤 인쇄 버튼을 누르면, 현재 프레임에 보이는 영역과 작업장명이 용지에 맞춰 출력됩니다.</p>
+  <p class="guide-text">뷰 크기를 조절하거나 지도를 드래그한 뒤 인쇄 버튼을 누르면, 현재 보이는 뷰 프레임 그대로 용지에 맞춰 출력됩니다.</p>
 
   <!-- ✅ 카카오맵 JS SDK -->
   <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6"></script>
@@ -277,14 +266,11 @@
     const level = parseInt(params.get("level"), 10) || 3;
     const siteName = (params.get("name") || "").trim();
 
-    // 좌측/우측 상단 작업장명 박스 세팅
+    // 좌측 상단 작업장명 박스 세팅
     const leftNameBox = document.getElementById("site-name-left");
-    const rightNameBox = document.getElementById("site-name-right");
     if (siteName) {
       leftNameBox.textContent = siteName;
-      rightNameBox.textContent = siteName;
       leftNameBox.style.display = "block";
-      rightNameBox.style.display = "block";
       document.title = `${siteName} - 아파트 수목조사용 지도`;
     }
 
@@ -304,6 +290,9 @@
     });
     marker.setMap(map);
 
+    let activePrintOrientation = 'portrait';
+    let isPreparingPrint = false;
+
     // 📐 프리셋 변경 시 입력창 값 연동
     function handlePresetChange(value) {
       if (value === 'custom') return;
@@ -315,6 +304,7 @@
 
     // 📐 커스텀 크기 적용 버튼 클릭 시
     function applyCustomSize() {
+      document.getElementById('mapSizePreset').value = 'custom';
       const w = document.getElementById('customWidth').value;
       const h = document.getElementById('customHeight').value;
       applySize(w, h);
@@ -324,6 +314,7 @@
     function applySize(w, h) {
       const parsedW = Math.max(300, parseInt(w, 10) || 1200);
       const parsedH = Math.max(300, parseInt(h, 10) || 800);
+      const currentCenter = map.getCenter();
 
       document.getElementById('customWidth').value = parsedW;
       document.getElementById('customHeight').value = parsedH;
@@ -333,6 +324,7 @@
 
       setTimeout(() => {
         map.relayout();
+        map.setCenter(currentCenter);
       }, 220);
     }
 
@@ -352,8 +344,9 @@
       };
     }
 
-    // 현재 프레임 비율을 인쇄 용지에 맞춰 계산
-    function fitMapContainerToPaper(paper, orientation) {
+    // 현재 뷰 프레임(가로/세로 비율 및 현재 중심 좌표)을 유지한 채 인쇄 용지에 맞춤
+    function syncPrintLayout(paper, orientation) {
+      const currentCenter = map.getCenter();
       const currentW = mapContainer.clientWidth || parseInt(document.getElementById('customWidth').value, 10) || 1200;
       const currentH = mapContainer.clientHeight || parseInt(document.getElementById('customHeight').value, 10) || 800;
       const aspectRatio = currentW / currentH;
@@ -372,31 +365,46 @@
 
       mapContainer.style.setProperty('--print-w', `${targetWmm.toFixed(2)}mm`);
       mapContainer.style.setProperty('--print-h', `${targetHmm.toFixed(2)}mm`);
+
+      map.relayout();
+      map.setCenter(currentCenter);
     }
 
     function resetPrintedSize() {
+      if (isPreparingPrint) return;
+      const currentCenter = map.getCenter();
       mapContainer.style.removeProperty('--print-w');
       mapContainer.style.removeProperty('--print-h');
       map.relayout();
+      map.setCenter(currentCenter);
     }
+
+    window.addEventListener('beforeprint', function() {
+      const paper = document.getElementById('paperSize').value || 'A4';
+      const styleTag = document.getElementById('print-page-style');
+      styleTag.innerHTML = `@page { size: ${paper} ${activePrintOrientation}; margin: 6mm; }`;
+      syncPrintLayout(paper, activePrintOrientation);
+    });
 
     window.addEventListener('afterprint', resetPrintedSize);
 
     // 🖨️ 선택한 용지(A4/A3) 및 가로/세로 방향 맞춤 인쇄 처리
     function printMap(orientation) {
+      isPreparingPrint = true;
+      activePrintOrientation = orientation === 'landscape' ? 'landscape' : 'portrait';
+
       const paper = document.getElementById('paperSize').value || 'A4';
       const styleTag = document.getElementById('print-page-style');
-      const validOrientation = orientation === 'landscape' ? 'landscape' : 'portrait';
+      styleTag.innerHTML = `@page { size: ${paper} ${activePrintOrientation}; margin: 6mm; }`;
 
-      styleTag.innerHTML = `@page { size: ${paper} ${validOrientation}; margin: 6mm; }`;
-      fitMapContainerToPaper(paper, validOrientation);
-
-      map.relayout();
+      syncPrintLayout(paper, activePrintOrientation);
 
       setTimeout(() => {
         window.print();
-        // afterprint 미지원 환경 대비 안전 복구
-        setTimeout(resetPrintedSize, 1000);
+        setTimeout(() => {
+          isPreparingPrint = false;
+          resetPrintedSize();
+        }, 500);
       }, 250);
     }
   </script>
