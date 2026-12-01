@@ -617,6 +617,7 @@
             let myLocationOverlay = null; 
             let myLocationEl = null;
             let selectedCoords = null;
+            let isEditingExistingItem = false;
             let isZoomed = false;
             let isStackDrawerOpen = false;
 
@@ -654,9 +655,35 @@
                 icon.textContent = panel.classList.contains("collapsed") ? "▼" : "▲";
             };
 
-            // 번호 자동 생성 상태 관리 (처음 1, 이후 이전 번호 + 1)
+            // 번호 자동 생성 상태 관리 (기존 최대 tree_id + 1)
             const LAST_NUM_KEY = "tree_injection_last_number_" + (masterId || "default");
             let lastTreeNumber = 0;
+
+            function parsePositiveTreeNum(val) {
+                const n = parseInt(String(val || "").trim(), 10);
+                return (!isNaN(n) && n >= 1) ? n : 0;
+            }
+
+            function getMaxExistingTreeNumber() {
+                let maxNum = lastTreeNumber;
+
+                createdLocationRecords.forEach((_, key) => {
+                    const n = parsePositiveTreeNum(key);
+                    if (n > maxNum) maxNum = n;
+                });
+
+                offlineStack.forEach(item => {
+                    const n = parsePositiveTreeNum(item && item.tree_id);
+                    if (n > maxNum) maxNum = n;
+                });
+
+                return maxNum;
+            }
+
+            function getNextTreeNumber() {
+                const maxNum = getMaxExistingTreeNumber();
+                return maxNum >= 1 ? maxNum + 1 : 1;
+            }
 
             function loadLastTreeNumber() {
                 try {
@@ -669,8 +696,8 @@
             }
 
             function setNextAutoTreeNumber(submittedTreeId) {
-                const num = parseInt(String(submittedTreeId).trim(), 10);
-                if (!isNaN(num) && num >= 1) {
+                const num = parsePositiveTreeNum(submittedTreeId);
+                if (num > lastTreeNumber) {
                     lastTreeNumber = num;
                     try {
                         localStorage.setItem(LAST_NUM_KEY, String(lastTreeNumber));
@@ -678,7 +705,7 @@
                         console.error("마지막 번호 저장 오류:", e);
                     }
                 }
-                const nextNum = (lastTreeNumber >= 1) ? (lastTreeNumber + 1) : 1;
+                const nextNum = getNextTreeNumber();
                 document.getElementById('treeId').value = String(nextNum);
             }
 
@@ -816,6 +843,7 @@
                     setTimeout(() => { map.relayout(); }, 200);
                 }
 
+                isEditingExistingItem = true;
                 document.getElementById("treeId").value = item.tree_id;
                 document.getElementById("species").value = item.species || "";
                 document.getElementById("quantity").value = item.quantity;
@@ -867,8 +895,8 @@
                     if (typeof item.lat === "number" && typeof item.lng === "number" && !isNaN(item.lat) && !isNaN(item.lng)) {
                         createCircleNumberMarker(item, true);
                     }
-                    const n = parseInt(String(item.tree_id).trim(), 10);
-                    if (!isNaN(n) && n > lastTreeNumber) {
+                    const n = parsePositiveTreeNum(item && item.tree_id);
+                    if (n > lastTreeNumber) {
                         lastTreeNumber = n;
                     }
                 });
@@ -989,7 +1017,7 @@
 
             loadLastTreeNumber();
             loadOfflineStack();
-            setNextAutoTreeNumber(lastTreeNumber > 0 ? lastTreeNumber : null);
+            document.getElementById('treeId').value = String(getNextTreeNumber());
 
             function updateMyLocation(lat, lng, heading) {
                 const locPosition = new kakao.maps.LatLng(lat, lng);
@@ -1168,6 +1196,7 @@
                 const latlng = projection.coordsFromContainerPoint(point);
 
                 if (latlng) {
+                    const isBrandNewSelection = !selectedCoords && !isEditingExistingItem;
                     selectedCoords = { lat: latlng.getLat(), lng: latlng.getLng() };
                     
                     if (!activeMarker) {
@@ -1178,6 +1207,11 @@
                     }
 
                     document.getElementById("coords").value = `선택 좌표: ${selectedCoords.lat.toFixed(6)}, ${selectedCoords.lng.toFixed(6)}`;
+
+                    const treeIdInput = document.getElementById("treeId");
+                    if (isBrandNewSelection || !treeIdInput.value.trim()) {
+                        treeIdInput.value = String(getNextTreeNumber());
+                    }
                 }
             });
 
@@ -1197,6 +1231,7 @@
                 document.getElementById('species').value = '';
                 document.getElementById('coords').value = '';
                 selectedCoords = null;
+                isEditingExistingItem = false;
 
                 setNextAutoTreeNumber(payload.tree_id);
             }
