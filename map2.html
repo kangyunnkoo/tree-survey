@@ -37,51 +37,6 @@
             transition: transform 0.3s ease;
         }
 
-        /* 위치확인 모드 전용 번호 찾기 바 (좌측 상단) */
-        #view-find-bar {
-            display: none;
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            z-index: 12;
-            background: rgba(255, 255, 255, 0.96);
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            padding: 5px 6px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
-            align-items: center;
-            gap: 5px;
-        }
-        body.view-only-mode #view-find-bar {
-            display: flex;
-        }
-        .view-find-input {
-            width: 108px;
-            height: 30px;
-            font-size: 12px;
-            border: 1px solid #cbd5e1;
-            border-radius: 5px;
-            padding: 0 8px;
-            box-sizing: border-box;
-            background: #ffffff;
-            color: #0f172a;
-        }
-        .view-find-btn {
-            height: 30px;
-            padding: 0 10px;
-            font-size: 12px;
-            font-weight: bold;
-            background: #0f766e;
-            color: #ffffff;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-        .view-find-btn:hover {
-            background: #115e59;
-        }
-
         /* 우측 상단 제어 버튼 및 옵션 그룹 스타일 */
         .control-group {
             position: absolute;
@@ -123,18 +78,6 @@
             padding-right: 12px;
         }
 
-        .map-select.view-mode {
-            background-color: #fef9c3;
-            color: #854d0e;
-            border-color: #facc15;
-        }
-
-        .map-select.work-mode {
-            background-color: #e0f2fe;
-            color: #0369a1;
-            border-color: #7dd3fc;
-        }
-
         .map-btn:hover, .map-select:hover {
             background: #f0f0f0;
         }
@@ -151,49 +94,9 @@
             border-color: #0f766e;
         }
 
-        /* 위치확인 모드 마커 상세 정보 요약 카드 (좌측 하단) */
-        #tree-detail-popup {
-            display: none;
-            position: absolute;
-            left: 10px;
-            bottom: 12px;
-            z-index: 16;
-            width: 268px;
-            max-width: calc(100vw - 118px);
-            background: rgba(255, 255, 255, 0.97);
-            border: 1.5px solid #334155;
-            border-radius: 10px;
-            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
-            padding: 10px 12px;
-            box-sizing: border-box;
-            color: #0f172a;
-        }
-        .detail-popup-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            padding-bottom: 6px;
-            margin-bottom: 8px;
-            border-bottom: 1px solid #e2e8f0;
-        }
-        .detail-popup-title {
-            font-size: 13px;
-            font-weight: 800;
-            color: #0f172a;
-        }
-        .status-pill-done {
-            color: #b91c1c;
-            font-weight: 800;
-        }
-        .status-pill-undone {
-            color: #0369a1;
-            font-weight: 800;
-        }
-
-        /* 작업 모드 작업진행판 (위치정보 알림판과 동일한 위치 및 크기) */
+        /* 작업진행판 (좌측 하단) */
         #work-status-board {
-            display: none;
+            display: block;
             position: absolute;
             left: 10px;
             bottom: 12px;
@@ -207,12 +110,6 @@
             padding: 10px 12px;
             box-sizing: border-box;
             color: #0f172a;
-        }
-        body:not(.view-only-mode) #work-status-board {
-            display: block;
-        }
-        body.view-only-mode #work-status-board {
-            display: none !important;
         }
 
         .board-header {
@@ -229,43 +126,10 @@
             font-weight: 800;
             color: #0f172a;
         }
-        .board-header-right {
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-        .board-badge {
-            font-size: 10.5px;
+        .board-summary-text {
+            font-size: 11px;
             font-weight: 700;
-            padding: 2px 7px;
-            border-radius: 999px;
-            background: #e0f2fe;
-            color: #0369a1;
-        }
-        .btn-board-csv {
-            background: #0d47a1;
-            color: #ffffff;
-            border: none;
-            border-radius: 5px;
-            padding: 3px 7px;
-            font-size: 10.5px;
-            font-weight: bold;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-        .detail-close-btn {
-            background: #f1f5f9;
-            color: #334155;
-            border: 1px solid #cbd5e1;
-            border-radius: 5px;
-            width: 22px;
-            height: 22px;
-            font-size: 13px;
-            font-weight: bold;
-            line-height: 1;
-            cursor: pointer;
-            padding: 0;
-            flex-shrink: 0;
+            color: #475569;
         }
         .detail-grid {
             display: grid;
@@ -339,6 +203,16 @@
             font-weight: bold;
             cursor: pointer;
         }
+        .btn-row-del {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fca5a5;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
+        }
         .stack-item-row {
             display: flex;
             justify-content: space-between;
@@ -385,16 +259,6 @@
             font-weight: bold;
             cursor: pointer;
         }
-        .btn-row-del {
-            background: #fee2e2;
-            color: #b91c1c;
-            border: 1px solid #fca5a5;
-            border-radius: 4px;
-            padding: 2px 6px;
-            font-size: 10px;
-            font-weight: bold;
-            cursor: pointer;
-        }
         .stack-empty-text {
             font-size: 11px;
             color: #64748b;
@@ -402,7 +266,7 @@
             padding: 12px 0;
         }
 
-        /* 하단 입력 패널 (작업 모드일 때 표시, 위치확인 모드일 때 숨김) */
+        /* 하단 입력 패널 */
         #panel {
             width: 100%;
             max-height: 45vh;
@@ -414,9 +278,6 @@
             z-index: 10;
             display: flex;
             flex-direction: column;
-        }
-        body.view-only-mode #panel {
-            display: none;
         }
 
         #panel-header-bar {
@@ -605,18 +466,8 @@
 </head>
 <body>
     <div id="map-wrapper">
-        <!-- 위치확인 모드 전용 번호 찾기 바 -->
-        <div id="view-find-bar">
-            <input type="number" id="viewFindTreeNo" class="view-find-input" placeholder="번호 찾기 (예: 3)" onkeydown="if(event.key==='Enter') findTreeByNumber('view')">
-            <button type="button" class="view-find-btn" onclick="findTreeByNumber('view')">🔍 찾기</button>
-        </div>
-
         <!-- 우측 상단 제어 버튼 및 옵션 그룹 -->
         <div class="control-group">
-            <select id="app-mode-select" class="map-select work-mode" onchange="changeAppMode(this.value)" title="모드 선택">
-                <option value="work" selected>모드: 작업</option>
-                <option value="view">모드: 위치확인</option>
-            </select>
             <button id="gps-btn" class="map-btn" type="button" onclick="toggleCurrentLocation()">현재위치 (OFF)</button>
             <button id="zoom-btn" class="map-btn" type="button" onclick="toggleZoom()">2배 확대 (OFF)</button>
             <select id="marker-size-select" class="map-select" onchange="changeMarkerSize()">
@@ -627,38 +478,13 @@
             </select>
         </div>
 
-        <!-- 위치확인 모드 마커 상세 정보 요약 카드 (좌측 하단, 작업 완료 여부 포함) -->
-        <div id="tree-detail-popup">
-            <div class="detail-popup-header">
-                <span id="detail-title" class="detail-popup-title">No. -</span>
-                <button type="button" class="detail-close-btn" onclick="hideTreeDetailPopup()" title="닫기">×</button>
-            </div>
-            <div class="detail-grid">
-                <span class="detail-label">번호</span>
-                <span id="detail-no" class="detail-val">-</span>
-                <span class="detail-label">상태</span>
-                <span id="detail-status" class="detail-val">-</span>
-                <span class="detail-label">수종</span>
-                <span id="detail-species" class="detail-val">-</span>
-                <span class="detail-label">주수</span>
-                <span id="detail-qty" class="detail-val">-</span>
-                <span class="detail-label">좌표</span>
-                <span id="detail-coords" class="detail-val">-</span>
-            </div>
-        </div>
-
-        <!-- 작업 모드 작업진행판 (위치정보 알림판과 동일한 위치·크기) -->
+        <!-- 작업진행판 (진행주수, 잔여주수만 표시) -->
         <div id="work-status-board">
             <div class="board-header">
                 <span class="board-title">📋 작업진행판</span>
-                <div class="board-header-right">
-                    <span id="board-stack-badge" class="board-badge">스택 0건</span>
-                    <button type="button" class="btn-board-csv" onclick="copyStackAsCSV()">CSV 복사</button>
-                </div>
+                <span id="board-stack-summary" class="board-summary-text">스택 0건</span>
             </div>
             <div class="detail-grid">
-                <span class="detail-label">최근처리</span>
-                <span id="board-last-item" class="detail-val">대기 중</span>
                 <span class="detail-label">진행주수</span>
                 <span id="board-qty-progress" class="detail-val">완료 0 / 전체 0주</span>
                 <span class="detail-label">잔여주수</span>
@@ -682,7 +508,7 @@
         <div id="map"></div>
     </div>
 
-    <!-- 하단 입력 폼 패널 (작업 모드일 때 표시) -->
+    <!-- 하단 입력 폼 패널 -->
     <div id="panel">
         <div id="panel-header-bar">
             <span class="header-title-text">🌳 작업 스택 관리</span>
@@ -699,8 +525,8 @@
 
             <!-- 번호 찾기 행 -->
             <div class="input-row-inline">
-                <input type="number" id="findTreeNo" class="field-find-no" placeholder="번호 찾기 (예: 3)" onkeydown="if(event.key==='Enter') findTreeByNumber('work')">
-                <button type="button" id="findBtn" class="btn-find" onclick="findTreeByNumber('work')">🔍 번호 찾기</button>
+                <input type="number" id="findTreeNo" class="field-find-no" placeholder="번호 찾기 (예: 3)" onkeydown="if(event.key==='Enter') findTreeByNumber()">
+                <button type="button" id="findBtn" class="btn-find" onclick="findTreeByNumber()">🔍 번호 찾기</button>
             </div>
 
             <!-- 수목 정보 및 스택 저장/수정/취소 행 -->
@@ -736,7 +562,6 @@
         const markerList = [];
         let lastStackRecord = null;
         let isStackDrawerOpen = false;
-        let appMode = "work"; // "work" | "view"
         let editingTreeId = null;
 
         // 수목 마커 초기 조회용 웹훅 URL (action=load)
@@ -745,10 +570,6 @@
         // 스택 저장소 (작업 완료=적재/갱신, 취소=스택에서 제거)
         const STACK_STORAGE_KEY = "tree_work_send_stack_" + (masterId || "default");
         let sendStack = [];
-
-        function isViewOnlyMode() {
-            return appMode === "view";
-        }
 
         function sortSendStackByTreeId() {
             sendStack.sort((a, b) => {
@@ -793,132 +614,25 @@
             setStatusBanner("수정이 취소되었습니다. 기존 스택 데이터는 변경되지 않았습니다.", "normal");
         };
 
-        window.hideTreeDetailPopup = function() {
-            const popup = document.getElementById("tree-detail-popup");
-            if (popup) {
-                popup.style.display = "none";
-            }
-        };
-
-        function showTreeDetailPopup(item) {
-            if (!item) return;
-            const popup = document.getElementById("tree-detail-popup");
-            const titleEl = document.getElementById("detail-title");
-            const noEl = document.getElementById("detail-no");
-            const statusEl = document.getElementById("detail-status");
-            const speciesEl = document.getElementById("detail-species");
-            const qtyEl = document.getElementById("detail-qty");
-            const coordsEl = document.getElementById("detail-coords");
-
-            if (!popup) return;
-
-            const isDone = Boolean(item.finished);
-            titleEl.textContent = `수목 No.${item.no}`;
-            noEl.textContent = `${item.no}번`;
-
-            if (statusEl) {
-                statusEl.textContent = isDone ? "작업 완료" : "미완료";
-                statusEl.className = `detail-val ${isDone ? "status-pill-done" : "status-pill-undone"}`;
-            }
-
-            speciesEl.textContent = item.species || "-";
-            qtyEl.textContent = `${(parseInt(item.quantity, 10) || 0).toLocaleString()}주`;
-            coordsEl.textContent = (!isNaN(item.lat) && !isNaN(item.lng))
-                ? `${item.lat.toFixed(6)}, ${item.lng.toFixed(6)}`
-                : "-";
-
-            popup.style.display = "block";
-        }
-
-        function updateWorkStatusBoard(recordOverride = null) {
+        function updateWorkStatusBoard() {
             const { totalQty, doneQty, remainingQty } = getQuantityStats();
-            const badgeEl = document.getElementById("board-stack-badge");
-            const lastItemEl = document.getElementById("board-last-item");
+            const summaryEl = document.getElementById("board-stack-summary");
             const qtyProgEl = document.getElementById("board-qty-progress");
             const remainEl = document.getElementById("board-remain-qty");
 
-            if (badgeEl) badgeEl.textContent = `스택 ${sendStack.length}건`;
+            if (summaryEl) summaryEl.textContent = `스택 ${sendStack.length}건`;
             if (qtyProgEl) qtyProgEl.textContent = `완료 ${doneQty.toLocaleString()} / 전체 ${totalQty.toLocaleString()}주`;
             if (remainEl) remainEl.textContent = `${remainingQty.toLocaleString()}주`;
-
-            const targetRecord = recordOverride || lastStackRecord || (sendStack.length ? sendStack[sendStack.length - 1] : null);
-            if (lastItemEl) {
-                if (targetRecord) {
-                    const stateLabel = targetRecord.finished ? "완료" : "취소";
-                    lastItemEl.textContent = `No.${targetRecord.tree_id} (${targetRecord.species || "-"}, ${targetRecord.quantity}주 · ${stateLabel})`;
-                } else {
-                    lastItemEl.textContent = "대기 중";
-                }
-            }
         }
 
-        window.changeAppMode = function(nextMode) {
-            appMode = (nextMode === "view") ? "view" : "work";
-            const selectEl = document.getElementById("app-mode-select");
-
-            if (isViewOnlyMode()) {
-                document.body.classList.add("view-only-mode");
-                if (selectEl) {
-                    selectEl.classList.remove("work-mode");
-                    selectEl.classList.add("view-mode");
-                }
-                toggleStackDrawer(false);
-                stopBlinking();
-                exitEditModeOnly(false);
-
-                const workNo = document.getElementById("findTreeNo")?.value;
-                const viewInput = document.getElementById("viewFindTreeNo");
-                if (viewInput && workNo && !viewInput.value) {
-                    viewInput.value = workNo;
-                }
-
-                if (isVoiceEnabled) {
-                    isVoiceEnabled = false;
-                    if (restartTimer) {
-                        clearTimeout(restartTimer);
-                        restartTimer = null;
-                    }
-                    try { if (recognition) recognition.stop(); } catch (e) {}
-                    updateVoiceButtonUI();
-                }
-                if ('speechSynthesis' in window) {
-                    try { window.speechSynthesis.cancel(); } catch (e) {}
-                }
-            } else {
-                document.body.classList.remove("view-only-mode");
-                hideTreeDetailPopup();
-                updateWorkStatusBoard();
-                if (selectEl) {
-                    selectEl.classList.remove("view-mode");
-                    selectEl.classList.add("work-mode");
-                }
-
-                const viewNo = document.getElementById("viewFindTreeNo")?.value;
-                const workInput = document.getElementById("findTreeNo");
-                if (workInput && viewNo && !workInput.value) {
-                    workInput.value = viewNo;
-                }
-
-                setStatusBanner("작업 모드로 전환되었습니다.", "normal");
-            }
-
-            setTimeout(() => {
-                map.relayout();
-            }, 150);
-        };
-
         // -------------------------------------------------------------
-        // 번호 찾기 기능 (작업/위치확인 모드 및 음성 "3번 찾기")
+        // 번호 찾기 기능 (버튼/Enter 및 음성 "3번 찾기")
         // -------------------------------------------------------------
         function locateTreeByNumber(rawNo, sourceLabel = "번호 찾기") {
             const cleaned = String(rawNo || "").replace(/[^0-9]/g, "");
             if (!cleaned) {
-                if (!isViewOnlyMode()) {
-                    setStatusBanner("찾을 수목 번호를 입력해 주세요.", "error");
-                    playBeep("error");
-                } else {
-                    alert("찾을 수목 번호를 입력해 주세요.");
-                }
+                setStatusBanner("찾을 수목 번호를 입력해 주세요.", "error");
+                playBeep("error");
                 return false;
             }
 
@@ -926,35 +640,26 @@
             const found = markerList.find(item => String(item.no).trim() === targetNo);
 
             if (!found) {
-                if (!isViewOnlyMode()) {
-                    setStatusBanner(`${sourceLabel}: ${targetNo}번 수목을 찾을 수 없습니다.`, "error");
-                    playBeep("error");
-                } else {
-                    alert(`${targetNo}번 수목을 찾을 수 없습니다.`);
-                }
+                setStatusBanner(`${sourceLabel}: ${targetNo}번 수목을 찾을 수 없습니다.`, "error");
+                playBeep("error");
                 return false;
             }
 
             const workInput = document.getElementById("findTreeNo");
-            const viewInput = document.getElementById("viewFindTreeNo");
             if (workInput) workInput.value = targetNo;
-            if (viewInput) viewInput.value = targetNo;
 
             selectMarkerByItem(found);
-            if (!isViewOnlyMode()) {
-                const stackedItem = sendStack.find(st => String(st.tree_id).trim() === String(found.no).trim());
-                const nextActionText = stackedItem
-                    ? "스택 등록됨 → 주수 수정 후 [수정 저장] 또는 [수정 취소]"
-                    : "미완료 → [스택 저장] 가능";
-                setStatusBanner(`${sourceLabel}: ${found.no}번 중심 이동 (${nextActionText})`, "success");
-                playBeep("info");
-            }
+            const stackedItem = sendStack.find(st => String(st.tree_id).trim() === String(found.no).trim());
+            const nextActionText = stackedItem
+                ? "스택 등록됨 → 주수 수정 후 [수정 저장] 또는 [수정 취소]"
+                : "미완료 → [스택 저장] 가능";
+            setStatusBanner(`${sourceLabel}: ${found.no}번 중심 이동 (${nextActionText})`, "success");
+            playBeep("info");
             return true;
         }
 
-        window.findTreeByNumber = function(origin = "work") {
-            const inputId = origin === "view" ? "viewFindTreeNo" : "findTreeNo";
-            const inputEl = document.getElementById(inputId);
+        window.findTreeByNumber = function() {
+            const inputEl = document.getElementById("findTreeNo");
             const val = inputEl ? inputEl.value : "";
             locateTreeByNumber(val, "번호 찾기");
         };
@@ -991,7 +696,6 @@
         }
 
         window.copyStackAsCSV = function() {
-            if (isViewOnlyMode()) return;
             if (!sendStack.length) {
                 alert("복사할 스택 데이터가 없습니다.");
                 return;
@@ -1171,14 +875,12 @@
         }
 
         window.editStackItem = function(index) {
-            if (isViewOnlyMode()) return;
             if (index < 0 || index >= sendStack.length) return;
             const item = sendStack[index];
             enterStackEditMode(item, true);
         };
 
         window.clearSendStack = function() {
-            if (isViewOnlyMode()) return;
             if (!sendStack.length) {
                 alert("스택에 쌓인 데이터가 없습니다.");
                 return;
@@ -1212,13 +914,6 @@
         };
 
         window.toggleStackDrawer = function(forceOpen) {
-            if (isViewOnlyMode()) {
-                isStackDrawerOpen = false;
-                const drawer = document.getElementById("stack-list-drawer");
-                if (drawer) drawer.style.display = "none";
-                return;
-            }
-
             if (typeof forceOpen === "boolean") {
                 isStackDrawerOpen = forceOpen;
             } else {
@@ -1234,7 +929,6 @@
         };
 
         window.deleteStackItem = function(index) {
-            if (isViewOnlyMode()) return;
             if (index < 0 || index >= sendStack.length) return;
             const removed = sendStack.splice(index, 1)[0];
 
@@ -1263,7 +957,7 @@
 
             stopBlinking();
             updateMarkersDisplay(isZoomed2X);
-            updateWorkStatusBoard({ ...removed, finished: false });
+            updateWorkStatusBoard();
 
             const { remainingQty } = getQuantityStats();
             setStatusBanner(`No.${removed.tree_id} 스택 항목 삭제 · 잔여 ${remainingQty.toLocaleString()}주`, "normal");
@@ -1276,9 +970,6 @@
 
         kakao.maps.event.addListener(map, 'click', function() {
             stopBlinking();
-            if (isViewOnlyMode()) {
-                hideTreeDetailPopup();
-            }
         });
 
         // -------------------------------------------------------------
@@ -1498,7 +1189,7 @@
 
         function updateMarkersDisplay(zoomed2X) {
             markerList.forEach(item => {
-                const isBlinkingTarget = (!isViewOnlyMode() && activeBlinkItem && activeBlinkItem.no === item.no);
+                const isBlinkingTarget = (activeBlinkItem && activeBlinkItem.no === item.no);
                 let customBg = item.finished ? "#d32f2f" : "#0d47a1";
                 if (isBlinkingTarget) {
                     customBg = item._blinkState ? "#ff9800" : (item.finished ? "#d32f2f" : "#0d47a1");
@@ -1583,13 +1274,12 @@
         }
 
         function startBlinking(item) {
-            if (isViewOnlyMode()) return;
             stopBlinking(); 
             activeBlinkItem = item;
             activeBlinkItem._blinkState = false;
 
             blinkTimer = setInterval(() => {
-                if (isViewOnlyMode() || !activeBlinkItem) {
+                if (!activeBlinkItem) {
                     stopBlinking();
                     return;
                 }
@@ -1623,11 +1313,6 @@
             if (!item) return;
             map.setCenter(new kakao.maps.LatLng(item.lat, item.lng));
             setTimeout(() => { map.relayout(); }, 100);
-
-            if (isViewOnlyMode()) {
-                showTreeDetailPopup(item);
-                return;
-            }
 
             populateFormOnly(item);
             startBlinking(item);
@@ -1769,7 +1454,7 @@
 
             stopBlinking();
             updateMarkersDisplay(isZoomed2X);
-            updateWorkStatusBoard(record);
+            updateWorkStatusBoard();
 
             const { totalQty, remainingQty } = getQuantityStats();
             const isAllFinished = totalQty > 0 && remainingQty === 0;
@@ -1785,8 +1470,6 @@
         }
 
         window.pushToStack = function(overrideOptions = null) {
-            if (isViewOnlyMode()) return;
-
             const treeId = overrideOptions && overrideOptions.treeId !== undefined
                 ? String(overrideOptions.treeId)
                 : document.getElementById('treeId').value;
@@ -1846,7 +1529,6 @@
         }
 
         function playTone(freq, startOffsetSec, durationSec, type = 'sine', gainPeak = 0.25) {
-            if (isViewOnlyMode()) return;
             const ctx = ensureAudioContext();
             if (!ctx) return;
 
@@ -1869,7 +1551,7 @@
         }
 
         function playBeep(mode = 'success') {
-            if (isMuted || isViewOnlyMode()) return;
+            if (isMuted) return;
             try {
                 if (mode === 'success') {
                     playTone(880, 0, 0.11, 'sine', 0.25);
@@ -1889,7 +1571,7 @@
         }
 
         function playAllDoneNotification() {
-            if (isMuted || isViewOnlyMode()) return;
+            if (isMuted) return;
 
             try {
                 playTone(523.25, 0.00, 0.12, 'triangle', 0.3);
@@ -1915,21 +1597,19 @@
 
                     utter.onend = () => {
                         isSpeakingNow = false;
-                        if (recognition && isVoiceEnabled && !isViewOnlyMode()) {
+                        if (recognition && isVoiceEnabled) {
                             scheduleRecognitionRestart(200);
                         }
                     };
                     utter.onerror = () => {
                         isSpeakingNow = false;
-                        if (recognition && isVoiceEnabled && !isViewOnlyMode()) {
+                        if (recognition && isVoiceEnabled) {
                             scheduleRecognitionRestart(200);
                         }
                     };
 
                     setTimeout(() => {
-                        if (!isViewOnlyMode()) {
-                            window.speechSynthesis.speak(utter);
-                        }
+                        window.speechSynthesis.speak(utter);
                     }, 350);
                 } catch (e) {
                     isSpeakingNow = false;
@@ -1950,7 +1630,6 @@
         }
 
         window.toggleMuteAlert = function() {
-            if (isViewOnlyMode()) return;
             isMuted = !isMuted;
             updateMuteButtonUI();
             if (isMuted && 'speechSynthesis' in window) {
@@ -2054,7 +1733,6 @@
         }
 
         function directStackByNumber(rawNo, finishedState, rawTranscript) {
-            if (isViewOnlyMode()) return;
             const targetNo = String(parseInt(rawNo, 10));
             const found = markerList.find(item => String(item.no).trim() === targetNo);
             const actionName = finishedState ? "완료" : "취소";
@@ -2080,8 +1758,6 @@
         }
 
         function handleVoiceCommand(transcript) {
-            if (isViewOnlyMode()) return;
-
             const normalized = normalizeKoreanSpeech(transcript);
 
             const findMatch = normalized.match(/(\d+)\s*번?\s*찾기/);
@@ -2174,7 +1850,7 @@
         }
 
         function safeStartRecognition() {
-            if (isViewOnlyMode() || !recognition || !isVoiceEnabled || isRecognizing || isSpeakingNow) return;
+            if (!recognition || !isVoiceEnabled || isRecognizing || isSpeakingNow) return;
             try {
                 recognition.start();
             } catch (e) {
@@ -2191,7 +1867,7 @@
                 clearTimeout(restartTimer);
                 restartTimer = null;
             }
-            if (isViewOnlyMode() || !isVoiceEnabled || isRecognizing || isSpeakingNow) return;
+            if (!isVoiceEnabled || isRecognizing || isSpeakingNow) return;
             restartTimer = setTimeout(() => {
                 safeStartRecognition();
             }, delayMs);
@@ -2209,7 +1885,7 @@
             };
 
             rec.onresult = (event) => {
-                if (isViewOnlyMode() || isSpeakingNow) return;
+                if (isSpeakingNow) return;
                 let latestTranscript = "";
                 for (let i = event.resultIndex; i < event.results.length; i++) {
                     latestTranscript = event.results[i][0].transcript;
@@ -2223,8 +1899,6 @@
 
             rec.onerror = (event) => {
                 isRecognizing = false;
-                if (isViewOnlyMode()) return;
-
                 if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
                     isVoiceEnabled = false;
                     if (restartTimer) clearTimeout(restartTimer);
@@ -2246,7 +1920,7 @@
 
             rec.onend = () => {
                 isRecognizing = false;
-                if (!isViewOnlyMode() && isVoiceEnabled && !isSpeakingNow) {
+                if (isVoiceEnabled && !isSpeakingNow) {
                     scheduleRecognitionRestart(250);
                 }
             };
@@ -2257,7 +1931,7 @@
         function updateVoiceButtonUI() {
             const btn = document.getElementById('voice-btn');
             if (!btn) return;
-            if (isVoiceEnabled && !isViewOnlyMode()) {
+            if (isVoiceEnabled) {
                 btn.textContent = "🎙️ 음성 ON";
                 btn.classList.add("listening");
             } else {
@@ -2267,11 +1941,6 @@
         }
 
         window.toggleVoiceRecognition = function() {
-            if (isViewOnlyMode()) {
-                alert("위치확인 모드에서는 음성 명령 기능이 비활성화되어 있습니다. 작업 모드로 전환해 주세요.");
-                return;
-            }
-
             ensureAudioContext();
 
             if (!SpeechRecognition) {
