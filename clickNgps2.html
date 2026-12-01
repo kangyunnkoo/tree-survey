@@ -467,7 +467,14 @@
             cursor: pointer;
         }
 
+        .action-row-inline {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
         .btn-send { 
+            flex: 1;
             width: 100%; 
             height: 38px; 
             font-size: 14px;
@@ -482,6 +489,23 @@
             background-color: #d9480f;
         }
         .btn-send:disabled { background-color: #82c91e; cursor: not-allowed; }
+
+        .btn-cancel-edit {
+            display: none;
+            width: 84px;
+            flex-shrink: 0;
+            height: 38px;
+            font-size: 13px;
+            background-color: #6c757d;
+            color: #ffffff;
+            font-weight: bold;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .btn-cancel-edit.visible {
+            display: inline-block;
+        }
 
         #last-sent-box {
             padding: 4px 8px;
@@ -587,7 +611,10 @@
 
             <input type="text" id="coords" readonly placeholder="지도를 터치하여 위치를 지정하세요">
             
-            <button id="sendBtn" class="btn-send" onclick="sendToNotion()">노션 DB로 전송</button>
+            <div class="action-row-inline">
+                <button id="sendBtn" class="btn-send" onclick="sendToNotion()">노션 DB로 전송</button>
+                <button id="cancelEditBtn" class="btn-cancel-edit" type="button" onclick="cancelEditForm()">취소</button>
+            </div>
 
             <div id="last-sent-box">
                 <div class="last-sent-header">
@@ -617,7 +644,7 @@
             let myLocationOverlay = null; 
             let myLocationEl = null;
             let selectedCoords = null;
-            let isEditingExistingItem = false;
+            let editingOriginalTreeId = null;
             let isZoomed = false;
             let isStackDrawerOpen = false;
 
@@ -709,6 +736,34 @@
                 document.getElementById('treeId').value = String(nextNum);
             }
 
+            function setEditModeUI(isEditing) {
+                const cancelBtn = document.getElementById("cancelEditBtn");
+                if (cancelBtn) {
+                    if (isEditing) {
+                        cancelBtn.classList.add("visible");
+                    } else {
+                        cancelBtn.classList.remove("visible");
+                    }
+                }
+            }
+
+            // 취소 버튼 클릭 시 아무 일도 일어나지 않도록 폼만 원상복구
+            window.cancelEditForm = function() {
+                editingOriginalTreeId = null;
+                selectedCoords = null;
+                setEditModeUI(false);
+
+                if (activeMarker) {
+                    activeMarker.setMap(null);
+                    activeMarker = null;
+                }
+
+                document.getElementById("quantity").value = "";
+                document.getElementById("species").value = "";
+                document.getElementById("coords").value = "";
+                document.getElementById("treeId").value = String(getNextTreeNumber());
+            };
+
             // 온라인 / 오프라인 상태 및 웹앱 자체 오프라인 스택
             let networkMode = "online"; // "online" | "offline"
             const STORAGE_KEY = "tree_injection_offline_stack_" + (masterId || "default");
@@ -744,6 +799,20 @@
                 }
                 createdLocationRecords.delete(key);
                 refreshCreatedWorkQuantityPanel();
+            }
+
+            function rebuildOfflineBadgesAndRecords() {
+                stackBadgeMap.forEach(overlay => overlay.setMap(null));
+                stackBadgeMap.clear();
+                createdLocationRecords.clear();
+                refreshCreatedWorkQuantityPanel();
+
+                sortOfflineStackInPlace();
+                offlineStack.forEach(item => {
+                    if (typeof item.lat === "number" && typeof item.lng === "number" && !isNaN(item.lat) && !isNaN(item.lng)) {
+                        createCircleNumberMarker(item, true);
+                    }
+                });
             }
 
             function renderOfflineStackDrawer() {
@@ -822,18 +891,9 @@
                 }
             };
 
+            // 수정 시작 시점에는 스택과 배지를 그대로 두고 폼에만 값을 불러옴 (저장 시점에 스택 반영/정렬)
             function loadItemIntoFormForEdit(item) {
                 if (!item) return;
-
-                const idx = offlineStack.findIndex(
-                    st => String(st.tree_id).trim() === String(item.tree_id).trim()
-                );
-                if (idx !== -1) {
-                    offlineStack.splice(idx, 1);
-                }
-
-                removeStackBadge(item.tree_id);
-                saveOfflineStackToStorage();
 
                 const panel = document.getElementById('panel');
                 const toggleArrow = document.getElementById('toggle-arrow');
@@ -843,7 +903,9 @@
                     setTimeout(() => { map.relayout(); }, 200);
                 }
 
-                isEditingExistingItem = true;
+                editingOriginalTreeId = String(item.tree_id).trim();
+                setEditModeUI(true);
+
                 document.getElementById("treeId").value = item.tree_id;
                 document.getElementById("species").value = item.species || "";
                 document.getElementById("quantity").value = item.quantity;
@@ -861,9 +923,6 @@
                     document.getElementById("coords").value = `선택 좌표: ${item.lat.toFixed(6)}, ${item.lng.toFixed(6)}`;
                     map.setCenter(latlng);
                 }
-
-                lastPayload = { ...item };
-                updateDisplayBox(item, true, `[No. ${item.tree_id} 수정 불러오기]`);
             }
 
             window.editOfflineStackItem = function(index) {
@@ -877,6 +936,10 @@
                 sortOfflineStackInPlace();
                 if (index < 0 || index >= offlineStack.length) return;
                 const removed = offlineStack.splice(index, 1)[0];
+                if (editingOriginalTreeId && editingOriginalTreeId === String(removed.tree_id).trim()) {
+                    editingOriginalTreeId = null;
+                    setEditModeUI(false);
+                }
                 removeStackBadge(removed.tree_id);
                 saveOfflineStackToStorage();
                 updateDisplayBox(removed, true, `[No. ${removed.tree_id} 스택 삭제]`);
@@ -936,6 +999,10 @@
                     }
                 } else {
                     selectEl.classList.remove("offline");
+                    if (editingOriginalTreeId) {
+                        editingOriginalTreeId = null;
+                        setEditModeUI(false);
+                    }
                     if (!sendBtn.disabled) {
                         sendBtn.innerText = "노션 DB로 전송";
                         sendBtn.classList.remove("offline-btn");
@@ -1010,6 +1077,8 @@
                 if (confirm(`저장된 오프라인 데이터 ${offlineStack.length}건을 모두 삭제하시겠습니까?`)) {
                     offlineStack.forEach(item => removeStackBadge(item.tree_id));
                     offlineStack = [];
+                    editingOriginalTreeId = null;
+                    setEditModeUI(false);
                     saveOfflineStackToStorage();
                     alert("오프라인 스택이 비워졌습니다.");
                 }
@@ -1196,7 +1265,7 @@
                 const latlng = projection.coordsFromContainerPoint(point);
 
                 if (latlng) {
-                    const isBrandNewSelection = !selectedCoords && !isEditingExistingItem;
+                    const isBrandNewSelection = !selectedCoords && !editingOriginalTreeId;
                     selectedCoords = { lat: latlng.getLat(), lng: latlng.getLng() };
                     
                     if (!activeMarker) {
@@ -1217,7 +1286,11 @@
 
             // 전송/저장 후 공통 후처리 (마커 생성, 수종 학습, 선택 마커 제거, 폼 초기화 및 다음 번호 자동 생성)
             function finalizeAfterSubmit(payload, statusLabel, isOfflineItem) {
-                createCircleNumberMarker(payload, !!isOfflineItem);
+                if (isOfflineItem) {
+                    rebuildOfflineBadgesAndRecords();
+                } else {
+                    createCircleNumberMarker(payload, false);
+                }
                 learnNewOptions(payload.species);
 
                 if (activeMarker) {
@@ -1231,7 +1304,8 @@
                 document.getElementById('species').value = '';
                 document.getElementById('coords').value = '';
                 selectedCoords = null;
-                isEditingExistingItem = false;
+                editingOriginalTreeId = null;
+                setEditModeUI(false);
 
                 setNextAutoTreeNumber(payload.tree_id);
             }
@@ -1256,21 +1330,23 @@
                 };
 
                 if (networkMode === "offline") {
-                    const existingIdx = offlineStack.findIndex(
-                        item => String(item.tree_id).trim() === String(lastPayload.tree_id).trim()
+                    const prevEditId = editingOriginalTreeId;
+                    const newId = String(lastPayload.tree_id).trim();
+                    const isUpdate = Boolean(prevEditId) || offlineStack.some(
+                        item => String(item.tree_id).trim() === newId
                     );
-                    const isUpdate = existingIdx !== -1;
 
                     const stackItem = {
                         ...lastPayload,
                         saved_at: new Date().toISOString()
                     };
 
-                    if (isUpdate) {
-                        offlineStack[existingIdx] = stackItem;
-                    } else {
-                        offlineStack.push(stackItem);
-                    }
+                    // 저장 시점에 기존 번호(수정 전 번호 및 동일 새 번호)를 제거한 뒤 새 항목을 넣고 정렬
+                    offlineStack = offlineStack.filter(item => {
+                        const key = String(item.tree_id).trim();
+                        return key !== newId && (!prevEditId || key !== prevEditId);
+                    });
+                    offlineStack.push(stackItem);
                     saveOfflineStackToStorage();
 
                     alert(
