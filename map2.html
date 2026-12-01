@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>수목 위치도 및 작업 저장</title>
+    <title>수목 위치도 및 작업 스택</title>
     <style>
         html, body { 
             margin: 0; 
@@ -37,7 +37,7 @@
             transition: transform 0.3s ease;
         }
 
-        /* 우측 상단 제어 버튼 및 옵션 그룹 스타일 (세로 배치 - 절반 크기 축소) */
+        /* 우측 상단 제어 버튼 및 옵션 그룹 스타일 */
         .control-group {
             position: absolute;
             top: 10px;
@@ -106,7 +106,7 @@
             border-color: #0f766e;
         }
 
-        /* 원크기 버튼 밑 작업주수 / 작업완료주수 표시 박스 (절반 크기 축소) */
+        /* 원크기 버튼 밑 작업주수 / 작업완료주수 표시 박스 */
         .count-summary-box {
             background: #ffffff;
             color: #1e293b;
@@ -135,7 +135,7 @@
             color: #d32f2f;
         }
 
-        /* 위치확인 모드 마커 상세 정보 요약 카드 */
+        /* 위치확인 모드 마커 상세 정보 요약 카드 (좌측 하단) */
         #tree-detail-popup {
             display: none;
             position: absolute;
@@ -152,7 +152,32 @@
             box-sizing: border-box;
             color: #0f172a;
         }
-        .detail-popup-header {
+
+        /* 작업 모드 작업진행판 (위치정보 알림판과 동일한 위치 및 크기) */
+        #work-status-board {
+            display: none;
+            position: absolute;
+            left: 10px;
+            bottom: 12px;
+            z-index: 16;
+            width: 268px;
+            max-width: calc(100vw - 118px);
+            background: rgba(255, 255, 255, 0.97);
+            border: 1.5px solid #0d47a1;
+            border-radius: 10px;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+            padding: 10px 12px;
+            box-sizing: border-box;
+            color: #0f172a;
+        }
+        body:not(.view-only-mode) #work-status-board {
+            display: block;
+        }
+        body.view-only-mode #work-status-board {
+            display: none !important;
+        }
+
+        .board-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -161,10 +186,34 @@
             margin-bottom: 8px;
             border-bottom: 1px solid #e2e8f0;
         }
-        .detail-popup-title {
+        .board-title {
             font-size: 13px;
             font-weight: 800;
             color: #0f172a;
+        }
+        .board-header-right {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .board-badge {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: #e0f2fe;
+            color: #0369a1;
+        }
+        .btn-board-csv {
+            background: #0d47a1;
+            color: #ffffff;
+            border: none;
+            border-radius: 5px;
+            padding: 3px 7px;
+            font-size: 10.5px;
+            font-weight: bold;
+            cursor: pointer;
+            white-space: nowrap;
         }
         .detail-close-btn {
             background: #f1f5f9;
@@ -182,7 +231,7 @@
         }
         .detail-grid {
             display: grid;
-            grid-template-columns: 54px 1fr;
+            grid-template-columns: 62px 1fr;
             gap: 4px 8px;
             font-size: 12px;
             line-height: 1.35;
@@ -202,11 +251,11 @@
             display: none;
             position: absolute;
             left: 10px;
-            bottom: 10px;
-            z-index: 15;
-            width: 315px;
+            bottom: 156px;
+            z-index: 18;
+            width: 325px;
             max-width: calc(100vw - 115px);
-            max-height: 230px;
+            max-height: 220px;
             background: #ffffff;
             border: 1px solid #94a3b8;
             border-radius: 8px;
@@ -231,6 +280,16 @@
             display: flex;
             gap: 4px;
             flex-shrink: 0;
+        }
+        .btn-copy-csv {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #93c5fd;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
         }
         .btn-clear-all {
             background: #fef2f2;
@@ -356,6 +415,11 @@
             color: #0369a1;
             border-color: #7dd3fc;
         }
+        .bar-btn.csv-btn {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border-color: #93c5fd;
+        }
         .bar-btn.listening {
             background: #dc2626;
             color: #ffffff;
@@ -411,7 +475,7 @@
             box-sizing: border-box;
         }
 
-        /* 모바일 및 다양한 화면 너비에 맞춰 유동적으로 줄바꿈되는 입력 영역 */
+        /* 번호 찾기 및 입력/스택 저장 영역 */
         .input-row-inline {
             display: flex;
             flex-wrap: wrap;
@@ -419,7 +483,7 @@
             align-items: stretch;
         }
 
-        input { 
+        input, .btn-find { 
             height: 38px; 
             font-size: 13px; 
             border-radius: 6px; 
@@ -432,6 +496,19 @@
             color: #555; 
         }
 
+        .field-find-no {
+            flex: 1 1 85px;
+            min-width: 80px;
+        }
+        .btn-find {
+            background-color: #0f766e;
+            color: #ffffff;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            white-space: nowrap;
+            padding: 0 12px;
+        }
         .field-no {
             flex: 1 1 70px;
             min-width: 65px;
@@ -461,45 +538,6 @@
             transition: background-color 0.2s ease;
         }
         .btn-send:disabled { background-color: #90caf9 !important; cursor: not-allowed; }
-
-        /* 최근 저장 내용 표시 영역 */
-        #last-sent-box {
-            min-height: 36px;
-            padding: 8px 10px;
-            background-color: #f0fdf4;
-            border: 1px solid #2b8a3e;
-            border-radius: 6px;
-            font-size: 12px;
-            color: #222;
-            display: none;
-            box-sizing: border-box;
-        }
-        .last-sent-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-        .last-sent-text {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-wrap: wrap;
-            flex: 1 1 180px;
-        }
-        .btn-resend {
-            background-color: #e03131; 
-            color: white; 
-            font-size: 11px; 
-            font-weight: bold;
-            border: none; 
-            border-radius: 4px; 
-            padding: 5px 10px; 
-            cursor: pointer; 
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
     </style>
     <!-- 카카오맵 JS SDK -->
     <script type="text/javascript" src="//dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6"></script>
@@ -528,7 +566,7 @@
             </div>
         </div>
 
-        <!-- 위치확인 모드 마커 상세 정보 요약 카드 (작업완료 여부 제외) -->
+        <!-- 위치확인 모드 마커 상세 정보 요약 카드 (좌측 하단, 작업완료 여부 제외) -->
         <div id="tree-detail-popup">
             <div class="detail-popup-header">
                 <span id="detail-title" class="detail-popup-title">No. -</span>
@@ -546,11 +584,31 @@
             </div>
         </div>
 
-        <!-- 스택 목록 확인 및 수정/삭제/비우기 창 -->
+        <!-- 작업 모드 작업진행판 (위치정보 알림판과 동일한 위치·크기) -->
+        <div id="work-status-board">
+            <div class="board-header">
+                <span class="board-title">📋 작업진행판</span>
+                <div class="board-header-right">
+                    <span id="board-stack-badge" class="board-badge">스택 0건</span>
+                    <button type="button" class="btn-board-csv" onclick="copyStackAsCSV()">CSV 복사</button>
+                </div>
+            </div>
+            <div class="detail-grid">
+                <span class="detail-label">최근처리</span>
+                <span id="board-last-item" class="detail-val">대기 중</span>
+                <span class="detail-label">진행주수</span>
+                <span id="board-qty-progress" class="detail-val">완료 0 / 전체 0주</span>
+                <span class="detail-label">잔여주수</span>
+                <span id="board-remain-qty" class="detail-val">0주</span>
+            </div>
+        </div>
+
+        <!-- 스택 목록 확인 및 수정/삭제/CSV복사/비우기 창 -->
         <div id="stack-list-drawer">
             <div class="stack-drawer-header">
                 <span>스택 데이터 목록</span>
                 <div class="stack-drawer-actions">
+                    <button type="button" class="btn-copy-csv" onclick="copyStackAsCSV()">CSV 복사</button>
                     <button type="button" class="btn-clear-all" onclick="clearSendStack()">스택 비우기</button>
                     <button type="button" class="btn-row-del" onclick="toggleStackDrawer(false)">닫기</button>
                 </div>
@@ -564,8 +622,9 @@
     <!-- 하단 입력 폼 패널 (작업 모드일 때 표시) -->
     <div id="panel">
         <div id="panel-header-bar">
-            <span class="header-title-text">🌳 작업 스택 저장</span>
+            <span class="header-title-text">🌳 작업 스택 관리</span>
             <button id="stack-list-btn" class="bar-btn stack-btn" type="button" onclick="toggleStackDrawer()">📋 스택 (<span id="stack-count">0</span>)</button>
+            <button id="csv-copy-btn" class="bar-btn csv-btn" type="button" onclick="copyStackAsCSV()">📄 CSV 복사</button>
             <button id="test-voice-btn" class="bar-btn" type="button" onclick="testBeepAlert()">🔔 비프테스트</button>
             <button id="mute-btn" class="bar-btn" type="button" onclick="toggleMuteAlert()">🔊 알림 ON</button>
             <button id="voice-btn" class="bar-btn" type="button" onclick="toggleVoiceRecognition()">🎙️ 음성 OFF</button>
@@ -573,27 +632,22 @@
 
         <div id="panel-body">
             <div id="voice-status-bar">
-                <strong>🎙️ 상태:</strong> <span id="voice-status-text">대기 중 ("15번 시작", "완료", "14번 완료", "14번 취소")</span>
+                <strong>🎙️ 상태:</strong> <span id="voice-status-text">대기 중 ("3번 찾기", "15번 시작", "완료", "14번 완료", "14번 취소")</span>
             </div>
 
-            <!-- 화면 크기에 따라 유동적으로 줄바꿈되는 입력 및 저장 영역 -->
+            <!-- 번호 찾기 행 -->
+            <div class="input-row-inline">
+                <input type="number" id="findTreeNo" class="field-find-no" placeholder="번호 찾기 (예: 3)" onkeydown="if(event.key==='Enter') findTreeByNumber()">
+                <button type="button" id="findBtn" class="btn-find" onclick="findTreeByNumber()">🔍 번호 찾기</button>
+            </div>
+
+            <!-- 수목 정보 및 스택 저장 행 -->
             <div class="input-row-inline">
                 <input type="text" id="treeId" class="field-no" readonly placeholder="번호">
                 <input type="text" id="species" class="field-species" readonly placeholder="수종">
                 <input type="number" id="quantity" class="field-qty" placeholder="주수">
-                <!-- finished 상태를 담는 숨은 필드 (저장할 목표 상태) -->
                 <input type="hidden" id="finished" value="false">
-                <button id="sendBtn" class="btn-send" onclick="sendToNotion()">저장</button>
-            </div>
-
-            <div id="last-sent-box">
-                <div class="last-sent-header">
-                    <div class="last-sent-text">
-                        <strong id="status-title" style="color: #2b8a3e;">[저장 상태]</strong>
-                        <span id="last-sent-info">-</span>
-                    </div>
-                    <button class="btn-resend" onclick="resendToNotion()">↻ 재저장</button>
-                </div>
+                <button id="sendBtn" class="btn-send" onclick="pushToStack()">스택 저장</button>
             </div>
         </div>
     </div>
@@ -617,14 +671,14 @@
         const map = new kakao.maps.Map(mapContainer, mapOption);
 
         const markerList = [];
-        let lastPayload = null;
+        let lastStackRecord = null;
         let isStackDrawerOpen = false;
         let appMode = "work"; // "work" | "view"
 
-        // 마커 초기 조회용 웹훅 URL (action=load)
+        // 수목 마커 초기 조회용 웹훅 URL (action=load)
         const webhookUrl = "https://hook.eu2.make.com/w53mbrle7l602lux6nfjb9o0qq66c7yi";
 
-        // 웹앱 자체 스택 관리 (완료=적재/갱신, 취소=스택에서 삭제)
+        // 스택 저장소 (작업 완료=적재/갱신, 취소=스택에서 제거)
         const STACK_STORAGE_KEY = "tree_work_send_stack_" + (masterId || "default");
         let sendStack = [];
 
@@ -661,6 +715,28 @@
             popup.style.display = "block";
         }
 
+        function updateWorkStatusBoard(recordOverride = null) {
+            const { totalQty, doneQty, remainingQty } = getQuantityStats();
+            const badgeEl = document.getElementById("board-stack-badge");
+            const lastItemEl = document.getElementById("board-last-item");
+            const qtyProgEl = document.getElementById("board-qty-progress");
+            const remainEl = document.getElementById("board-remain-qty");
+
+            if (badgeEl) badgeEl.textContent = `스택 ${sendStack.length}건`;
+            if (qtyProgEl) qtyProgEl.textContent = `완료 ${doneQty.toLocaleString()} / 전체 ${totalQty.toLocaleString()}주`;
+            if (remainEl) remainEl.textContent = `${remainingQty.toLocaleString()}주`;
+
+            const targetRecord = recordOverride || lastStackRecord || (sendStack.length ? sendStack[sendStack.length - 1] : null);
+            if (lastItemEl) {
+                if (targetRecord) {
+                    const stateLabel = targetRecord.finished ? "완료" : "취소";
+                    lastItemEl.textContent = `No.${targetRecord.tree_id} (${targetRecord.species || "-"}, ${targetRecord.quantity}주 · ${stateLabel})`;
+                } else {
+                    lastItemEl.textContent = "대기 중";
+                }
+            }
+        }
+
         window.changeAppMode = function(nextMode) {
             appMode = (nextMode === "view") ? "view" : "work";
             const selectEl = document.getElementById("app-mode-select");
@@ -690,6 +766,7 @@
             } else {
                 document.body.classList.remove("view-only-mode");
                 hideTreeDetailPopup();
+                updateWorkStatusBoard();
                 if (selectEl) {
                     selectEl.classList.remove("view-mode");
                     selectEl.classList.add("work-mode");
@@ -702,6 +779,118 @@
             }, 150);
         };
 
+        // -------------------------------------------------------------
+        // 번호 찾기 기능 (버튼/Enter 및 음성 "3번 찾기")
+        // -------------------------------------------------------------
+        function locateTreeByNumber(rawNo, sourceLabel = "번호 찾기") {
+            const cleaned = String(rawNo || "").replace(/[^0-9]/g, "");
+            if (!cleaned) {
+                setStatusBanner("찾을 수목 번호를 입력해 주세요.", "error");
+                playBeep("error");
+                return false;
+            }
+
+            const targetNo = String(parseInt(cleaned, 10));
+            const found = markerList.find(item => String(item.no).trim() === targetNo);
+
+            if (!found) {
+                setStatusBanner(`${sourceLabel}: ${targetNo}번 수목을 찾을 수 없습니다.`, "error");
+                playBeep("error");
+                return false;
+            }
+
+            map.setCenter(new kakao.maps.LatLng(found.lat, found.lng));
+            setTimeout(() => { map.relayout(); }, 80);
+
+            if (isViewOnlyMode()) {
+                showTreeDetailPopup(found);
+                setStatusBanner(`${sourceLabel}: ${found.no}번을 지도 중심으로 이동했습니다.`, "success");
+            } else {
+                populateFormOnly(found);
+                startBlinking(found);
+                const nextActionText = found.finished ? "완료됨 → '취소' 가능" : "미완료 → '스택 저장' 가능";
+                setStatusBanner(`${sourceLabel}: ${found.no}번 중심 이동 (${nextActionText})`, "success");
+                playBeep("info");
+            }
+            return true;
+        }
+
+        window.findTreeByNumber = function() {
+            const inputEl = document.getElementById("findTreeNo");
+            const val = inputEl ? inputEl.value : "";
+            locateTreeByNumber(val, "번호 찾기");
+        };
+
+        // -------------------------------------------------------------
+        // 스택 CSV 내보내기(복사)
+        // -------------------------------------------------------------
+        function escapeCSVCell(val) {
+            if (val === null || val === undefined) return "";
+            const str = String(val);
+            if (str.includes('"') || str.includes(",") || str.includes("\n") || str.includes("\r")) {
+                return '"' + str.replace(/"/g, '""') + '"';
+            }
+            return str;
+        }
+
+        function fallbackCopyCSVText(csvText, count) {
+            const textarea = document.createElement("textarea");
+            textarea.value = csvText;
+            textarea.style.position = "fixed";
+            textarea.style.opacity = "0";
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+            try {
+                document.execCommand("copy");
+                setStatusBanner(`스택 ${count}건 CSV 복사 완료`, "success");
+                alert(`스택 데이터 ${count}건이 CSV 형식으로 복사되었습니다.`);
+            } catch (err) {
+                setStatusBanner("CSV 클립보드 복사에 실패했습니다.", "error");
+                alert("클립보드 복사에 실패했습니다.");
+            }
+            document.body.removeChild(textarea);
+        }
+
+        window.copyStackAsCSV = function() {
+            if (isViewOnlyMode()) return;
+            if (!sendStack.length) {
+                alert("복사할 스택 데이터가 없습니다.");
+                return;
+            }
+
+            const headers = ["master_id", "tree_id", "species", "quantity", "finished", "lat", "lng", "saved_at"];
+            const rows = sendStack.map(item => [
+                escapeCSVCell(item.master_id),
+                escapeCSVCell(item.tree_id),
+                escapeCSVCell(item.species),
+                escapeCSVCell(item.quantity),
+                escapeCSVCell(Boolean(item.finished)),
+                escapeCSVCell(item.lat ?? ""),
+                escapeCSVCell(item.lng ?? ""),
+                escapeCSVCell(item.saved_at || "")
+            ].join(","));
+
+            const csvText = [headers.join(","), ...rows].join("\n");
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(csvText)
+                    .then(() => {
+                        setStatusBanner(`스택 ${sendStack.length}건 CSV 복사 완료`, "success");
+                        playBeep("info");
+                        alert(`스택 데이터 ${sendStack.length}건이 CSV 형식으로 클립보드에 복사되었습니다.`);
+                    })
+                    .catch(() => {
+                        fallbackCopyCSVText(csvText, sendStack.length);
+                    });
+            } else {
+                fallbackCopyCSVText(csvText, sendStack.length);
+            }
+        };
+
+        // -------------------------------------------------------------
+        // 스택 관리 (추가/수정/삭제/전체비우기)
+        // -------------------------------------------------------------
         function loadSendStack() {
             try {
                 const raw = localStorage.getItem(STACK_STORAGE_KEY);
@@ -712,6 +901,7 @@
             }
             updateStackUI();
             renderStackDrawer();
+            updateWorkStatusBoard();
         }
 
         function persistSendStack() {
@@ -722,6 +912,7 @@
             }
             updateStackUI();
             renderStackDrawer();
+            updateWorkStatusBoard();
         }
 
         function updateStackUI() {
@@ -817,6 +1008,7 @@
 
             const clearedIds = new Set(sendStack.map(item => String(item.tree_id).trim()));
             sendStack = [];
+            lastStackRecord = null;
             persistSendStack();
 
             markerList.forEach(item => {
@@ -835,6 +1027,7 @@
             stopBlinking();
             updateMarkersDisplay(isZoomed2X);
             updateQuantitySummary();
+            updateWorkStatusBoard();
 
             const { remainingQty } = getQuantityStats();
             setStatusBanner(`스택 전체 비우기 완료 · 잔여 ${remainingQty.toLocaleString()}주`, "normal");
@@ -883,7 +1076,7 @@
             const sendBtn = document.getElementById("sendBtn");
             const finishedInput = document.getElementById("finished");
             if (item.finished) {
-                sendBtn.innerText = "완료";
+                sendBtn.innerText = "스택 저장";
                 sendBtn.style.backgroundColor = "#0d47a1";
                 finishedInput.value = "true";
             } else {
@@ -892,8 +1085,8 @@
                 finishedInput.value = "false";
             }
 
-            setStatusBanner(`No.${item.tree_id} 스택 항목을 폼으로 불러왔습니다. 수정 후 [저장]을 눌러주세요.`, "normal");
-            updateDisplayBox(item, true, `[No.${item.tree_id} 수정 불러오기]`);
+            setStatusBanner(`No.${item.tree_id} 스택 항목을 불러왔습니다. 수정 후 [스택 저장]을 눌러주세요.`, "normal");
+            updateWorkStatusBoard({ ...item, finished: true });
         };
 
         window.deleteStackItem = function(index) {
@@ -922,10 +1115,10 @@
             stopBlinking();
             updateMarkersDisplay(isZoomed2X);
             updateQuantitySummary();
+            updateWorkStatusBoard({ ...removed, finished: false });
 
             const { remainingQty } = getQuantityStats();
             setStatusBanner(`No.${removed.tree_id} 스택 항목 삭제 · 잔여 ${remainingQty.toLocaleString()}주`, "normal");
-            updateDisplayBox(removed, true, `[No.${removed.tree_id} 스택 삭제]`);
             playBeep("cancel");
         };
 
@@ -941,7 +1134,7 @@
         });
 
         // -------------------------------------------------------------
-        // 1-1. 실시간 현재위치 추적 옵션 제어
+        // 실시간 현재위치 추적 옵션 제어
         // -------------------------------------------------------------
         let isWatchingLocation = false;
         let geoWatchId = null;
@@ -1101,7 +1294,7 @@
         };
 
         // -------------------------------------------------------------
-        // 2. 확대/축소(Zoom) 시 화면 중심 고정 보정
+        // 확대/축소(Zoom) 시 화면 중심 고정 보정 및 2배 확대
         // -------------------------------------------------------------
         let zoomStartCenter = null;
 
@@ -1115,9 +1308,6 @@
             }
         });
 
-        // -------------------------------------------------------------
-        // 3. 2배 확대 / 원래 화면 토글 제어
-        // -------------------------------------------------------------
         let isZoomed2X = false; 
 
         function toggleZoom() {
@@ -1148,7 +1338,7 @@
         }
 
         // -------------------------------------------------------------
-        // 4. 원숫자 사이즈 변경 제어
+        // 원숫자 사이즈 변경 및 마커 이미지 생성
         // -------------------------------------------------------------
         let targetScreenSize = 20; 
 
@@ -1170,9 +1360,6 @@
             });
         }
 
-        // -------------------------------------------------------------
-        // 5. 마커 이미지 생성 (배경색 커스텀 지정 가능)
-        // -------------------------------------------------------------
         function createNumberMarker(num, quantity, bgColor, zoomed2X = false) {
             const circleSize = zoomed2X ? targetScreenSize / 2 : targetScreenSize;
             const scale = 2; 
@@ -1193,7 +1380,6 @@
             canvas.height = totalHeight * scale;
 
             ctx.scale(scale, scale);
-
             ctx.translate(circleSize / 2, totalHeight / 2);
 
             const circleRadius = circleSize / 2;
@@ -1232,7 +1418,7 @@
         }
 
         // -------------------------------------------------------------
-        // 6. 깜빡임 제어, 마커 선택(클릭 동작) 및 폼 상태 동기화
+        // 깜빡임 제어, 마커 선택 및 폼 동기화
         // -------------------------------------------------------------
         function stopBlinking() {
             if (blinkTimer) {
@@ -1272,6 +1458,7 @@
             document.getElementById('treeId').value = item.no;
             document.getElementById('species').value = item.species;
             document.getElementById('quantity').value = item.quantity;
+            document.getElementById('findTreeNo').value = item.no;
             syncFormByFinishedState(item.finished);
         }
 
@@ -1298,7 +1485,7 @@
                 sendBtn.style.backgroundColor = "#d32f2f";
                 finishedInput.value = "false";
             } else {
-                sendBtn.innerText = "저장";
+                sendBtn.innerText = "스택 저장";
                 sendBtn.style.backgroundColor = "#0d47a1";
                 finishedInput.value = "true";
             }
@@ -1327,7 +1514,7 @@
         }
 
         // -------------------------------------------------------------
-        // 7. 데이터 로드 및 마커 생성 (단일 웹훅 action=load 사용)
+        // 수목 마커 데이터 로드 (웹훅 action=load)
         // -------------------------------------------------------------
         async function loadMarkerData() {
             if (!masterId) return [];
@@ -1397,47 +1584,45 @@
             });
 
             updateQuantitySummary();
+            updateWorkStatusBoard();
         }
 
         // -------------------------------------------------------------
-        // 8. 스택 저장/삭제 및 기존 후처리 과정
+        // 스택 적재/갱신/삭제 처리 (노션 전송 없음)
         // -------------------------------------------------------------
-        function applyPostSendState(payload, options = {}) {
-            const { boxTitleOverride = null, statusPrefix = "" } = options;
-            const actionLabel = payload.finished ? "완료" : "취소";
+        function applyPostStackState(record) {
+            const actionLabel = record.finished ? "완료" : "취소";
 
-            const target = markerList.find(item => String(item.no).trim() === String(payload.tree_id).trim());
+            const target = markerList.find(item => String(item.no).trim() === String(record.tree_id).trim());
             if (target) {
-                target.finished = payload.finished;
-                target.quantity = payload.quantity;
+                target.finished = record.finished;
+                target.quantity = record.quantity;
             }
 
-            if (String(document.getElementById('treeId').value).trim() === String(payload.tree_id).trim()) {
-                document.getElementById('quantity').value = payload.quantity;
-                syncFormByFinishedState(payload.finished);
+            if (String(document.getElementById('treeId').value).trim() === String(record.tree_id).trim()) {
+                document.getElementById('quantity').value = record.quantity;
+                syncFormByFinishedState(record.finished);
             }
 
             stopBlinking();
             updateMarkersDisplay(isZoomed2X);
             updateQuantitySummary();
+            updateWorkStatusBoard(record);
 
             const { totalQty, remainingQty } = getQuantityStats();
             const isAllFinished = totalQty > 0 && remainingQty === 0;
             const stackSuffix = ` · 스택 ${sendStack.length}건`;
 
             if (isAllFinished) {
-                setStatusBanner(`${statusPrefix}No.${payload.tree_id} ${actionLabel} · 모든 작업이 끝났습니다! (잔여 0주)${stackSuffix}`, 'all-done');
-                updateDisplayBox(payload, true, boxTitleOverride || `[${actionLabel} · 전체 완료]`);
+                setStatusBanner(`No.${record.tree_id} ${actionLabel} · 모든 작업이 끝났습니다! (잔여 0주)${stackSuffix}`, 'all-done');
                 playAllDoneNotification();
             } else {
-                const statusMsg = `${statusPrefix}No.${payload.tree_id} ${actionLabel} · 잔여 ${remainingQty.toLocaleString()}주${stackSuffix}`;
-                setStatusBanner(statusMsg, 'success');
-                updateDisplayBox(payload, true, boxTitleOverride || (payload.finished ? `[스택 저장 · 완료]` : `[스택 삭제 · 취소]`));
-                playBeep(payload.finished ? 'success' : 'cancel');
+                setStatusBanner(`No.${record.tree_id} ${actionLabel} · 잔여 ${remainingQty.toLocaleString()}주${stackSuffix}`, 'success');
+                playBeep(record.finished ? 'success' : 'cancel');
             }
         }
 
-        window.sendToNotion = function(overrideOptions = null) {
+        window.pushToStack = function(overrideOptions = null) {
             if (isViewOnlyMode()) return;
 
             const treeId = overrideOptions && overrideOptions.treeId !== undefined
@@ -1458,14 +1643,13 @@
                 : (document.getElementById('finished').value === "true");
 
             if (!treeId) {
-                alert('마커를 선택하거나 음성으로 번호를 먼저 지정해 주세요.');
+                alert('마커를 선택하거나 번호 찾기로 수목을 먼저 지정해 주세요.');
                 return;
             }
 
             const parsedQty = rawQty ? parseInt(rawQty, 10) : 1;
 
-            lastPayload = {
-                action: "update",
+            lastStackRecord = {
                 master_id: masterId,
                 tree_id: treeId,
                 species: species,
@@ -1475,45 +1659,12 @@
                 lng: targetItem ? targetItem.lng : null
             };
 
-            syncSendStackByPayload(lastPayload);
-            applyPostSendState(lastPayload);
-        };
-
-        function updateDisplayBox(payload, isSuccess, titleText) {
-            const displayBox = document.getElementById('last-sent-box');
-            const statusTitle = document.getElementById('status-title');
-            const displayInfo = document.getElementById('last-sent-info');
-            const stateText = payload.finished ? "완료(true)" : "취소(false)";
-
-            if (isSuccess) {
-                displayBox.style.backgroundColor = '#f0fdf4';
-                displayBox.style.borderColor = '#16a34a';
-                displayBox.style.borderWidth = '2px';
-                statusTitle.style.color = '#15803d';
-            } else {
-                displayBox.style.backgroundColor = '#fff5f5';
-                displayBox.style.borderColor = '#e03131';
-                displayBox.style.borderWidth = '2px';
-                statusTitle.style.color = '#e03131';
-            }
-
-            statusTitle.innerText = titleText;
-            displayInfo.innerHTML = `No.<b>${payload.tree_id}</b> · ${payload.species} · <b>${payload.quantity}주</b> (${stateText}) · 스택 <b>${sendStack.length}</b>건`;
-            displayBox.style.display = 'block';
-        }
-
-        window.resendToNotion = function() {
-            if (isViewOnlyMode()) return;
-            if (!lastPayload) {
-                alert('재저장할 최근 정보가 없습니다.');
-                return;
-            }
-            syncSendStackByPayload(lastPayload);
-            applyPostSendState(lastPayload, { boxTitleOverride: '[재저장 완료]' });
+            syncSendStackByPayload(lastStackRecord);
+            applyPostStackState(lastStackRecord);
         };
 
         // -------------------------------------------------------------
-        // 9. Web Audio 비프음, 전체 완료 팡파레/음성 및 STT 제어
+        // Web Audio 비프음, 전체 완료 안내 및 STT 음성 명령 제어
         // -------------------------------------------------------------
         let audioCtx = null;
         let isMuted = false;
@@ -1689,7 +1840,6 @@
             }
         }
 
-        // 음성 인식 (STT) 제어
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         let recognition = null;
         let isVoiceEnabled = false;
@@ -1751,7 +1901,7 @@
             return false;
         }
 
-        function directSendByNumber(rawNo, finishedState, rawTranscript) {
+        function directStackByNumber(rawNo, finishedState, rawTranscript) {
             if (isViewOnlyMode()) return;
             const targetNo = String(parseInt(rawNo, 10));
             const found = markerList.find(item => String(item.no).trim() === targetNo);
@@ -1767,7 +1917,7 @@
             document.getElementById('finished').value = finishedState ? "true" : "false";
             setStatusBanner(`"${rawTranscript}" 인식 → ${found.no}번 ${actionName} 스택 처리 중...`, 'normal');
 
-            sendToNotion({
+            pushToStack({
                 treeId: found.no,
                 species: found.species,
                 quantity: found.quantity,
@@ -1776,16 +1926,25 @@
         }
 
         function handleVoiceCommand(transcript) {
-            // 위치확인 모드에서는 음성 명령에 의한 작업/선택/전송 동작을 모두 무시
             if (isViewOnlyMode()) return;
 
             const normalized = normalizeKoreanSpeech(transcript);
+
+            const findMatch = normalized.match(/(\d+)\s*번?\s*찾기/);
+            if (findMatch && findMatch[1]) {
+                const targetNo = String(parseInt(findMatch[1], 10));
+                if (shouldSkipDuplicate(`find:${targetNo}`)) return;
+                const inputEl = document.getElementById("findTreeNo");
+                if (inputEl) inputEl.value = targetNo;
+                locateTreeByNumber(targetNo, `음성 "${transcript}"`);
+                return;
+            }
 
             const directCompleteMatch = normalized.match(/(\d+)\s*번?\s*(?:작업완료|완료)/);
             if (directCompleteMatch && directCompleteMatch[1]) {
                 const targetNo = String(parseInt(directCompleteMatch[1], 10));
                 if (shouldSkipDuplicate(`state:${targetNo}:done`)) return;
-                directSendByNumber(targetNo, true, transcript);
+                directStackByNumber(targetNo, true, transcript);
                 return;
             }
 
@@ -1793,7 +1952,7 @@
             if (directCancelMatch && directCancelMatch[1]) {
                 const targetNo = String(parseInt(directCancelMatch[1], 10));
                 if (shouldSkipDuplicate(`state:${targetNo}:cancel`)) return;
-                directSendByNumber(targetNo, false, transcript);
+                directStackByNumber(targetNo, false, transcript);
                 return;
             }
 
@@ -1806,7 +1965,7 @@
                 }
                 document.getElementById('finished').value = "true";
                 setStatusBanner(`"${transcript}" 인식 → No.${currentTreeId} 완료 스택 저장 중...`, 'normal');
-                sendToNotion({ finished: true });
+                pushToStack({ finished: true });
                 return;
             }
 
@@ -1819,7 +1978,7 @@
                 }
                 document.getElementById('finished').value = "false";
                 setStatusBanner(`"${transcript}" 인식 → No.${currentTreeId} 취소 스택 삭제 중...`, 'normal');
-                sendToNotion({ finished: false });
+                pushToStack({ finished: false });
                 return;
             }
 
@@ -1846,7 +2005,7 @@
                 const found = markerList.find(item => String(item.no).trim() === targetNo);
                 if (found) {
                     selectMarkerByItem(found);
-                    const nextActionText = found.finished ? "완료됨 → '취소' 가능" : "미완료 → '저장' 가능";
+                    const nextActionText = found.finished ? "완료됨 → '취소' 가능" : "미완료 → '스택 저장' 가능";
                     setStatusBanner(`"${transcript}" 인식 → ${found.no}번 선택 (${nextActionText})`, 'success');
                     playBeep('info');
                 } else {
@@ -1856,7 +2015,7 @@
                 return;
             }
 
-            setStatusBanner(`인식됨: "${transcript}" (명령: "15번 시작", "완료", "14번 완료", "14번 취소")`, 'normal');
+            setStatusBanner(`인식됨: "${transcript}" (명령: "3번 찾기", "15번 시작", "완료", "14번 완료", "14번 취소")`, 'normal');
         }
 
         function safeStartRecognition() {
@@ -1972,7 +2131,7 @@
             if (!isVoiceEnabled) {
                 isVoiceEnabled = true;
                 updateVoiceButtonUI();
-                setStatusBanner('마이크 켜짐 — "15번 시작" 후 "완료", "14번 완료", "14번 취소"라고 말씀해 주세요.', 'normal');
+                setStatusBanner('마이크 켜짐 — "3번 찾기", "15번 시작", "완료", "14번 완료", "14번 취소"라고 말씀해 주세요.', 'normal');
                 safeStartRecognition();
             } else {
                 isVoiceEnabled = false;
