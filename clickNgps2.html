@@ -199,7 +199,7 @@
             top: 84px;
             right: 12px;
             z-index: 15;
-            width: 290px;
+            width: 300px;
             max-width: calc(100vw - 24px);
             max-height: 220px;
             background: #ffffff;
@@ -235,6 +235,13 @@
         }
         .stack-item-row:last-child {
             margin-bottom: 0;
+        }
+        .stack-row-no {
+            display: inline-block;
+            min-width: 34px;
+            font-weight: 800;
+            color: #d9480f;
+            margin-right: 4px;
         }
         .stack-item-text {
             flex: 1;
@@ -547,7 +554,7 @@
         <!-- 오프라인 스택 목록 창 -->
         <div id="offline-stack-drawer">
             <div class="stack-drawer-header">
-                <span>오프라인 스택 목록</span>
+                <span>오프라인 스택 목록 (번호순)</span>
                 <button type="button" class="btn-row-del" onclick="toggleOfflineStackDrawer(false)">닫기</button>
             </div>
             <div id="offline-stack-list"></div>
@@ -681,6 +688,26 @@
             let offlineStack = [];
             const stackBadgeMap = new Map();
 
+            function compareTreeId(a, b) {
+                const idA = String(a && a.tree_id !== undefined ? a.tree_id : "").trim();
+                const idB = String(b && b.tree_id !== undefined ? b.tree_id : "").trim();
+                const numA = parseInt(idA, 10);
+                const numB = parseInt(idB, 10);
+                const isNumA = !isNaN(numA) && String(numA) === idA;
+                const isNumB = !isNaN(numB) && String(numB) === idB;
+
+                if (isNumA && isNumB) {
+                    return numA - numB;
+                }
+                if (isNumA && !isNumB) return -1;
+                if (!isNumA && isNumB) return 1;
+                return idA.localeCompare(idB, "ko", { numeric: true });
+            }
+
+            function sortOfflineStackInPlace() {
+                offlineStack.sort(compareTreeId);
+            }
+
             function removeStackBadge(treeId) {
                 const key = String(treeId);
                 const overlay = stackBadgeMap.get(key);
@@ -696,6 +723,8 @@
                 const listEl = document.getElementById("offline-stack-list");
                 if (!listEl) return;
 
+                sortOfflineStackInPlace();
+
                 if (offlineStack.length === 0) {
                     listEl.innerHTML = '<div class="stack-empty-text">오프라인 스택에 쌓인 데이터가 없습니다.</div>';
                     return;
@@ -708,7 +737,16 @@
 
                     const textEl = document.createElement("div");
                     textEl.className = "stack-item-text";
-                    textEl.textContent = `${index + 1}. No.${item.tree_id} (${item.species || "-"}/${item.quantity}주)`;
+
+                    const rowNoSpan = document.createElement("span");
+                    rowNoSpan.className = "stack-row-no";
+                    rowNoSpan.textContent = `No.${item.tree_id}`;
+
+                    const detailSpan = document.createElement("span");
+                    detailSpan.textContent = `(${item.species || "-"}/${item.quantity}주)`;
+
+                    textEl.appendChild(rowNoSpan);
+                    textEl.appendChild(detailSpan);
                     textEl.title = "눌러서 폼으로 불러와 수정";
                     textEl.addEventListener("click", () => editOfflineStackItem(index));
 
@@ -757,13 +795,26 @@
                 }
             };
 
-            window.editOfflineStackItem = function(index) {
-                if (index < 0 || index >= offlineStack.length) return;
-                const item = offlineStack[index];
+            function loadItemIntoFormForEdit(item) {
+                if (!item) return;
 
-                offlineStack.splice(index, 1);
+                const idx = offlineStack.findIndex(
+                    st => String(st.tree_id).trim() === String(item.tree_id).trim()
+                );
+                if (idx !== -1) {
+                    offlineStack.splice(idx, 1);
+                }
+
                 removeStackBadge(item.tree_id);
                 saveOfflineStackToStorage();
+
+                const panel = document.getElementById('panel');
+                const toggleArrow = document.getElementById('toggle-arrow');
+                if (panel && panel.classList.contains('collapsed')) {
+                    panel.classList.remove('collapsed');
+                    if (toggleArrow) toggleArrow.textContent = "▲ 폼 숨기기";
+                    setTimeout(() => { map.relayout(); }, 200);
+                }
 
                 document.getElementById("treeId").value = item.tree_id;
                 document.getElementById("species").value = item.species || "";
@@ -783,10 +834,19 @@
                     map.setCenter(latlng);
                 }
 
+                lastPayload = { ...item };
                 updateDisplayBox(item, true, `[No. ${item.tree_id} 수정 불러오기]`);
+            }
+
+            window.editOfflineStackItem = function(index) {
+                sortOfflineStackInPlace();
+                if (index < 0 || index >= offlineStack.length) return;
+                const item = offlineStack[index];
+                loadItemIntoFormForEdit(item);
             };
 
             window.deleteOfflineStackItem = function(index) {
+                sortOfflineStackInPlace();
                 if (index < 0 || index >= offlineStack.length) return;
                 const removed = offlineStack.splice(index, 1)[0];
                 removeStackBadge(removed.tree_id);
@@ -802,6 +862,7 @@
                 } catch (e) {
                     offlineStack = [];
                 }
+                sortOfflineStackInPlace();
                 offlineStack.forEach(item => {
                     if (typeof item.lat === "number" && typeof item.lng === "number" && !isNaN(item.lat) && !isNaN(item.lng)) {
                         createCircleNumberMarker(item, true);
@@ -817,15 +878,14 @@
             }
 
             function saveOfflineStackToStorage() {
+                sortOfflineStackInPlace();
                 try {
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(offlineStack));
                 } catch (e) {
                     console.error("스토리지 저장 오류:", e);
                 }
                 updateStackCountUI();
-                if (isStackDrawerOpen) {
-                    renderOfflineStackDrawer();
-                }
+                renderOfflineStackDrawer();
             }
 
             function updateStackCountUI() {
@@ -865,6 +925,7 @@
             }
 
             window.copyOfflineStackAsCSV = function() {
+                sortOfflineStackInPlace();
                 if (!offlineStack.length) {
                     alert("복사할 오프라인 스택 데이터가 없습니다.");
                     return;
@@ -1160,15 +1221,33 @@
                 };
 
                 if (networkMode === "offline") {
+                    const existingIdx = offlineStack.findIndex(
+                        item => String(item.tree_id).trim() === String(lastPayload.tree_id).trim()
+                    );
+                    const isUpdate = existingIdx !== -1;
+
                     const stackItem = {
                         ...lastPayload,
                         saved_at: new Date().toISOString()
                     };
-                    offlineStack.push(stackItem);
+
+                    if (isUpdate) {
+                        offlineStack[existingIdx] = stackItem;
+                    } else {
+                        offlineStack.push(stackItem);
+                    }
                     saveOfflineStackToStorage();
 
-                    alert(`오프라인 스택에 저장되었습니다! (현재 ${offlineStack.length}건)`);
-                    finalizeAfterSubmit(lastPayload, '[오프라인 저장]', true);
+                    alert(
+                        isUpdate
+                            ? `No.${lastPayload.tree_id} 오프라인 데이터가 수정 저장되었습니다! (총 ${offlineStack.length}건)`
+                            : `오프라인 스택에 저장되었습니다! (현재 ${offlineStack.length}건)`
+                    );
+                    finalizeAfterSubmit(
+                        lastPayload,
+                        isUpdate ? '[오프라인 수정 저장]' : '[오프라인 저장]',
+                        true
+                    );
                     return;
                 }
 
@@ -1268,6 +1347,15 @@
                         if (e.stopPropagation) e.stopPropagation();
                         if (e.preventDefault) e.preventDefault();
                     }
+
+                    if (networkMode === "offline" && isOfflineItem) {
+                        const latestFromStack = offlineStack.find(
+                            st => String(st.tree_id).trim() === String(payload.tree_id).trim()
+                        ) || payload;
+                        loadItemIntoFormForEdit(latestFromStack);
+                        return;
+                    }
+
                     lastPayload = payload;
                     updateDisplayBox(payload, true, `[No. ${payload.tree_id} 조회]`);
                 }
