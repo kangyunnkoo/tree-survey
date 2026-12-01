@@ -50,7 +50,7 @@
             width: 92px;
         }
 
-        .map-btn, .map-select {
+        .map-btn, .map-select, .map-find-input {
             background: #ffffff;
             color: #333333;
             border: 1px solid #cccccc;
@@ -58,14 +58,43 @@
             border-radius: 4px;
             font-size: 9.5px;
             font-weight: bold;
-            cursor: pointer;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
             user-select: none;
             outline: none;
             width: 100%;
+            height: 22px;
             box-sizing: border-box;
             text-align: center;
             line-height: 1.2;
+        }
+
+        .map-btn, .map-select {
+            cursor: pointer;
+        }
+
+        .map-find-input {
+            cursor: text;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .map-find-input::-webkit-outer-spin-button,
+        .map-find-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .map-find-input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        .map-find-btn {
+            background-color: #0f766e;
+            color: #ffffff;
+            border-color: #0f766e;
+        }
+
+        .map-find-btn:hover {
+            background-color: #115e59;
         }
 
         .map-select {
@@ -94,38 +123,40 @@
             border-color: #0f766e;
         }
 
-        /* 간략화된 작업진행판 (좌측 하단, 헤더 없음) */
+        /* 콤팩트 작업진행판 (좌측 하단) */
         #work-status-board {
-            display: block;
+            display: inline-block;
             position: absolute;
             left: 10px;
-            bottom: 12px;
+            bottom: 10px;
             z-index: 16;
-            width: 240px;
+            width: auto;
+            min-width: 156px;
             max-width: calc(100vw - 118px);
             background: rgba(255, 255, 255, 0.97);
             border: 1.5px solid #0d47a1;
-            border-radius: 10px;
-            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
-            padding: 8px 12px;
+            border-radius: 7px;
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+            padding: 5px 8px;
             box-sizing: border-box;
             color: #0f172a;
         }
         .detail-grid {
             display: grid;
-            grid-template-columns: 62px 1fr;
-            gap: 4px 8px;
-            font-size: 12px;
-            line-height: 1.35;
+            grid-template-columns: auto auto;
+            gap: 2px 8px;
+            font-size: 11px;
+            line-height: 1.25;
         }
         .detail-label {
             color: #64748b;
             font-weight: 700;
+            white-space: nowrap;
         }
         .detail-val {
             color: #0f172a;
-            font-weight: 600;
-            word-break: break-all;
+            font-weight: 700;
+            white-space: nowrap;
         }
 
         /* 스택 목록 팝오버 */
@@ -133,7 +164,7 @@
             display: none;
             position: absolute;
             left: 10px;
-            bottom: 84px;
+            bottom: 58px;
             z-index: 18;
             width: 325px;
             max-width: calc(100vw - 115px);
@@ -353,7 +384,7 @@
             box-sizing: border-box;
         }
 
-        /* 번호 찾기 및 입력/스택 저장 영역 */
+        /* 입력/스택 저장 영역 */
         .input-row-inline {
             display: flex;
             flex-wrap: wrap;
@@ -361,7 +392,7 @@
             align-items: stretch;
         }
 
-        input, .btn-find { 
+        #panel-body input { 
             height: 38px; 
             font-size: 13px; 
             border-radius: 6px; 
@@ -369,24 +400,11 @@
             box-sizing: border-box; 
             padding: 0 10px;
         }
-        input[readonly] { 
+        #panel-body input[readonly] { 
             background-color: #f5f5f5; 
             color: #555; 
         }
 
-        .field-find-no {
-            flex: 1 1 85px;
-            min-width: 80px;
-        }
-        .btn-find {
-            background-color: #0f766e;
-            color: #ffffff;
-            border: none;
-            font-weight: bold;
-            cursor: pointer;
-            white-space: nowrap;
-            padding: 0 12px;
-        }
         .field-no {
             flex: 1 1 65px;
             min-width: 60px;
@@ -441,7 +459,7 @@
 </head>
 <body>
     <div id="map-wrapper">
-        <!-- 우측 상단 제어 버튼 및 옵션 그룹 -->
+        <!-- 우측 상단 제어 버튼 및 옵션 그룹 (원크기 메뉴 바로 아래 번호 찾기 배치) -->
         <div class="control-group">
             <button id="gps-btn" class="map-btn" type="button" onclick="toggleCurrentLocation()">현재위치 (OFF)</button>
             <button id="zoom-btn" class="map-btn" type="button" onclick="toggleZoom()">2배 확대 (OFF)</button>
@@ -451,13 +469,15 @@
                 <option value="26">원크기: 크게</option>
                 <option value="32">원크기: 아주 크게</option>
             </select>
+            <input type="number" id="findTreeNo" class="map-find-input" placeholder="번호 찾기" onkeydown="if(event.key==='Enter') findTreeByNumber()">
+            <button type="button" id="findBtn" class="map-btn map-find-btn" onclick="findTreeByNumber()">번호 찾기</button>
         </div>
 
-        <!-- 간략화된 작업진행판 (진행주수, 잔여주수만 표시) -->
+        <!-- 콤팩트 작업진행판 (진행주수, 잔여주수만 표시) -->
         <div id="work-status-board">
             <div class="detail-grid">
                 <span class="detail-label">진행주수</span>
-                <span id="board-qty-progress" class="detail-val">완료 0 / 전체 0주</span>
+                <span id="board-qty-progress" class="detail-val">0 / 0주</span>
                 <span class="detail-label">잔여주수</span>
                 <span id="board-remain-qty" class="detail-val">0주</span>
             </div>
@@ -491,12 +511,6 @@
         <div id="panel-body">
             <div id="voice-status-bar">
                 <strong>🎙️ 상태:</strong> <span id="voice-status-text">대기 중 ("3번 찾기", "15번 시작", "완료", "14번 완료", "14번 취소")</span>
-            </div>
-
-            <!-- 번호 찾기 행 -->
-            <div class="input-row-inline">
-                <input type="number" id="findTreeNo" class="field-find-no" placeholder="번호 찾기 (예: 3)" onkeydown="if(event.key==='Enter') findTreeByNumber()">
-                <button type="button" id="findBtn" class="btn-find" onclick="findTreeByNumber()">🔍 번호 찾기</button>
             </div>
 
             <!-- 수목 정보 및 스택 저장/수정/취소 행 -->
@@ -589,7 +603,7 @@
             const qtyProgEl = document.getElementById("board-qty-progress");
             const remainEl = document.getElementById("board-remain-qty");
 
-            if (qtyProgEl) qtyProgEl.textContent = `완료 ${doneQty.toLocaleString()} / 전체 ${totalQty.toLocaleString()}주`;
+            if (qtyProgEl) qtyProgEl.textContent = `${doneQty.toLocaleString()} / ${totalQty.toLocaleString()}주`;
             if (remainEl) remainEl.textContent = `${remainingQty.toLocaleString()}주`;
         }
 
