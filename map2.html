@@ -106,35 +106,6 @@
             border-color: #0f766e;
         }
 
-        /* 원크기 버튼 밑 작업주수 / 작업완료주수 표시 박스 */
-        .count-summary-box {
-            background: #ffffff;
-            color: #1e293b;
-            border: 1px solid #cbd5e1;
-            padding: 4px 4px;
-            border-radius: 4px;
-            font-size: 9px;
-            font-weight: bold;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
-            width: 100%;
-            box-sizing: border-box;
-            text-align: center;
-            line-height: 1.2;
-        }
-        .count-summary-label {
-            display: block;
-            font-size: 8px;
-            color: #64748b;
-            margin-bottom: 1px;
-        }
-        .count-summary-value {
-            font-size: 9.5px;
-            color: #0d47a1;
-        }
-        .count-summary-done {
-            color: #d32f2f;
-        }
-
         /* 위치확인 모드 마커 상세 정보 요약 카드 (좌측 하단) */
         #tree-detail-popup {
             display: none;
@@ -312,6 +283,10 @@
             border-radius: 6px;
             margin-bottom: 5px;
             font-size: 11px;
+        }
+        .stack-item-row.editing-row {
+            background: #eff6ff;
+            border-color: #2563eb;
         }
         .stack-item-row:last-child {
             margin-bottom: 0;
@@ -510,22 +485,22 @@
             padding: 0 12px;
         }
         .field-no {
-            flex: 1 1 70px;
-            min-width: 65px;
+            flex: 1 1 65px;
+            min-width: 60px;
         }
         .field-species {
-            flex: 2 1 120px;
-            min-width: 110px;
+            flex: 2 1 115px;
+            min-width: 105px;
         }
         .field-qty {
-            flex: 1 1 80px;
-            min-width: 75px;
+            flex: 1 1 75px;
+            min-width: 70px;
         }
 
         .btn-send { 
             height: 38px; 
-            flex: 1.5 1 110px;
-            min-width: 100px;
+            flex: 1.3 1 95px;
+            min-width: 90px;
             font-size: 13px;
             background-color: #0d47a1; 
             color: white; 
@@ -534,17 +509,36 @@
             border-radius: 6px; 
             cursor: pointer;
             white-space: nowrap;
-            padding: 0 14px;
+            padding: 0 12px;
             transition: background-color 0.2s ease;
         }
         .btn-send:disabled { background-color: #90caf9 !important; cursor: not-allowed; }
+
+        .btn-cancel-edit {
+            display: none;
+            height: 38px;
+            flex: 1 1 82px;
+            min-width: 78px;
+            font-size: 13px;
+            background-color: #64748b;
+            color: #ffffff;
+            font-weight: bold;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            white-space: nowrap;
+            padding: 0 10px;
+        }
+        .btn-cancel-edit:hover {
+            background-color: #475569;
+        }
     </style>
     <!-- 카카오맵 JS SDK -->
     <script type="text/javascript" src="//dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6"></script>
 </head>
 <body>
     <div id="map-wrapper">
-        <!-- 우측 상단 제어 버튼, 옵션 및 작업/완료 주수 요약 영역 -->
+        <!-- 우측 상단 제어 버튼 및 옵션 그룹 (중복 완료주수 박스 제거) -->
         <div class="control-group">
             <select id="app-mode-select" class="map-select work-mode" onchange="changeAppMode(this.value)" title="모드 선택">
                 <option value="work" selected>모드: 작업</option>
@@ -558,12 +552,6 @@
                 <option value="26">원크기: 크게</option>
                 <option value="32">원크기: 아주 크게</option>
             </select>
-            <div id="tree-count-box" class="count-summary-box">
-                <span class="count-summary-label">작업/완료주수</span>
-                <span class="count-summary-value">
-                    <span id="total-qty-text">0</span> / <span id="done-qty-text" class="count-summary-done">0</span>
-                </span>
-            </div>
         </div>
 
         <!-- 위치확인 모드 마커 상세 정보 요약 카드 (좌측 하단, 작업완료 여부 제외) -->
@@ -606,7 +594,7 @@
         <!-- 스택 목록 확인 및 수정/삭제/CSV복사/비우기 창 -->
         <div id="stack-list-drawer">
             <div class="stack-drawer-header">
-                <span>스택 데이터 목록</span>
+                <span>스택 데이터 목록 (번호순)</span>
                 <div class="stack-drawer-actions">
                     <button type="button" class="btn-copy-csv" onclick="copyStackAsCSV()">CSV 복사</button>
                     <button type="button" class="btn-clear-all" onclick="clearSendStack()">스택 비우기</button>
@@ -641,13 +629,14 @@
                 <button type="button" id="findBtn" class="btn-find" onclick="findTreeByNumber()">🔍 번호 찾기</button>
             </div>
 
-            <!-- 수목 정보 및 스택 저장 행 -->
+            <!-- 수목 정보 및 스택 저장/수정/취소 행 -->
             <div class="input-row-inline">
                 <input type="text" id="treeId" class="field-no" readonly placeholder="번호">
                 <input type="text" id="species" class="field-species" readonly placeholder="수종">
                 <input type="number" id="quantity" class="field-qty" placeholder="주수">
                 <input type="hidden" id="finished" value="false">
                 <button id="sendBtn" class="btn-send" onclick="pushToStack()">스택 저장</button>
+                <button type="button" id="cancelEditBtn" class="btn-cancel-edit" onclick="cancelEditMode()">수정 취소</button>
             </div>
         </div>
     </div>
@@ -674,6 +663,7 @@
         let lastStackRecord = null;
         let isStackDrawerOpen = false;
         let appMode = "work"; // "work" | "view"
+        let editingTreeId = null; // 스택 항목 수정 중인 tree_id (스택에서 지우지 않고 유지)
 
         // 수목 마커 초기 조회용 웹훅 URL (action=load)
         const webhookUrl = "https://hook.eu2.make.com/w53mbrle7l602lux6nfjb9o0qq66c7yi";
@@ -685,6 +675,50 @@
         function isViewOnlyMode() {
             return appMode === "view";
         }
+
+        function sortSendStackByTreeId() {
+            sendStack.sort((a, b) => {
+                const aStr = String(a.tree_id ?? "").trim();
+                const bStr = String(b.tree_id ?? "").trim();
+                const aNum = Number(aStr);
+                const bNum = Number(bStr);
+                if (!Number.isNaN(aNum) && !Number.isNaN(bNum) && aStr !== "" && bStr !== "") {
+                    return aNum - bNum;
+                }
+                return aStr.localeCompare(bStr, "ko", { numeric: true });
+            });
+        }
+
+        function clearFormFields() {
+            document.getElementById("treeId").value = "";
+            document.getElementById("species").value = "";
+            document.getElementById("quantity").value = "";
+            document.getElementById("finished").value = "false";
+
+            const sendBtn = document.getElementById("sendBtn");
+            sendBtn.innerText = "스택 저장";
+            sendBtn.style.backgroundColor = "#0d47a1";
+
+            const cancelBtn = document.getElementById("cancelEditBtn");
+            if (cancelBtn) cancelBtn.style.display = "none";
+        }
+
+        function exitEditModeOnly(resetForm = false) {
+            editingTreeId = null;
+            const cancelBtn = document.getElementById("cancelEditBtn");
+            if (cancelBtn) cancelBtn.style.display = "none";
+            if (resetForm) {
+                clearFormFields();
+            }
+            renderStackDrawer();
+        }
+
+        // 정보 수정 시 폼의 [수정 취소] 버튼 클릭 -> 아무런 데이터 변경 없이 수정 상태만 해제
+        window.cancelEditMode = function() {
+            stopBlinking();
+            exitEditModeOnly(true);
+            setStatusBanner("수정이 취소되었습니다. 기존 스택 데이터는 변경되지 않았습니다.", "normal");
+        };
 
         window.hideTreeDetailPopup = function() {
             const popup = document.getElementById("tree-detail-popup");
@@ -749,8 +783,8 @@
                 }
                 toggleStackDrawer(false);
                 stopBlinking();
+                exitEditModeOnly(false);
 
-                // 위치확인 모드 전환 시 음성 인식 및 음성 출력 중단
                 if (isVoiceEnabled) {
                     isVoiceEnabled = false;
                     if (restartTimer) {
@@ -799,18 +833,16 @@
                 return false;
             }
 
-            map.setCenter(new kakao.maps.LatLng(found.lat, found.lng));
-            setTimeout(() => { map.relayout(); }, 80);
-
-            if (isViewOnlyMode()) {
-                showTreeDetailPopup(found);
-                setStatusBanner(`${sourceLabel}: ${found.no}번을 지도 중심으로 이동했습니다.`, "success");
-            } else {
-                populateFormOnly(found);
-                startBlinking(found);
-                const nextActionText = found.finished ? "완료됨 → '취소' 가능" : "미완료 → '스택 저장' 가능";
+            selectMarkerByItem(found);
+            if (!isViewOnlyMode()) {
+                const stackedItem = sendStack.find(st => String(st.tree_id).trim() === String(found.no).trim());
+                const nextActionText = stackedItem
+                    ? "스택 등록됨 → 주수 수정 후 [수정 저장] 또는 [수정 취소]"
+                    : "미완료 → [스택 저장] 가능";
                 setStatusBanner(`${sourceLabel}: ${found.no}번 중심 이동 (${nextActionText})`, "success");
                 playBeep("info");
+            } else {
+                setStatusBanner(`${sourceLabel}: ${found.no}번을 지도 중심으로 이동했습니다.`, "success");
             }
             return true;
         }
@@ -859,6 +891,7 @@
                 return;
             }
 
+            sortSendStackByTreeId();
             const headers = ["master_id", "tree_id", "species", "quantity", "finished", "lat", "lng", "saved_at"];
             const rows = sendStack.map(item => [
                 escapeCSVCell(item.master_id),
@@ -889,7 +922,7 @@
         };
 
         // -------------------------------------------------------------
-        // 스택 관리 (추가/수정/삭제/전체비우기)
+        // 스택 관리 (비파괴 수정 · tree_id 오름차순 정렬 · 삭제 · 전체비우기)
         // -------------------------------------------------------------
         function loadSendStack() {
             try {
@@ -899,12 +932,14 @@
             } catch (e) {
                 sendStack = [];
             }
+            sortSendStackByTreeId();
             updateStackUI();
             renderStackDrawer();
             updateWorkStatusBoard();
         }
 
         function persistSendStack() {
+            sortSendStackByTreeId();
             try {
                 localStorage.setItem(STACK_STORAGE_KEY, JSON.stringify(sendStack));
             } catch (e) {
@@ -959,11 +994,13 @@
             sendStack.forEach((item, index) => {
                 const row = document.createElement("div");
                 row.className = "stack-item-row";
+                if (editingTreeId !== null && String(editingTreeId).trim() === String(item.tree_id).trim()) {
+                    row.classList.add("editing-row");
+                }
 
-                const statusLabel = item.finished ? "완료" : "취소";
                 const textEl = document.createElement("div");
                 textEl.className = "stack-item-text";
-                textEl.textContent = `${index + 1}. No.${item.tree_id} · ${item.species || "-"} · ${item.quantity}주 (${statusLabel})`;
+                textEl.textContent = `No.${item.tree_id} · ${item.species || "-"} · ${item.quantity}주`;
                 textEl.title = "눌러서 폼으로 불러와 수정";
                 textEl.addEventListener("click", () => editStackItem(index));
 
@@ -996,6 +1033,45 @@
             });
         }
 
+        function enterStackEditMode(stackItem, centerOnMap = false) {
+            if (!stackItem) return;
+            const key = String(stackItem.tree_id).trim();
+            editingTreeId = key;
+
+            const targetMarkerItem = markerList.find(m => String(m.no).trim() === key);
+            if (targetMarkerItem) {
+                if (centerOnMap) {
+                    map.setCenter(new kakao.maps.LatLng(targetMarkerItem.lat, targetMarkerItem.lng));
+                    setTimeout(() => { map.relayout(); }, 100);
+                }
+                startBlinking(targetMarkerItem);
+            }
+
+            document.getElementById("treeId").value = stackItem.tree_id;
+            document.getElementById("species").value = stackItem.species || "-";
+            document.getElementById("quantity").value = stackItem.quantity;
+            document.getElementById("findTreeNo").value = stackItem.tree_id;
+            document.getElementById("finished").value = "true";
+
+            const sendBtn = document.getElementById("sendBtn");
+            sendBtn.innerText = "수정 저장";
+            sendBtn.style.backgroundColor = "#0d47a1";
+
+            const cancelBtn = document.getElementById("cancelEditBtn");
+            if (cancelBtn) cancelBtn.style.display = "inline-block";
+
+            renderStackDrawer();
+            setStatusBanner(`No.${stackItem.tree_id} 수정 중 (스택 유지) — 주수 변경 후 [수정 저장] 또는 [수정 취소]를 눌러주세요.`, "normal");
+        }
+
+        window.editStackItem = function(index) {
+            if (isViewOnlyMode()) return;
+            if (index < 0 || index >= sendStack.length) return;
+            const item = sendStack[index];
+            // 스택에서 삭제하지 않고 그대로 둔 채 수정 모드로 진입
+            enterStackEditMode(item, true);
+        };
+
         window.clearSendStack = function() {
             if (isViewOnlyMode()) return;
             if (!sendStack.length) {
@@ -1009,6 +1085,7 @@
             const clearedIds = new Set(sendStack.map(item => String(item.tree_id).trim()));
             sendStack = [];
             lastStackRecord = null;
+            exitEditModeOnly(true);
             persistSendStack();
 
             markerList.forEach(item => {
@@ -1017,16 +1094,11 @@
                     if (typeof item.baseQuantity === "number") {
                         item.quantity = item.baseQuantity;
                     }
-                    if (String(document.getElementById("treeId").value).trim() === String(item.no).trim()) {
-                        document.getElementById("quantity").value = item.quantity;
-                        syncFormByFinishedState(item.finished);
-                    }
                 }
             });
 
             stopBlinking();
             updateMarkersDisplay(isZoomed2X);
-            updateQuantitySummary();
             updateWorkStatusBoard();
 
             const { remainingQty } = getQuantityStats();
@@ -1056,43 +1128,15 @@
             }
         };
 
-        window.editStackItem = function(index) {
-            if (isViewOnlyMode()) return;
-            if (index < 0 || index >= sendStack.length) return;
-            const item = sendStack[index];
-
-            sendStack.splice(index, 1);
-            persistSendStack();
-
-            const targetMarkerItem = markerList.find(m => String(m.no).trim() === String(item.tree_id).trim());
-            if (targetMarkerItem) {
-                selectMarkerByItem(targetMarkerItem);
-            }
-
-            document.getElementById("treeId").value = item.tree_id;
-            document.getElementById("species").value = item.species || "-";
-            document.getElementById("quantity").value = item.quantity;
-
-            const sendBtn = document.getElementById("sendBtn");
-            const finishedInput = document.getElementById("finished");
-            if (item.finished) {
-                sendBtn.innerText = "스택 저장";
-                sendBtn.style.backgroundColor = "#0d47a1";
-                finishedInput.value = "true";
-            } else {
-                sendBtn.innerText = "취소";
-                sendBtn.style.backgroundColor = "#d32f2f";
-                finishedInput.value = "false";
-            }
-
-            setStatusBanner(`No.${item.tree_id} 스택 항목을 불러왔습니다. 수정 후 [스택 저장]을 눌러주세요.`, "normal");
-            updateWorkStatusBoard({ ...item, finished: true });
-        };
-
         window.deleteStackItem = function(index) {
             if (isViewOnlyMode()) return;
             if (index < 0 || index >= sendStack.length) return;
             const removed = sendStack.splice(index, 1)[0];
+
+            if (editingTreeId !== null && String(editingTreeId).trim() === String(removed.tree_id).trim()) {
+                exitEditModeOnly(true);
+            }
+
             persistSendStack();
 
             const remainingSame = [...sendStack].reverse().find(
@@ -1114,7 +1158,6 @@
 
             stopBlinking();
             updateMarkersDisplay(isZoomed2X);
-            updateQuantitySummary();
             updateWorkStatusBoard({ ...removed, finished: false });
 
             const { remainingQty } = getQuantityStats();
@@ -1455,6 +1498,16 @@
 
         function populateFormOnly(item) {
             if (!item) return;
+            const key = String(item.no).trim();
+            const existingStack = sendStack.find(st => String(st.tree_id).trim() === key);
+
+            if (existingStack) {
+                // 스택에 이미 있는 원번호 선택 시: 스택에서 지우지 않고 수정 모드로 진입 + [수정 취소] 버튼 표시
+                enterStackEditMode(existingStack, false);
+                return;
+            }
+
+            exitEditModeOnly(false);
             document.getElementById('treeId').value = item.no;
             document.getElementById('species').value = item.species;
             document.getElementById('quantity').value = item.quantity;
@@ -1479,6 +1532,17 @@
         function syncFormByFinishedState(isFinished) {
             const sendBtn = document.getElementById('sendBtn');
             const finishedInput = document.getElementById('finished');
+            const cancelBtn = document.getElementById('cancelEditBtn');
+
+            if (editingTreeId !== null) {
+                sendBtn.innerText = "수정 저장";
+                sendBtn.style.backgroundColor = "#0d47a1";
+                finishedInput.value = "true";
+                if (cancelBtn) cancelBtn.style.display = "inline-block";
+                return;
+            }
+
+            if (cancelBtn) cancelBtn.style.display = "none";
 
             if (isFinished) {
                 sendBtn.innerText = "취소";
@@ -1505,12 +1569,6 @@
 
             const remainingQty = Math.max(0, totalQty - doneQty);
             return { totalQty, doneQty, remainingQty };
-        }
-
-        function updateQuantitySummary() {
-            const { totalQty, doneQty } = getQuantityStats();
-            document.getElementById('total-qty-text').textContent = totalQty.toLocaleString();
-            document.getElementById('done-qty-text').textContent = doneQty.toLocaleString();
         }
 
         // -------------------------------------------------------------
@@ -1583,21 +1641,22 @@
                 });
             });
 
-            updateQuantitySummary();
             updateWorkStatusBoard();
         }
 
         // -------------------------------------------------------------
-        // 스택 적재/갱신/삭제 처리 (노션 전송 없음)
+        // 스택 적재/제자리 수정/삭제 처리
         // -------------------------------------------------------------
-        function applyPostStackState(record) {
-            const actionLabel = record.finished ? "완료" : "취소";
+        function applyPostStackState(record, wasEdit = false) {
+            const actionLabel = wasEdit ? "수정 완료" : (record.finished ? "완료" : "취소");
 
             const target = markerList.find(item => String(item.no).trim() === String(record.tree_id).trim());
             if (target) {
                 target.finished = record.finished;
                 target.quantity = record.quantity;
             }
+
+            exitEditModeOnly(false);
 
             if (String(document.getElementById('treeId').value).trim() === String(record.tree_id).trim()) {
                 document.getElementById('quantity').value = record.quantity;
@@ -1606,7 +1665,6 @@
 
             stopBlinking();
             updateMarkersDisplay(isZoomed2X);
-            updateQuantitySummary();
             updateWorkStatusBoard(record);
 
             const { totalQty, remainingQty } = getQuantityStats();
@@ -1638,9 +1696,10 @@
                 ? overrideOptions.quantity
                 : (document.getElementById('quantity').value || (targetItem ? targetItem.quantity : 1));
 
+            const isEditingTarget = editingTreeId !== null && String(editingTreeId).trim() === String(treeId).trim();
             const finishedVal = overrideOptions && overrideOptions.finished !== undefined
                 ? Boolean(overrideOptions.finished)
-                : (document.getElementById('finished').value === "true");
+                : (isEditingTarget ? true : (document.getElementById('finished').value === "true"));
 
             if (!treeId) {
                 alert('마커를 선택하거나 번호 찾기로 수목을 먼저 지정해 주세요.');
@@ -1660,7 +1719,7 @@
             };
 
             syncSendStackByPayload(lastStackRecord);
-            applyPostStackState(lastStackRecord);
+            applyPostStackState(lastStackRecord, isEditingTarget);
         };
 
         // -------------------------------------------------------------
@@ -1913,7 +1972,9 @@
                 return;
             }
 
-            populateFormOnly(found);
+            document.getElementById('treeId').value = found.no;
+            document.getElementById('species').value = found.species;
+            document.getElementById('quantity').value = found.quantity;
             document.getElementById('finished').value = finishedState ? "true" : "false";
             setStatusBanner(`"${rawTranscript}" 인식 → ${found.no}번 ${actionName} 스택 처리 중...`, 'normal');
 
@@ -2005,7 +2066,8 @@
                 const found = markerList.find(item => String(item.no).trim() === targetNo);
                 if (found) {
                     selectMarkerByItem(found);
-                    const nextActionText = found.finished ? "완료됨 → '취소' 가능" : "미완료 → '스택 저장' 가능";
+                    const stackedItem = sendStack.find(st => String(st.tree_id).trim() === String(found.no).trim());
+                    const nextActionText = stackedItem ? "스택 등록됨 → [수정 저장] 또는 [수정 취소]" : "미완료 → [스택 저장] 가능";
                     setStatusBanner(`"${transcript}" 인식 → ${found.no}번 선택 (${nextActionText})`, 'success');
                     playBeep('info');
                 } else {
