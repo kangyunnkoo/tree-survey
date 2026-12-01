@@ -94,42 +94,22 @@
             border-color: #0f766e;
         }
 
-        /* 작업진행판 (좌측 하단) */
+        /* 간략화된 작업진행판 (좌측 하단, 헤더 없음) */
         #work-status-board {
             display: block;
             position: absolute;
             left: 10px;
             bottom: 12px;
             z-index: 16;
-            width: 268px;
+            width: 240px;
             max-width: calc(100vw - 118px);
             background: rgba(255, 255, 255, 0.97);
             border: 1.5px solid #0d47a1;
             border-radius: 10px;
             box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
-            padding: 10px 12px;
+            padding: 8px 12px;
             box-sizing: border-box;
             color: #0f172a;
-        }
-
-        .board-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            padding-bottom: 6px;
-            margin-bottom: 8px;
-            border-bottom: 1px solid #e2e8f0;
-        }
-        .board-title {
-            font-size: 13px;
-            font-weight: 800;
-            color: #0f172a;
-        }
-        .board-summary-text {
-            font-size: 11px;
-            font-weight: 700;
-            color: #475569;
         }
         .detail-grid {
             display: grid;
@@ -153,7 +133,7 @@
             display: none;
             position: absolute;
             left: 10px;
-            bottom: 156px;
+            bottom: 84px;
             z-index: 18;
             width: 325px;
             max-width: calc(100vw - 115px);
@@ -318,11 +298,6 @@
             color: #0369a1;
             border-color: #7dd3fc;
         }
-        .bar-btn.csv-btn {
-            background: #eff6ff;
-            color: #1d4ed8;
-            border-color: #93c5fd;
-        }
         .bar-btn.listening {
             background: #dc2626;
             color: #ffffff;
@@ -478,12 +453,8 @@
             </select>
         </div>
 
-        <!-- 작업진행판 (진행주수, 잔여주수만 표시) -->
+        <!-- 간략화된 작업진행판 (진행주수, 잔여주수만 표시) -->
         <div id="work-status-board">
-            <div class="board-header">
-                <span class="board-title">📋 작업진행판</span>
-                <span id="board-stack-summary" class="board-summary-text">스택 0건</span>
-            </div>
             <div class="detail-grid">
                 <span class="detail-label">진행주수</span>
                 <span id="board-qty-progress" class="detail-val">완료 0 / 전체 0주</span>
@@ -513,7 +484,6 @@
         <div id="panel-header-bar">
             <span class="header-title-text">🌳 작업 스택 관리</span>
             <button id="stack-list-btn" class="bar-btn stack-btn" type="button" onclick="toggleStackDrawer()">📋 스택 (<span id="stack-count">0</span>)</button>
-            <button id="csv-copy-btn" class="bar-btn csv-btn" type="button" onclick="copyStackAsCSV()">📄 CSV 복사</button>
             <button id="mute-btn" class="bar-btn" type="button" onclick="toggleMuteAlert()">🔊 알림 ON</button>
             <button id="voice-btn" class="bar-btn" type="button" onclick="toggleVoiceRecognition()">🎙️ 음성 OFF</button>
         </div>
@@ -616,11 +586,9 @@
 
         function updateWorkStatusBoard() {
             const { totalQty, doneQty, remainingQty } = getQuantityStats();
-            const summaryEl = document.getElementById("board-stack-summary");
             const qtyProgEl = document.getElementById("board-qty-progress");
             const remainEl = document.getElementById("board-remain-qty");
 
-            if (summaryEl) summaryEl.textContent = `스택 ${sendStack.length}건`;
             if (qtyProgEl) qtyProgEl.textContent = `완료 ${doneQty.toLocaleString()} / 전체 ${totalQty.toLocaleString()}주`;
             if (remainEl) remainEl.textContent = `${remainingQty.toLocaleString()}주`;
         }
