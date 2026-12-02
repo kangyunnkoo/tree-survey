@@ -134,7 +134,7 @@
             flex-direction: column;
             gap: 5px;
             user-select: none;
-            max-width: 240px;
+            max-width: 265px;
         }
         .mode-row {
             display: flex;
@@ -186,6 +186,9 @@
         .btn-mini:active { opacity: 0.85; }
         .btn-mini.list-btn {
             background-color: #d9480f;
+        }
+        .btn-mini.route-btn {
+            background-color: #2b8a3e;
         }
         .btn-mini.clear {
             background-color: #868e96;
@@ -570,6 +573,7 @@
             <div class="stack-row">
                 <span>스택: <b id="stack-count">0</b>건</span>
                 <button type="button" class="btn-mini list-btn" onclick="toggleOfflineStackDrawer()">목록</button>
+                <button type="button" class="btn-mini route-btn" onclick="adjustNumbersByDistance()" title="1번 기준 가까운 거리순으로 2번부터 번호조정">번호조정</button>
                 <button type="button" class="btn-mini" onclick="copyOfflineStackAsCSV()">CSV 복사</button>
                 <button type="button" class="btn-mini clear" onclick="clearOfflineStack()" title="오프라인 스택 비우기">비움</button>
             </div>
@@ -691,6 +695,22 @@
                 return (!isNaN(n) && n >= 1) ? n : 0;
             }
 
+            function syncLastTreeNumberWithStack() {
+                let maxInStack = 0;
+                offlineStack.forEach(item => {
+                    const n = parsePositiveTreeNum(item && item.tree_id);
+                    if (n > maxInStack) maxInStack = n;
+                });
+                if (maxInStack > 0) {
+                    lastTreeNumber = maxInStack;
+                    try {
+                        localStorage.setItem(LAST_NUM_KEY, String(lastTreeNumber));
+                    } catch (e) {
+                        console.error("마지막 번호 동기화 오류:", e);
+                    }
+                }
+            }
+
             function getMaxExistingTreeNumber() {
                 let maxNum = lastTreeNumber;
 
@@ -763,6 +783,140 @@
                 document.getElementById("coords").value = "";
                 document.getElementById("treeId").value = String(getNextTreeNumber());
             };
+
+            // 위도, 경도 기반 두 지점 간 거리 계산 (미터, Haversine)
+            function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
+                const R = 6371000;
+                const toRad = deg => deg * Math.PI / 180;
+                const dLat = toRad(lat2 - lat1);
+                const dLng = toRad(lng2 - lng1);
+                const a =
+                    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                    Math.sin(dLng / 2) * Math.sin(dLng / 2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                return R * c;
+            }
+
+            // 1번을 기준으로 2번부터 가까운 거리순으로 번호 재부여 (정보 유지, 번호만 변경)
+            window.adjustNumbersByDistance = function() {
+                sortOfflineStackInPlace();
+
+                if (offlineStack.length < 2) {
+                    alert("번호를 조정하려면 스택에 2건 이상의 데이터가 필요합니다.");
+                    return;
+                }
+
+                // 1번 항목 찾기 (없으면 가장 작은 번호 항목을 1번 기준으로 사용)
+                let startIndex = offlineStack.findIndex(item => parsePositiveTreeNum(item.tree_id) === 1);
+                if (startIndex === -1) {
+                    startIndex = 0;
+                }
+
+                const baseItem = {
+                    ...offlineStack[startIndex],
+                    tree_id: "1"
+                };
+
+                const remaining = offlineStack.filter((_, idx) => idx !== startIndex);
+                const ordered = [baseItem];
+                let currentPoint = baseItem;
+
+                while (remaining.length > 0) {
+                    let nearestIdx = 0;
+                    let minDist = Infinity;
+
+                    for (let i = 0; i < remaining.length; i++) {
+                        const cand = remaining[i];
+                        const dist = calculateDistanceMeters(
+                            currentPoint.lat,
+                            currentPoint.lng,
+                            cand.lat,
+                            cand.lng
+                        );
+                        if (dist < minDist) {
+                            minDist = dist;
+                            nearestIdx = i;
+                        }
+                    }
+
+                    const nextItem = remaining.splice(nearestIdx, 1)[0];
+                    const nextNumber = ordered.length + 1;
+                    ordered.push({
+                        ...nextItem,
+                        tree_id: String(nextNumber)
+                    });
+                    currentPoint = nextItem;
+                }
+
+                offlineStack = ordered;
+                saveOfflineStackToStorage();
+                syncLastTreeNumberWithStack();
+                rebuildOfflineBadgesAndRecords();
+
+                if (!editingOriginalTreeId) {
+                    document.getElementById("treeId").value = String(getNextTreeNumber());
+                }
+
+                alert(`1번을 기준으로 가까운 거리순으로 번호가 조정되었습니다! (총 ${offlineStack.length}건)`);
+            };
+
+            // 사용자가 특정 번호를 입력해 저장할 때 나머지 번호들을 자동으로 연쇄 조정
+            function applyManualTreeIdWithCascade(newItem, prevEditId) {
+                sortOfflineStackInPlace();
+
+                const targetNum = parsePositiveTreeNum(newItem.tree_id);
+                // 수정 중이던 기존 항목은 먼저 제거
+                let others = offlineStack.filter(item => {
+                    const idStr = String(item.tree_id).trim();
+                    if (prevEditId && idStr === prevEditId) return false;
+                    return true;
+                });
+
+                // 숫자 번호가 지정된 경우: targetNum 이상인 기존 항목들의 번호를 1씩 밀어냄
+                if (targetNum >= 1) {
+                    others = others.map(item => {
+                        const n = parsePositiveTreeNum(item.tree_id);
+                        if (n >= targetNum) {
+                            return {
+                                ...item,
+                                tree_id: String(n + 1)
+                            };
+                        }
+                        return item;
+                    });
+                } else {
+                    // 비숫자 번호인 경우 기존 동일 번호만 제거
+                    const newIdStr = String(newItem.tree_id).trim();
+                    others = others.filter(item => String(item.tree_id).trim() !== newIdStr);
+                }
+
+                others.push({
+                    ...newItem,
+                    tree_id: String(newItem.tree_id).trim()
+                });
+
+                others.sort(compareTreeId);
+
+                // 연속된 양수 번호가 끊기지 않도록 정돈 (1부터 시작하는 숫자 그룹 기준)
+                let expectedNum = 1;
+                offlineStack = others.map(item => {
+                    const n = parsePositiveTreeNum(item.tree_id);
+                    if (n >= 1) {
+                        const assigned = String(expectedNum);
+                        expectedNum += 1;
+                        return {
+                            ...item,
+                            tree_id: assigned
+                        };
+                    }
+                    return item;
+                });
+
+                sortOfflineStackInPlace();
+                saveOfflineStackToStorage();
+                syncLastTreeNumberWithStack();
+            }
 
             // 온라인 / 오프라인 상태 및 웹앱 자체 오프라인 스택
             let networkMode = "online"; // "online" | "offline"
@@ -1341,17 +1495,11 @@
                         saved_at: new Date().toISOString()
                     };
 
-                    // 저장 시점에 기존 번호(수정 전 번호 및 동일 새 번호)를 제거한 뒤 새 항목을 넣고 정렬
-                    offlineStack = offlineStack.filter(item => {
-                        const key = String(item.tree_id).trim();
-                        return key !== newId && (!prevEditId || key !== prevEditId);
-                    });
-                    offlineStack.push(stackItem);
-                    saveOfflineStackToStorage();
+                    applyManualTreeIdWithCascade(stackItem, prevEditId);
 
                     alert(
                         isUpdate
-                            ? `No.${lastPayload.tree_id} 오프라인 데이터가 수정 저장되었습니다! (총 ${offlineStack.length}건)`
+                            ? `No.${lastPayload.tree_id} 오프라인 데이터가 저장 및 번호 정렬되었습니다! (총 ${offlineStack.length}건)`
                             : `오프라인 스택에 저장되었습니다! (현재 ${offlineStack.length}건)`
                     );
                     finalizeAfterSubmit(
