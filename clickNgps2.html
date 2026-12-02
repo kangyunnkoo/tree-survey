@@ -811,28 +811,21 @@
                 return R * c;
             }
 
-            // 1번을 기준으로 2번은 1번에 가장 가까운 위치, 3번은 2번에 가장 가까운 위치... 순으로 번호 재부여
-            window.adjustNumbersByDistance = function() {
-                sortOfflineStackInPlace();
+            // 기준 위치(anchorItem)부터 시작해 직전 위치에서 가장 가까운 남은 위치순으로 순차 번호 부여
+            function buildNearestSequenceFromAnchor(anchorItem, candidates, startAssignedNum) {
+                const cleanAnchor = { ...anchorItem };
+                delete cleanAnchor.__isEditedAnchor;
+                cleanAnchor.tree_id = String(startAssignedNum);
 
-                if (offlineStack.length < 2) {
-                    alert("번호를 조정하려면 스택에 2건 이상의 데이터가 필요합니다.");
-                    return;
-                }
+                const remaining = candidates.map(item => {
+                    const copy = { ...item };
+                    delete copy.__isEditedAnchor;
+                    return copy;
+                });
 
-                let startIndex = offlineStack.findIndex(item => parsePositiveTreeNum(item.tree_id) === 1);
-                if (startIndex === -1) {
-                    startIndex = 0;
-                }
-
-                const baseItem = {
-                    ...offlineStack[startIndex],
-                    tree_id: "1"
-                };
-
-                const remaining = offlineStack.filter((_, idx) => idx !== startIndex);
-                const ordered = [baseItem];
-                let prevPoint = baseItem;
+                const ordered = [cleanAnchor];
+                let prevPoint = cleanAnchor;
+                let currentNum = startAssignedNum + 1;
 
                 while (remaining.length > 0) {
                     let nearestIdx = 0;
@@ -853,20 +846,100 @@
                     }
 
                     const nextItem = remaining.splice(nearestIdx, 1)[0];
-                    const nextNumber = ordered.length + 1;
                     const numberedNextItem = {
                         ...nextItem,
-                        tree_id: String(nextNumber)
+                        tree_id: String(currentNum)
                     };
                     ordered.push(numberedNextItem);
                     prevPoint = numberedNextItem;
+                    currentNum += 1;
                 }
 
-                offlineStack = ordered;
+                return ordered;
+            }
+
+            // startNum을 기준점으로 두고, startNum + 1부터 직전 번호 기준 가장 가까운 위치순으로 순차 번호 재부여
+            function reorderChainFromAnchor(items, startNum) {
+                const sorted = [...items].sort(compareTreeId);
+                const anchorTargetNum = Math.max(1, parsePositiveTreeNum(startNum) || 1);
+
+                const prefixItems = sorted.filter(item => {
+                    const n = parsePositiveTreeNum(item.tree_id);
+                    return n >= 1 && n < anchorTargetNum;
+                });
+
+                const pool = sorted.filter(item => {
+                    const n = parsePositiveTreeNum(item.tree_id);
+                    return !(n >= 1 && n < anchorTargetNum);
+                });
+
+                if (pool.length === 0) {
+                    return prefixItems.sort(compareTreeId);
+                }
+
+                let anchorIdx = pool.findIndex(item => item.__isEditedAnchor === true);
+                if (anchorIdx === -1) {
+                    anchorIdx = pool.findIndex(item => parsePositiveTreeNum(item.tree_id) === anchorTargetNum);
+                }
+                if (anchorIdx === -1) {
+                    anchorIdx = 0;
+                }
+
+                const anchorItem = pool[anchorIdx];
+                const candidates = pool.filter((_, idx) => idx !== anchorIdx);
+                const orderedTail = buildNearestSequenceFromAnchor(anchorItem, candidates, anchorTargetNum);
+
+                return [...prefixItems, ...orderedTail].sort(compareTreeId);
+            }
+
+            // 더 작은 번호(newNum < oldNum)로 바꿨을 때, 새로 바꾼 작은 번호(newNum)를 기준으로
+            // 기존 앞쪽 번호(newNum ~ oldNum - 1)와 뒤쪽 번호를 함께 거리순으로 순차 재정렬
+            function reorderLoweredNumberChain(items, newNum, oldNum) {
+                const sorted = [...items].sort(compareTreeId);
+                const targetNewNum = Math.max(1, parsePositiveTreeNum(newNum) || 1);
+                const prevOldNum = Math.max(targetNewNum + 1, parsePositiveTreeNum(oldNum) || (targetNewNum + 1));
+
+                // 1 ~ (targetNewNum - 1) 번호 항목은 그대로 유지
+                const untouchedPrefix = sorted.filter(item => {
+                    const n = parsePositiveTreeNum(item.tree_id);
+                    return n >= 1 && n < targetNewNum;
+                });
+
+                // 기준점이 될 수정 항목 추출
+                let anchorItem = sorted.find(item => item.__isEditedAnchor === true);
+                if (!anchorItem) {
+                    anchorItem = sorted[0];
+                }
+
+                // targetNewNum 이상인 기존 항목들(기존 targetNewNum ~ prevOldNum - 1 및 prevOldNum 이후 항목)을 후보군으로 통합
+                const candidatePool = sorted.filter(item => {
+                    if (item === anchorItem) return false;
+                    const n = parsePositiveTreeNum(item.tree_id);
+                    return n >= targetNewNum || n === 0;
+                });
+
+                const reorderedFromNewNum = buildNearestSequenceFromAnchor(
+                    anchorItem,
+                    candidatePool,
+                    targetNewNum
+                );
+
+                return [...untouchedPrefix, ...reorderedFromNewNum].sort(compareTreeId);
+            }
+
+            // 1번을 기준으로 2번은 1번에 가장 가까운 위치, 3번은 2번에 가장 가까운 위치... 순으로 번호 재부여
+            window.adjustNumbersByDistance = function() {
+                sortOfflineStackInPlace();
+
+                if (offlineStack.length < 2) {
+                    alert("번호를 조정하려면 스택에 2건 이상의 데이터가 필요합니다.");
+                    return;
+                }
+
+                offlineStack = reorderChainFromAnchor(offlineStack, 1);
                 saveOfflineStackToStorage();
                 syncLastTreeNumberWithStack();
                 rebuildOfflineBadgesAndRecords();
-                renderRoutePolylineFromStack();
 
                 if (!editingOriginalTreeId) {
                     document.getElementById("treeId").value = String(getNextTreeNumber());
@@ -875,55 +948,47 @@
                 alert(`1번을 시작으로 직전 번호 기준 가장 가까운 동선순으로 번호가 조정되었습니다! (총 ${offlineStack.length}건)`);
             };
 
-            // 사용자가 특정 번호를 입력해 저장할 때 나머지 번호들을 자동으로 연쇄 조정
-            function applyManualTreeIdWithCascade(newItem, prevEditId) {
+            // 특정 번호를 수정/저장할 때 번호 변경 방향에 따라 거리순 연쇄 재조정
+            function applyEditedTreeIdWithDistanceCascade(newItem, prevEditId, isNumberChanged) {
                 sortOfflineStackInPlace();
 
                 const targetNum = parsePositiveTreeNum(newItem.tree_id);
+                const oldNum = parsePositiveTreeNum(prevEditId);
+                const newIdStr = String(newItem.tree_id).trim();
+
                 let others = offlineStack.filter(item => {
                     const idStr = String(item.tree_id).trim();
                     if (prevEditId && idStr === prevEditId) return false;
+                    if (!isNumberChanged && idStr === newIdStr) return false;
                     return true;
                 });
 
-                if (targetNum >= 1) {
-                    others = others.map(item => {
-                        const n = parsePositiveTreeNum(item.tree_id);
-                        if (n >= targetNum) {
-                            return {
-                                ...item,
-                                tree_id: String(n + 1)
-                            };
-                        }
-                        return item;
-                    });
+                const anchorEntry = {
+                    ...newItem,
+                    tree_id: newIdStr,
+                    __isEditedAnchor: true
+                };
+
+                others.push(anchorEntry);
+
+                if (targetNum >= 1 && isNumberChanged) {
+                    if (oldNum >= 1 && targetNum < oldNum) {
+                        // 더 작은 번호로 바꾼 경우: 새 번호(targetNum)를 기준으로 앞쪽·뒤쪽 번호 함께 거리순 재정렬
+                        offlineStack = reorderLoweredNumberChain(others, targetNum, oldNum);
+                    } else {
+                        // 더 큰 번호로 바꾼 경우: 새 번호(targetNum)를 기준으로 뒤쪽 번호를 거리순 재정렬
+                        offlineStack = reorderChainFromAnchor(others, targetNum);
+                    }
                 } else {
-                    const newIdStr = String(newItem.tree_id).trim();
-                    others = others.filter(item => String(item.tree_id).trim() !== newIdStr);
+                    offlineStack = others
+                        .map(item => {
+                            const copy = { ...item };
+                            delete copy.__isEditedAnchor;
+                            return copy;
+                        })
+                        .sort(compareTreeId);
                 }
 
-                others.push({
-                    ...newItem,
-                    tree_id: String(newItem.tree_id).trim()
-                });
-
-                others.sort(compareTreeId);
-
-                let expectedNum = 1;
-                offlineStack = others.map(item => {
-                    const n = parsePositiveTreeNum(item.tree_id);
-                    if (n >= 1) {
-                        const assigned = String(expectedNum);
-                        expectedNum += 1;
-                        return {
-                            ...item,
-                            tree_id: assigned
-                        };
-                    }
-                    return item;
-                });
-
-                sortOfflineStackInPlace();
                 saveOfflineStackToStorage();
                 syncLastTreeNumberWithStack();
             }
@@ -1468,18 +1533,21 @@
                 const isUpdate = Boolean(prevEditId) || offlineStack.some(
                     item => String(item.tree_id).trim() === newId
                 );
+                const isNumberChanged = Boolean(prevEditId && prevEditId !== newId);
 
                 const stackItem = {
                     ...payload,
                     saved_at: new Date().toISOString()
                 };
 
-                applyManualTreeIdWithCascade(stackItem, prevEditId);
+                applyEditedTreeIdWithDistanceCascade(stackItem, prevEditId, isNumberChanged);
 
                 alert(
-                    isUpdate
-                        ? `No.${payload.tree_id} 스택 데이터가 저장 및 번호 정렬되었습니다! (총 ${offlineStack.length}건)`
-                        : `오프라인 스택에 저장되었습니다! (현재 ${offlineStack.length}건)`
+                    isNumberChanged
+                        ? `No.${payload.tree_id} 기준으로 앞·뒤 번호들이 거리순으로 재조정되었습니다! (총 ${offlineStack.length}건)`
+                        : (isUpdate
+                            ? `No.${payload.tree_id} 스택 데이터가 저장되었습니다! (총 ${offlineStack.length}건)`
+                            : `오프라인 스택에 저장되었습니다! (현재 ${offlineStack.length}건)`)
                 );
                 finalizeAfterSubmit(payload);
             };
