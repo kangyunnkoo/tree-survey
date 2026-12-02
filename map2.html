@@ -133,6 +133,12 @@
             border-color: #0d47a1;
         }
 
+        .map-btn.route-active {
+            background-color: #4f46e5;
+            color: #ffffff;
+            border-color: #4f46e5;
+        }
+
         .map-btn.gps-active {
             background-color: #0f766e;
             color: #ffffff;
@@ -475,10 +481,11 @@
 </head>
 <body>
     <div id="map-wrapper">
-        <!-- 우측 상단 제어 버튼 및 옵션 그룹 (원크기 메뉴 바로 아래 한 줄 번호 찾기 배치) -->
+        <!-- 우측 상단 제어 버튼 및 옵션 그룹 -->
         <div class="control-group">
             <button id="gps-btn" class="map-btn" type="button" onclick="toggleCurrentLocation()">현재위치 (OFF)</button>
             <button id="zoom-btn" class="map-btn" type="button" onclick="toggleZoom()">2배 확대 (OFF)</button>
+            <button id="route-btn" class="map-btn route-active" type="button" onclick="toggleRouteLine()">동선선 (ON)</button>
             <select id="marker-size-select" class="map-select" onchange="changeMarkerSize()">
                 <option value="16">원크기: 작게</option>
                 <option value="20" selected>원크기: 보통</option>
@@ -562,6 +569,8 @@
         const map = new kakao.maps.Map(mapContainer, mapOption);
 
         const markerList = [];
+        let routePolyline = null;
+        let isRouteLineVisible = true;
         let lastStackRecord = null;
         let isStackDrawerOpen = false;
         let editingTreeId = null;
@@ -569,21 +578,72 @@
         // 수목 마커 초기 조회용 웹훅 URL (action=load)
         const webhookUrl = "https://hook.eu2.make.com/w53mbrle7l602lux6nfjb9o0qq66c7yi";
 
+        // -------------------------------------------------------------
+        // 번호 순서대로 동선(Polyline) 그리기 및 토글
+        // -------------------------------------------------------------
+        function compareTreeNoAsc(aNo, bNo) {
+            const aStr = String(aNo ?? "").trim();
+            const bStr = String(bNo ?? "").trim();
+            const aNum = Number(aStr);
+            const bNum = Number(bStr);
+            if (!Number.isNaN(aNum) && !Number.isNaN(bNum) && aStr !== "" && bStr !== "") {
+                return aNum - bNum;
+            }
+            return aStr.localeCompare(bStr, "ko", { numeric: true });
+        }
+
+        function updateRouteButtonUI() {
+            const btn = document.getElementById("route-btn");
+            if (!btn) return;
+            if (isRouteLineVisible) {
+                btn.textContent = "동선선 (ON)";
+                btn.classList.add("route-active");
+            } else {
+                btn.textContent = "동선선 (OFF)";
+                btn.classList.remove("route-active");
+            }
+        }
+
+        function renderNumberRouteLine() {
+            if (routePolyline) {
+                routePolyline.setMap(null);
+                routePolyline = null;
+            }
+
+            if (!isRouteLineVisible || markerList.length < 2) {
+                return;
+            }
+
+            const sortedItems = [...markerList].sort((a, b) => compareTreeNoAsc(a.no, b.no));
+            const path = sortedItems.map(item => new kakao.maps.LatLng(item.lat, item.lng));
+
+            routePolyline = new kakao.maps.Polyline({
+                path: path,
+                strokeWeight: 3,
+                strokeColor: "#4f46e5",
+                strokeOpacity: 0.85,
+                strokeStyle: "solid",
+                zIndex: 5,
+                map: map
+            });
+        }
+
+        window.toggleRouteLine = function() {
+            isRouteLineVisible = !isRouteLineVisible;
+            updateRouteButtonUI();
+            renderNumberRouteLine();
+            setStatusBanner(
+                isRouteLineVisible ? "번호 순서 동선선이 표시됩니다." : "번호 순서 동선선이 숨겨졌습니다.",
+                "normal"
+            );
+        };
+
         // 스택 저장소 (작업 완료=적재/갱신, 취소=스택에서 제거)
         const STACK_STORAGE_KEY = "tree_work_send_stack_" + (masterId || "default");
         let sendStack = [];
 
         function sortSendStackByTreeId() {
-            sendStack.sort((a, b) => {
-                const aStr = String(a.tree_id ?? "").trim();
-                const bStr = String(b.tree_id ?? "").trim();
-                const aNum = Number(aStr);
-                const bNum = Number(bStr);
-                if (!Number.isNaN(aNum) && !Number.isNaN(bNum) && aStr !== "" && bStr !== "") {
-                    return aNum - bNum;
-                }
-                return aStr.localeCompare(bStr, "ko", { numeric: true });
-            });
+            sendStack.sort((a, b) => compareTreeNoAsc(a.tree_id, b.tree_id));
         }
 
         function clearFormFields() {
@@ -1430,6 +1490,7 @@
                 });
             });
 
+            renderNumberRouteLine();
             updateWorkStatusBoard();
         }
 
@@ -1973,6 +2034,7 @@
 
         // 초기 레이아웃 재배치, 스택 로드 및 중심좌표 고정
         loadSendStack();
+        updateRouteButtonUI();
         setTimeout(() => {
             map.relayout();
             map.setCenter(initialCenter);
