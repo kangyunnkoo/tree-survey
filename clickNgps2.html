@@ -134,7 +134,7 @@
             flex-direction: column;
             gap: 5px;
             user-select: none;
-            max-width: 265px;
+            max-width: 280px;
         }
         .mode-row {
             display: flex;
@@ -189,6 +189,14 @@
         }
         .btn-mini.route-btn {
             background-color: #2b8a3e;
+        }
+        .btn-mini.line-toggle-btn {
+            background-color: #5f3dc4;
+            opacity: 0.55;
+        }
+        .btn-mini.line-toggle-btn.active {
+            opacity: 1;
+            box-shadow: 0 0 0 1px #3b228c inset;
         }
         .btn-mini.clear {
             background-color: #868e96;
@@ -573,7 +581,8 @@
             <div class="stack-row">
                 <span>스택: <b id="stack-count">0</b>건</span>
                 <button type="button" class="btn-mini list-btn" onclick="toggleOfflineStackDrawer()">목록</button>
-                <button type="button" class="btn-mini route-btn" onclick="adjustNumbersByDistance()" title="1번 기준 가까운 거리순으로 2번부터 번호조정">번호조정</button>
+                <button type="button" class="btn-mini route-btn" onclick="adjustNumbersByDistance()" title="1번 출발, 직전 번호 기준 가장 가까운 다음 위치로 순차 번호조정">번호조정</button>
+                <button type="button" id="route-toggle-btn" class="btn-mini line-toggle-btn active" onclick="toggleRoutePolyline()" title="번호순 동선 선 표시 켜기/끄기">동선 선 ON</button>
                 <button type="button" class="btn-mini" onclick="copyOfflineStackAsCSV()">CSV 복사</button>
                 <button type="button" class="btn-mini clear" onclick="clearOfflineStack()" title="오프라인 스택 비우기">비움</button>
             </div>
@@ -647,6 +656,8 @@
             let activeMarker = null; 
             let myLocationOverlay = null; 
             let myLocationEl = null;
+            let routePolyline = null;
+            let isRouteVisible = true;
             let selectedCoords = null;
             let editingOriginalTreeId = null;
             let isZoomed = false;
@@ -684,6 +695,61 @@
                 if (!panel || !icon) return;
                 panel.classList.toggle("collapsed");
                 icon.textContent = panel.classList.contains("collapsed") ? "▼" : "▲";
+            };
+
+            function syncRouteToggleButtonUI() {
+                const btn = document.getElementById("route-toggle-btn");
+                if (!btn) return;
+                if (isRouteVisible) {
+                    btn.classList.add("active");
+                    btn.textContent = "동선 선 ON";
+                } else {
+                    btn.classList.remove("active");
+                    btn.textContent = "동선 선 OFF";
+                }
+            }
+
+            // 번호순(1번 ~ 끝 번호)으로 스택 좌표를 지도에 폴리라인으로 연결
+            function renderRoutePolylineFromStack() {
+                if (routePolyline) {
+                    routePolyline.setMap(null);
+                    routePolyline = null;
+                }
+
+                if (!isRouteVisible) {
+                    return;
+                }
+
+                sortOfflineStackInPlace();
+
+                const orderedCoords = offlineStack
+                    .filter(item => {
+                        const num = parsePositiveTreeNum(item && item.tree_id);
+                        return num >= 1 &&
+                            typeof item.lat === "number" && !isNaN(item.lat) &&
+                            typeof item.lng === "number" && !isNaN(item.lng);
+                    })
+                    .map(item => new kakao.maps.LatLng(item.lat, item.lng));
+
+                if (orderedCoords.length < 2) {
+                    return;
+                }
+
+                routePolyline = new kakao.maps.Polyline({
+                    path: orderedCoords,
+                    strokeWeight: 3,
+                    strokeColor: '#d9480f',
+                    strokeOpacity: 0.85,
+                    strokeStyle: 'solid',
+                    zIndex: 2
+                });
+                routePolyline.setMap(map);
+            }
+
+            window.toggleRoutePolyline = function() {
+                isRouteVisible = !isRouteVisible;
+                syncRouteToggleButtonUI();
+                renderRoutePolylineFromStack();
             };
 
             // 번호 자동 생성 상태 관리 (기존 최대 tree_id + 1)
@@ -798,7 +864,7 @@
                 return R * c;
             }
 
-            // 1번을 기준으로 2번부터 가까운 거리순으로 번호 재부여 (정보 유지, 번호만 변경)
+            // 1번을 기준으로 2번은 1번에 가장 가까운 위치, 3번은 2번에 가장 가까운 위치... 순으로 번호 재부여
             window.adjustNumbersByDistance = function() {
                 sortOfflineStackInPlace();
 
@@ -820,7 +886,7 @@
 
                 const remaining = offlineStack.filter((_, idx) => idx !== startIndex);
                 const ordered = [baseItem];
-                let currentPoint = baseItem;
+                let prevPoint = baseItem; // 직전 번호(n - 1)의 위치
 
                 while (remaining.length > 0) {
                     let nearestIdx = 0;
@@ -829,8 +895,8 @@
                     for (let i = 0; i < remaining.length; i++) {
                         const cand = remaining[i];
                         const dist = calculateDistanceMeters(
-                            currentPoint.lat,
-                            currentPoint.lng,
+                            prevPoint.lat,
+                            prevPoint.lng,
                             cand.lat,
                             cand.lng
                         );
@@ -842,23 +908,25 @@
 
                     const nextItem = remaining.splice(nearestIdx, 1)[0];
                     const nextNumber = ordered.length + 1;
-                    ordered.push({
+                    const numberedNextItem = {
                         ...nextItem,
                         tree_id: String(nextNumber)
-                    });
-                    currentPoint = nextItem;
+                    };
+                    ordered.push(numberedNextItem);
+                    prevPoint = numberedNextItem; // 다음 번호는 방금 지정된 위치 기준으로 가장 가까운 곳 탐색
                 }
 
                 offlineStack = ordered;
                 saveOfflineStackToStorage();
                 syncLastTreeNumberWithStack();
                 rebuildOfflineBadgesAndRecords();
+                renderRoutePolylineFromStack();
 
                 if (!editingOriginalTreeId) {
                     document.getElementById("treeId").value = String(getNextTreeNumber());
                 }
 
-                alert(`1번을 기준으로 가까운 거리순으로 번호가 조정되었습니다! (총 ${offlineStack.length}건)`);
+                alert(`1번을 시작으로 직전 번호 기준 가장 가까운 동선순으로 번호가 조정되었습니다! (총 ${offlineStack.length}건)`);
             };
 
             // 사용자가 특정 번호를 입력해 저장할 때 나머지 번호들을 자동으로 연쇄 조정
@@ -967,6 +1035,7 @@
                         createCircleNumberMarker(item, true);
                     }
                 });
+                renderRoutePolylineFromStack();
             }
 
             function renderOfflineStackDrawer() {
@@ -1096,6 +1165,7 @@
                 }
                 removeStackBadge(removed.tree_id);
                 saveOfflineStackToStorage();
+                renderRoutePolylineFromStack();
                 updateDisplayBox(removed, true, `[No. ${removed.tree_id} 스택 삭제]`);
             };
 
@@ -1120,6 +1190,7 @@
                 updateStackCountUI();
                 renderOfflineStackDrawer();
                 refreshCreatedWorkQuantityPanel();
+                renderRoutePolylineFromStack();
             }
 
             function saveOfflineStackToStorage() {
@@ -1234,6 +1305,7 @@
                     editingOriginalTreeId = null;
                     setEditModeUI(false);
                     saveOfflineStackToStorage();
+                    renderRoutePolylineFromStack();
                     alert("오프라인 스택이 비워졌습니다.");
                 }
             };
