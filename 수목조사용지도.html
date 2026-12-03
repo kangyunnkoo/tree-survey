@@ -208,7 +208,7 @@
       font-size: 0.92rem;
     }
 
-    /* 🖨️ 인쇄 시 용지 크기와 방향에 맞춰 빈 공간 없이 꽉 차도록 출력 */
+    /* 🖨️ 인쇄 시 중심 기준으로 확대하여 용지 외곽선에 꽉 차도록 출력 */
     @media print {
       @page {
         margin: 0;
@@ -242,13 +242,13 @@
         overflow: hidden !important;
       }
 
-      /* 선택한 용지와 방향에 맞춰 빈 공간 없이 100% 채움 */
+      /* 용지 외곽선 전체 영역 */
       #map-container {
         position: relative !important;
-        width: 100% !important;
-        height: 100% !important;
-        max-width: 100% !important;
-        max-height: 100% !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        max-width: 100vw !important;
+        max-height: 100vh !important;
         margin: 0 !important;
         border: none !important;
         border-radius: 0 !important;
@@ -257,11 +257,15 @@
         overflow: hidden !important;
       }
 
+      /* 중심 기준 확대 적용 스테이지 */
       #map-center-stage {
-        position: relative !important;
-        width: 100% !important;
-        height: 100% !important;
-        transform: none !important;
+        position: absolute !important;
+        top: 50% !important;
+        left: 50% !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        transform: translate(-50%, -50%) scale(var(--print-fill-scale, 1)) !important;
+        transform-origin: center center !important;
       }
 
       #map {
@@ -336,7 +340,7 @@
     <button class="action-btn" type="button" onclick="printMap('portrait')">📱 세로 방향 인쇄 / PDF</button>
     <button class="action-btn landscape-btn" type="button" onclick="printMap('landscape')">🖥️ 가로 방향 인쇄 / PDF</button>
   </div>
-  <p class="guide-text">용지(A4/A3)와 방향에 맞춰 지도를 배치한 뒤 인쇄 버튼을 누르면, 지정된 용지와 방향에 맞춰 빈 공간 없이 꽉 차게 출력됩니다.</p>
+  <p class="guide-text">용지(A4/A3)와 방향에 맞춰 지도를 배치한 뒤 인쇄 버튼을 누르면, 중심을 기준으로 확대되어 용지 외곽선까지 빈틈없이 출력됩니다.</p>
 
   <!-- ✅ 카카오맵 JS SDK -->
   <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6"></script>
@@ -358,6 +362,7 @@
 
     const container = document.getElementById('map');
     const mapContainer = document.getElementById('map-container');
+    const mapCenterStage = document.getElementById('map-center-stage');
 
     const options = {
       center: new kakao.maps.LatLng(centerLat, centerLng),
@@ -453,11 +458,22 @@
       applyFrameSize(w, h);
     }
 
-    // 출력 시점에 정해진 용지 크기와 인쇄 방향에 맞춰 맵을 빈 공간 없이 꽉 채움
+    // 출력 시점에 용지 외곽선(100vw x 100vh)에 빈 공간 없이 꽉 차도록 중심 기준 확대 배율 계산
     function syncPrintLayout(paper, orientation) {
       const currentCenter = map.getCenter();
+      const currentW = mapContainer.clientWidth || parseInt(document.getElementById('customWidth').value, 10) || 636;
+      const currentH = mapContainer.clientHeight || parseInt(document.getElementById('customHeight').value, 10) || 900;
+      const viewRatio = Math.max(0.05, currentW / Math.max(1, currentH));
+
+      const { pageW, pageH } = getPaperDimensionsMm(paper, orientation);
+      const paperRatio = Math.max(0.05, pageW / Math.max(1, pageH));
+
+      // 뷰 비율과 용지 비율의 차이만큼 중심 기준으로 확대하여 외곽선에 빈틈없이 채움
+      const fillScale = Math.max(1, paperRatio / viewRatio, viewRatio / paperRatio);
+
       const styleTag = document.getElementById('print-page-style');
       styleTag.innerHTML = `@page { size: ${paper} ${orientation}; margin: 0; }`;
+      mapCenterStage.style.setProperty('--print-fill-scale', fillScale.toFixed(4));
 
       map.relayout();
       map.setCenter(currentCenter);
@@ -466,6 +482,7 @@
     function resetPrintedSize() {
       if (isPreparingPrint) return;
       const currentCenter = map.getCenter();
+      mapCenterStage.style.removeProperty('--print-fill-scale');
       map.relayout();
       map.setCenter(currentCenter);
     }
@@ -477,7 +494,7 @@
 
     window.addEventListener('afterprint', resetPrintedSize);
 
-    // 🖨️ 선택한 방향 및 용지(A4/A3)에 맞춰 빈 공간 없이 꽉 차게 인쇄
+    // 🖨️ 선택한 방향 및 용지(A4/A3)에 맞춰 중심 기준 확대 후 빈틈없이 인쇄
     function printMap(orientation) {
       isPreparingPrint = true;
       activePrintOrientation = orientation === 'landscape' ? 'landscape' : 'portrait';
