@@ -208,7 +208,7 @@
       font-size: 0.92rem;
     }
 
-    /* 🖨️ 인쇄 시 중심 기준으로 확대하여 용지 외곽선에 꽉 차도록 출력 */
+    /* 🖨️ 인쇄 시 현재 뷰 프레임의 맵을 중심 기준으로 확대해 용지 외곽선에 빈틈없이 출력 */
     @media print {
       @page {
         margin: 0;
@@ -242,7 +242,7 @@
         overflow: hidden !important;
       }
 
-      /* 용지 외곽선 전체 영역 */
+      /* 용지 외곽선 전체 뷰포트 */
       #map-container {
         position: relative !important;
         width: 100vw !important;
@@ -257,14 +257,14 @@
         overflow: hidden !important;
       }
 
-      /* 중심 기준 확대 적용 스테이지 */
+      /* 출력 전 프레임 크기(px)를 유지한 채 중심 기준으로 확대하여 외곽선 꽉 채움 */
       #map-center-stage {
         position: absolute !important;
         top: 50% !important;
         left: 50% !important;
-        width: 100vw !important;
-        height: 100vh !important;
-        transform: translate(-50%, -50%) scale(var(--print-fill-scale, 1)) !important;
+        width: var(--captured-frame-w, 100%) !important;
+        height: var(--captured-frame-h, 100%) !important;
+        transform: translate(-50%, -50%) scale(var(--print-cover-scale, 1)) !important;
         transform-origin: center center !important;
       }
 
@@ -340,7 +340,7 @@
     <button class="action-btn" type="button" onclick="printMap('portrait')">📱 세로 방향 인쇄 / PDF</button>
     <button class="action-btn landscape-btn" type="button" onclick="printMap('landscape')">🖥️ 가로 방향 인쇄 / PDF</button>
   </div>
-  <p class="guide-text">용지(A4/A3)와 방향에 맞춰 지도를 배치한 뒤 인쇄 버튼을 누르면, 중심을 기준으로 확대되어 용지 외곽선까지 빈틈없이 출력됩니다.</p>
+  <p class="guide-text">프레임 안에 보고 계신 지도 영역을 맞춘 뒤 인쇄 버튼을 누르면, 중심을 기준으로 확대되어 용지 외곽선에 공백 없이 꽉 차게 출력됩니다.</p>
 
   <!-- ✅ 카카오맵 JS SDK -->
   <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6"></script>
@@ -458,22 +458,26 @@
       applyFrameSize(w, h);
     }
 
-    // 출력 시점에 용지 외곽선(100vw x 100vh)에 빈 공간 없이 꽉 차도록 중심 기준 확대 배율 계산
+    // 출력 전 프레임 안의 맵 영역과 중심 좌표를 기준으로 용지 외곽선(100vw x 100vh)을 공백 없이 채우는 스케일 계산
     function syncPrintLayout(paper, orientation) {
       const currentCenter = map.getCenter();
-      const currentW = mapContainer.clientWidth || parseInt(document.getElementById('customWidth').value, 10) || 636;
-      const currentH = mapContainer.clientHeight || parseInt(document.getElementById('customHeight').value, 10) || 900;
-      const viewRatio = Math.max(0.05, currentW / Math.max(1, currentH));
+      const frameW = Math.max(1, mapContainer.clientWidth || parseInt(document.getElementById('customWidth').value, 10) || 636);
+      const frameH = Math.max(1, mapContainer.clientHeight || parseInt(document.getElementById('customHeight').value, 10) || 900);
 
+      // 1px ≈ 0.264583mm 기준으로 현재 프레임 크기를 mm로 환산해 용지 외곽선 대비 공백 없는 cover 배율 산출
+      const mmPerPx = 25.4 / 96;
+      const frameWmm = frameW * mmPerPx;
+      const frameHmm = frameH * mmPerPx;
       const { pageW, pageH } = getPaperDimensionsMm(paper, orientation);
-      const paperRatio = Math.max(0.05, pageW / Math.max(1, pageH));
 
-      // 뷰 비율과 용지 비율의 차이만큼 중심 기준으로 확대하여 외곽선에 빈틈없이 채움
-      const fillScale = Math.max(1, paperRatio / viewRatio, viewRatio / paperRatio);
+      const coverScale = Math.max(pageW / frameWmm, pageH / frameHmm);
 
       const styleTag = document.getElementById('print-page-style');
       styleTag.innerHTML = `@page { size: ${paper} ${orientation}; margin: 0; }`;
-      mapCenterStage.style.setProperty('--print-fill-scale', fillScale.toFixed(4));
+
+      mapCenterStage.style.setProperty('--captured-frame-w', `${frameW}px`);
+      mapCenterStage.style.setProperty('--captured-frame-h', `${frameH}px`);
+      mapCenterStage.style.setProperty('--print-cover-scale', coverScale.toFixed(4));
 
       map.relayout();
       map.setCenter(currentCenter);
@@ -482,7 +486,9 @@
     function resetPrintedSize() {
       if (isPreparingPrint) return;
       const currentCenter = map.getCenter();
-      mapCenterStage.style.removeProperty('--print-fill-scale');
+      mapCenterStage.style.removeProperty('--captured-frame-w');
+      mapCenterStage.style.removeProperty('--captured-frame-h');
+      mapCenterStage.style.removeProperty('--print-cover-scale');
       map.relayout();
       map.setCenter(currentCenter);
     }
@@ -494,15 +500,10 @@
 
     window.addEventListener('afterprint', resetPrintedSize);
 
-    // 🖨️ 선택한 방향 및 용지(A4/A3)에 맞춰 중심 기준 확대 후 빈틈없이 인쇄
+    // 🖨️ 출력 전 프레임 안의 맵을 기준으로 용지 외곽선까지 공백 없이 채워 인쇄
     function printMap(orientation) {
       isPreparingPrint = true;
       activePrintOrientation = orientation === 'landscape' ? 'landscape' : 'portrait';
-
-      const orientationSelect = document.getElementById('viewOrientation');
-      if (orientationSelect.value !== activePrintOrientation) {
-        orientationSelect.value = activePrintOrientation;
-      }
 
       const paper = document.getElementById('paperSize').value || 'A4';
       syncPrintLayout(paper, activePrintOrientation);
