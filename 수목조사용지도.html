@@ -208,17 +208,17 @@
       font-size: 0.92rem;
     }
 
-    /* 🖨️ 인쇄 시 현재 뷰 프레임의 중심 영역을 용지에 맞춰 출력 */
+    /* 🖨️ 인쇄 시 용지 크기와 방향에 맞춰 빈 공간 없이 꽉 차도록 출력 */
     @media print {
       @page {
-        margin: 6mm;
+        margin: 0;
       }
 
       html, body {
         margin: 0 !important;
         padding: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
+        width: 100vw !important;
+        height: 100vh !important;
         background: #ffffff !important;
         overflow: hidden !important;
         -webkit-print-color-adjust: exact;
@@ -232,38 +232,36 @@
       }
 
       #print-wrapper {
-        position: relative !important;
-        width: 100% !important;
-        height: 100% !important;
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
         margin: 0 !important;
         padding: 0 !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
         overflow: hidden !important;
       }
 
-      /* 중심을 기준으로 계산된 용지 맞춤 프레임 */
+      /* 선택한 용지와 방향에 맞춰 빈 공간 없이 100% 채움 */
       #map-container {
         position: relative !important;
-        width: var(--print-w, 100%) !important;
-        height: var(--print-h, 100%) !important;
+        width: 100% !important;
+        height: 100% !important;
         max-width: 100% !important;
-        margin: auto !important;
-        border: 1.5px solid #222 !important;
-        border-radius: 4px !important;
+        max-height: 100% !important;
+        margin: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
         box-shadow: none !important;
         transition: none !important;
         overflow: hidden !important;
       }
 
       #map-center-stage {
-        position: absolute !important;
-        top: 50% !important;
-        left: 50% !important;
-        width: var(--stage-w, 100%) !important;
-        height: var(--stage-h, 100%) !important;
-        transform: translate(-50%, -50%) !important;
+        position: relative !important;
+        width: 100% !important;
+        height: 100% !important;
+        transform: none !important;
       }
 
       #map {
@@ -272,8 +270,8 @@
       }
 
       .site-name-box {
-        top: 10px !important;
-        left: 10px !important;
+        top: 12px !important;
+        left: 12px !important;
         font-size: 14pt !important;
         padding: 5px 12px !important;
         border-width: 1.5px !important;
@@ -287,7 +285,7 @@
   <style id="print-page-style">
     @page {
       size: A4 portrait;
-      margin: 6mm;
+      margin: 0;
     }
   </style>
 </head>
@@ -338,7 +336,7 @@
     <button class="action-btn" type="button" onclick="printMap('portrait')">📱 세로 방향 인쇄 / PDF</button>
     <button class="action-btn landscape-btn" type="button" onclick="printMap('landscape')">🖥️ 가로 방향 인쇄 / PDF</button>
   </div>
-  <p class="guide-text">용지(A4/A3)와 방향에 맞춰 생성된 프레임 안에서 지도를 드래그하거나 줌을 조절한 뒤 인쇄 버튼을 누르세요.</p>
+  <p class="guide-text">용지(A4/A3)와 방향에 맞춰 지도를 배치한 뒤 인쇄 버튼을 누르면, 지정된 용지와 방향에 맞춰 빈 공간 없이 꽉 차게 출력됩니다.</p>
 
   <!-- ✅ 카카오맵 JS SDK -->
   <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6"></script>
@@ -360,7 +358,6 @@
 
     const container = document.getElementById('map');
     const mapContainer = document.getElementById('map-container');
-    const mapCenterStage = document.getElementById('map-center-stage');
 
     const options = {
       center: new kakao.maps.LatLng(centerLat, centerLng),
@@ -389,21 +386,15 @@
       const pageW = orientation === 'landscape' ? Math.max(base.w, base.h) : Math.min(base.w, base.h);
       const pageH = orientation === 'landscape' ? Math.min(base.w, base.h) : Math.max(base.w, base.h);
 
-      return {
-        pageW,
-        pageH,
-        printableW: Math.max(50, pageW - 12),
-        printableH: Math.max(50, pageH - 12)
-      };
+      return { pageW, pageH };
     }
 
     // 선택된 (용지 + 방향) 비율에 맞춘 화면 뷰 프레임 크기(px) 계산
     function computeViewFramePx(paper, orientation, scalePercent = 100) {
-      const { printableW, printableH } = getPaperDimensionsMm(paper, orientation);
-      const paperRatio = printableW / printableH;
+      const { pageW, pageH } = getPaperDimensionsMm(paper, orientation);
+      const paperRatio = pageW / pageH;
       const scaleFactor = Math.max(0.3, (parseInt(scalePercent, 10) || 100) / 100);
 
-      // 화면에서 보기 편한 기준 장변(900px)에 배율 반영
       const baseLongSide = 900 * scaleFactor;
       let widthPx, heightPx;
 
@@ -462,29 +453,11 @@
       applyFrameSize(w, h);
     }
 
-    // 현재 뷰 프레임의 중심 영역을 유지한 채 인쇄 용지에 맞춤
+    // 출력 시점에 정해진 용지 크기와 인쇄 방향에 맞춰 맵을 빈 공간 없이 꽉 채움
     function syncPrintLayout(paper, orientation) {
       const currentCenter = map.getCenter();
-      const currentW = mapContainer.clientWidth || parseInt(document.getElementById('customWidth').value, 10) || 636;
-      const currentH = mapContainer.clientHeight || parseInt(document.getElementById('customHeight').value, 10) || 900;
-      const aspectRatio = currentW / currentH;
-
-      const { printableW, printableH } = getPaperDimensionsMm(paper, orientation);
-      const paperRatio = printableW / printableH;
-
-      let targetWmm, targetHmm;
-      if (aspectRatio > paperRatio) {
-        targetWmm = printableW;
-        targetHmm = printableW / aspectRatio;
-      } else {
-        targetHmm = printableH;
-        targetWmm = printableH * aspectRatio;
-      }
-
-      mapContainer.style.setProperty('--print-w', `${targetWmm.toFixed(2)}mm`);
-      mapContainer.style.setProperty('--print-h', `${targetHmm.toFixed(2)}mm`);
-      mapCenterStage.style.setProperty('--stage-w', `${currentW}px`);
-      mapCenterStage.style.setProperty('--stage-h', `${currentH}px`);
+      const styleTag = document.getElementById('print-page-style');
+      styleTag.innerHTML = `@page { size: ${paper} ${orientation}; margin: 0; }`;
 
       map.relayout();
       map.setCenter(currentCenter);
@@ -493,45 +466,28 @@
     function resetPrintedSize() {
       if (isPreparingPrint) return;
       const currentCenter = map.getCenter();
-      mapContainer.style.removeProperty('--print-w');
-      mapContainer.style.removeProperty('--print-h');
-      mapCenterStage.style.removeProperty('--stage-w');
-      mapCenterStage.style.removeProperty('--stage-h');
       map.relayout();
       map.setCenter(currentCenter);
     }
 
     window.addEventListener('beforeprint', function() {
       const paper = document.getElementById('paperSize').value || 'A4';
-      const styleTag = document.getElementById('print-page-style');
-      styleTag.innerHTML = `@page { size: ${paper} ${activePrintOrientation}; margin: 6mm; }`;
       syncPrintLayout(paper, activePrintOrientation);
     });
 
     window.addEventListener('afterprint', resetPrintedSize);
 
-    // 🖨️ 선택한 방향 및 용지(A4/A3)에 맞춰 인쇄
+    // 🖨️ 선택한 방향 및 용지(A4/A3)에 맞춰 빈 공간 없이 꽉 차게 인쇄
     function printMap(orientation) {
       isPreparingPrint = true;
       activePrintOrientation = orientation === 'landscape' ? 'landscape' : 'portrait';
 
-      // 인쇄 방향 버튼 클릭 시 방향 셀렉트 및 뷰 비율도 동기화
       const orientationSelect = document.getElementById('viewOrientation');
       if (orientationSelect.value !== activePrintOrientation) {
         orientationSelect.value = activePrintOrientation;
-        const paper = document.getElementById('paperSize').value || 'A4';
-        const scalePercent = parseInt(document.getElementById('viewScaleRange').value, 10) || 100;
-        const { width, height } = computeViewFramePx(paper, activePrintOrientation, scalePercent);
-        mapContainer.style.width = width + 'px';
-        mapContainer.style.height = height + 'px';
-        document.getElementById('customWidth').value = width;
-        document.getElementById('customHeight').value = height;
       }
 
       const paper = document.getElementById('paperSize').value || 'A4';
-      const styleTag = document.getElementById('print-page-style');
-      styleTag.innerHTML = `@page { size: ${paper} ${activePrintOrientation}; margin: 6mm; }`;
-
       syncPrintLayout(paper, activePrintOrientation);
 
       setTimeout(() => {
