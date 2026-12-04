@@ -579,11 +579,11 @@
         const webhookUrl = "https://hook.eu2.make.com/w53mbrle7l602lux6nfjb9o0qq66c7yi";
 
         // -------------------------------------------------------------
-        // 수종별 원번호 바탕색 지정 (장송: 기존 유지, 조경수/반송: 구별 색상)
+        // 수종별 원번호 바탕색 지정 (장송: 기존 유지, 조형수/반송: 구별 색상)
         // -------------------------------------------------------------
         function getSpeciesBaseColor(species, isFinished) {
             const sp = String(species || "").trim();
-            if (sp === "조경수") {
+            if (sp === "조형수") {
                 return "#059669";
             }
             if (sp === "반송") {
