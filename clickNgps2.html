@@ -543,7 +543,7 @@
                     <div class="species-qty-row">
                         <span class="species-label-wrap">
                             <span class="species-dot" style="background-color:#008080;"></span>
-                            <span>조경수</span>
+                            <span>조형수</span>
                         </span>
                         <span><b id="qty-landscape">0</b>주</span>
                     </div>
@@ -602,7 +602,7 @@
                     <select id="species-select" class="select-quick" onchange="applyQuickValue('species', this)">
                         <option value="">▼</option>
                         <option value="장송">장송</option>
-                        <option value="조경수">조경수</option>
+                        <option value="조형수">조형수</option>
                         <option value="반송">반송</option>
                     </select>
                 </div>
@@ -653,10 +653,10 @@
             const compassBtn = document.getElementById("compass-btn");
             const mapWrapper = document.getElementById("map-wrapper");
 
-            // 수종별 원번호 바탕색 반환 (장송/정송 및 기본은 주황색 유지, 조경수/반송은 구분 컬러 사용)
+            // 수종별 원번호 바탕색 반환 (장송/정송 및 기본은 주황색 유지, 조형수/반송은 구분 컬러 사용)
             function getBadgeBackgroundColorBySpecies(species) {
                 const normalized = String(species || "").trim();
-                if (normalized === "조경수") {
+                if (normalized === "조형수") {
                     return "#008080";
                 }
                 if (normalized === "반송") {
@@ -679,7 +679,7 @@
                     const sp = String(rec.species || "").trim();
                     totalQty += qty;
 
-                    if (sp === "조경수") {
+                    if (sp === "조형수") {
                         landscapeQty += qty;
                     } else if (sp === "반송") {
                         bansoQty += qty;
