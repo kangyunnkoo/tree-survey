@@ -145,7 +145,7 @@
             border-color: #0f766e;
         }
 
-        /* 콤팩트 작업진행판 (좌측 하단) */
+        /* 콤팩트 작업진행판 및 수종별 작업주수 집계 (좌측 하단) */
         #work-status-board {
             display: inline-block;
             position: absolute;
@@ -153,13 +153,13 @@
             bottom: 10px;
             z-index: 16;
             width: auto;
-            min-width: 156px;
+            min-width: 192px;
             max-width: calc(100vw - 118px);
             background: rgba(255, 255, 255, 0.97);
             border: 1.5px solid #0d47a1;
             border-radius: 7px;
             box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
-            padding: 5px 8px;
+            padding: 6px 8px;
             box-sizing: border-box;
             color: #0f172a;
         }
@@ -180,13 +180,31 @@
             font-weight: 700;
             white-space: nowrap;
         }
+        .species-summary-divider {
+            border-top: 1px solid #e2e8f0;
+            margin: 4px 0;
+        }
+        .species-summary-title {
+            font-size: 10px;
+            font-weight: 800;
+            color: #334155;
+            margin-bottom: 2px;
+        }
+        .species-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            margin-right: 4px;
+            vertical-align: middle;
+        }
 
         /* 스택 목록 팝오버 */
         #stack-list-drawer {
             display: none;
             position: absolute;
             left: 10px;
-            bottom: 58px;
+            bottom: 124px;
             z-index: 18;
             width: 325px;
             max-width: calc(100vw - 115px);
@@ -498,13 +516,23 @@
             </div>
         </div>
 
-        <!-- 콤팩트 작업진행판 (진행주수, 잔여주수만 표시) -->
+        <!-- 콤팩트 작업진행판 및 수종별 작업주수 집계 (좌측 하단) -->
         <div id="work-status-board">
             <div class="detail-grid">
                 <span class="detail-label">진행주수</span>
                 <span id="board-qty-progress" class="detail-val">0 / 0주</span>
                 <span class="detail-label">잔여주수</span>
                 <span id="board-remain-qty" class="detail-val">0주</span>
+            </div>
+            <div class="species-summary-divider"></div>
+            <div class="species-summary-title">수종별 작업주수</div>
+            <div class="detail-grid">
+                <span class="detail-label"><span class="species-dot" style="background:#0d47a1;"></span>장송</span>
+                <span id="board-species-jangsong" class="detail-val">0 / 0주 (잔여 0주)</span>
+                <span class="detail-label"><span class="species-dot" style="background:#059669;"></span>조형수</span>
+                <span id="board-species-johyeongsu" class="detail-val">0 / 0주 (잔여 0주)</span>
+                <span class="detail-label"><span class="species-dot" style="background:#d97706;"></span>반송</span>
+                <span id="board-species-bansong" class="detail-val">0 / 0주 (잔여 0주)</span>
             </div>
         </div>
 
@@ -579,17 +607,29 @@
         const webhookUrl = "https://hook.eu2.make.com/w53mbrle7l602lux6nfjb9o0qq66c7yi";
 
         // -------------------------------------------------------------
-        // 수종별 원번호 바탕색 지정 (장송: 기존 유지, 조형수/반송: 구별 색상)
+        // 수종 정규화 및 원번호 바탕색 지정 (장송: 기존 유지, 조형수/반송: 구별 색상)
         // -------------------------------------------------------------
-        function getSpeciesBaseColor(species, isFinished) {
+        function normalizeSpeciesCategory(species) {
             const sp = String(species || "").trim();
-            if (sp === "조형수") {
-                return "#059669";
+            if (sp === "조형수" || sp === "조경수") {
+                return "조형수";
             }
             if (sp === "반송") {
+                return "반송";
+            }
+            // 장송 및 그 외 수종
+            return "장송";
+        }
+
+        function getSpeciesBaseColor(species, isFinished) {
+            const category = normalizeSpeciesCategory(species);
+            if (category === "조형수") {
+                return "#059669";
+            }
+            if (category === "반송") {
                 return "#d97706";
             }
-            // 장송 및 그 외 수종은 기존 색상 유지
+            // 장송(및 그 외 수종)은 기존 색상 유지
             return isFinished ? "#d32f2f" : "#0d47a1";
         }
 
@@ -691,13 +731,49 @@
             setStatusBanner("수정이 취소되었습니다. 기존 스택 데이터는 변경되지 않았습니다.", "normal");
         };
 
+        function getSpeciesStats() {
+            const stats = {
+                "장송": { total: 0, done: 0, remain: 0 },
+                "조형수": { total: 0, done: 0, remain: 0 },
+                "반송": { total: 0, done: 0, remain: 0 }
+            };
+
+            markerList.forEach(item => {
+                const qty = parseInt(item.quantity, 10) || 0;
+                const category = normalizeSpeciesCategory(item.species);
+                stats[category].total += qty;
+                if (item.finished) {
+                    stats[category].done += qty;
+                }
+            });
+
+            Object.keys(stats).forEach(key => {
+                stats[key].remain = Math.max(0, stats[key].total - stats[key].done);
+            });
+
+            return stats;
+        }
+
+        function formatSpeciesStatText(stat) {
+            return `${stat.done.toLocaleString()} / ${stat.total.toLocaleString()}주 (잔여 ${stat.remain.toLocaleString()}주)`;
+        }
+
         function updateWorkStatusBoard() {
             const { totalQty, doneQty, remainingQty } = getQuantityStats();
+            const speciesStats = getSpeciesStats();
+
             const qtyProgEl = document.getElementById("board-qty-progress");
             const remainEl = document.getElementById("board-remain-qty");
+            const jangsongEl = document.getElementById("board-species-jangsong");
+            const johyeongsuEl = document.getElementById("board-species-johyeongsu");
+            const bansongEl = document.getElementById("board-species-bansong");
 
             if (qtyProgEl) qtyProgEl.textContent = `${doneQty.toLocaleString()} / ${totalQty.toLocaleString()}주`;
             if (remainEl) remainEl.textContent = `${remainingQty.toLocaleString()}주`;
+
+            if (jangsongEl) jangsongEl.textContent = formatSpeciesStatText(speciesStats["장송"]);
+            if (johyeongsuEl) johyeongsuEl.textContent = formatSpeciesStatText(speciesStats["조형수"]);
+            if (bansongEl) bansongEl.textContent = formatSpeciesStatText(speciesStats["반송"]);
         }
 
         // -------------------------------------------------------------
