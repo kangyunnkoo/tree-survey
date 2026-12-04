@@ -579,6 +579,21 @@
         const webhookUrl = "https://hook.eu2.make.com/w53mbrle7l602lux6nfjb9o0qq66c7yi";
 
         // -------------------------------------------------------------
+        // 수종별 원번호 바탕색 지정 (장송: 기존 유지, 조경수/반송: 구별 색상)
+        // -------------------------------------------------------------
+        function getSpeciesBaseColor(species, isFinished) {
+            const sp = String(species || "").trim();
+            if (sp === "조경수") {
+                return "#059669";
+            }
+            if (sp === "반송") {
+                return "#d97706";
+            }
+            // 장송 및 그 외 수종은 기존 색상 유지
+            return isFinished ? "#d32f2f" : "#0d47a1";
+        }
+
+        // -------------------------------------------------------------
         // 번호 순서대로 동선(Polyline) 그리기 및 토글
         // -------------------------------------------------------------
         function compareTreeNoAsc(aNo, bNo) {
@@ -1250,10 +1265,8 @@
         function updateMarkersDisplay(zoomed2X) {
             markerList.forEach(item => {
                 const isBlinkingTarget = (activeBlinkItem && activeBlinkItem.no === item.no);
-                let customBg = item.finished ? "#d32f2f" : "#0d47a1";
-                if (isBlinkingTarget) {
-                    customBg = item._blinkState ? "#ff9800" : (item.finished ? "#d32f2f" : "#0d47a1");
-                }
+                const baseColor = getSpeciesBaseColor(item.species, item.finished);
+                const customBg = (isBlinkingTarget && item._blinkState) ? "#ff9800" : baseColor;
                 const newImage = createNumberMarker(item.no, item.quantity, customBg, zoomed2X);
                 item.marker.setImage(newImage);
             });
@@ -1326,7 +1339,7 @@
             }
             if (activeBlinkItem) {
                 activeBlinkItem._blinkState = false;
-                const normalBg = activeBlinkItem.finished ? "#d32f2f" : "#0d47a1";
+                const normalBg = getSpeciesBaseColor(activeBlinkItem.species, activeBlinkItem.finished);
                 const normalImage = createNumberMarker(activeBlinkItem.no, activeBlinkItem.quantity, normalBg, isZoomed2X);
                 activeBlinkItem.marker.setImage(normalImage);
                 activeBlinkItem = null;
@@ -1344,7 +1357,7 @@
                     return;
                 }
                 activeBlinkItem._blinkState = !activeBlinkItem._blinkState;
-                const baseBg = activeBlinkItem.finished ? "#d32f2f" : "#0d47a1";
+                const baseBg = getSpeciesBaseColor(activeBlinkItem.species, activeBlinkItem.finished);
                 const color = activeBlinkItem._blinkState ? "#ff9800" : baseBg;
                 const blinkImage = createNumberMarker(activeBlinkItem.no, activeBlinkItem.quantity, color, isZoomed2X);
                 activeBlinkItem.marker.setImage(blinkImage);
@@ -1464,7 +1477,7 @@
                 const resolvedFinished = stackedForNo ? Boolean(stackedForNo.finished) : row.finished;
                 const resolvedQty = stackedForNo && stackedForNo.quantity ? stackedForNo.quantity : row.quantity;
                 
-                const defaultBg = resolvedFinished ? "#d32f2f" : "#0d47a1";
+                const defaultBg = getSpeciesBaseColor(row.species, resolvedFinished);
                 const markerImage = createNumberMarker(row.no, resolvedQty, defaultBg, isZoomed2X);
                 const marker = new kakao.maps.Marker({
                     position: new kakao.maps.LatLng(row.lat, row.lng),
