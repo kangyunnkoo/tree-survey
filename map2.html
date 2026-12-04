@@ -153,7 +153,7 @@
             bottom: 10px;
             z-index: 16;
             width: auto;
-            min-width: 192px;
+            min-width: 168px;
             max-width: calc(100vw - 118px);
             background: rgba(255, 255, 255, 0.97);
             border: 1.5px solid #0d47a1;
@@ -204,7 +204,7 @@
             display: none;
             position: absolute;
             left: 10px;
-            bottom: 124px;
+            bottom: 116px;
             z-index: 18;
             width: 325px;
             max-width: calc(100vw - 115px);
@@ -528,11 +528,11 @@
             <div class="species-summary-title">수종별 작업주수</div>
             <div class="detail-grid">
                 <span class="detail-label"><span class="species-dot" style="background:#0d47a1;"></span>장송</span>
-                <span id="board-species-jangsong" class="detail-val">0 / 0주 (잔여 0주)</span>
+                <span id="board-species-jangsong" class="detail-val">0 / 0주</span>
                 <span class="detail-label"><span class="species-dot" style="background:#059669;"></span>조형수</span>
-                <span id="board-species-johyeongsu" class="detail-val">0 / 0주 (잔여 0주)</span>
+                <span id="board-species-johyeongsu" class="detail-val">0 / 0주</span>
                 <span class="detail-label"><span class="species-dot" style="background:#d97706;"></span>반송</span>
-                <span id="board-species-bansong" class="detail-val">0 / 0주 (잔여 0주)</span>
+                <span id="board-species-bansong" class="detail-val">0 / 0주</span>
             </div>
         </div>
 
@@ -733,9 +733,9 @@
 
         function getSpeciesStats() {
             const stats = {
-                "장송": { total: 0, done: 0, remain: 0 },
-                "조형수": { total: 0, done: 0, remain: 0 },
-                "반송": { total: 0, done: 0, remain: 0 }
+                "장송": { total: 0, done: 0 },
+                "조형수": { total: 0, done: 0 },
+                "반송": { total: 0, done: 0 }
             };
 
             markerList.forEach(item => {
@@ -747,15 +747,11 @@
                 }
             });
 
-            Object.keys(stats).forEach(key => {
-                stats[key].remain = Math.max(0, stats[key].total - stats[key].done);
-            });
-
             return stats;
         }
 
         function formatSpeciesStatText(stat) {
-            return `${stat.done.toLocaleString()} / ${stat.total.toLocaleString()}주 (잔여 ${stat.remain.toLocaleString()}주)`;
+            return `${stat.done.toLocaleString()} / ${stat.total.toLocaleString()}주`;
         }
 
         function updateWorkStatusBoard() {
