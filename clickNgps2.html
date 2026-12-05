@@ -1061,7 +1061,6 @@
                 };
             }
 
-            // 참조 코드 기반 용지 규격(mm) 반환
             function getPaperDimensionsMm(paper, orientation) {
                 const sizes = {
                     A4: { w: 210, h: 297 },
@@ -1114,7 +1113,7 @@
 
                 if (statusEl) {
                     const selText = hasSelectedVertex ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b>` : "";
-                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 내부 수목 <b>${insideCount}</b>개소 · 용지/방향 선택 후 인쇄/PDF${selText}`;
+                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 내부 수목 <b>${insideCount}</b>개소 · 용지/방향 선택 후 인쇄/PDF (출력 시 다각형·사각형 미표시)${selText}`;
                 }
             }
 
@@ -1137,6 +1136,31 @@
                 }
                 vertexOverlays.forEach(ov => ov.setMap(null));
                 vertexOverlays = [];
+            }
+
+            // 출력 시 선택 다각형·최소사각형·태그만 지도에서 숨기고 복구
+            function setPrintBoundaryOverlaysVisible(visible) {
+                if (!visible) {
+                    if (printPolygon) {
+                        printPolygon.setMap(null);
+                        printPolygon = null;
+                    }
+                    if (printFrameRectangle) {
+                        printFrameRectangle.setMap(null);
+                        printFrameRectangle = null;
+                    }
+                    if (printFrameLabelOverlay) {
+                        printFrameLabelOverlay.setMap(null);
+                        printFrameLabelOverlay = null;
+                    }
+                    vertexOverlays.forEach(ov => ov.setMap(null));
+                    vertexOverlays = [];
+                    return;
+                }
+
+                if (polygonVertices.length > 0) {
+                    renderPolygonOverlay();
+                }
             }
 
             function selectPolygonVertex(idx) {
@@ -1328,7 +1352,7 @@
                 applyPolygonScopeFilter();
             };
 
-            // 참조 코드 스타일: 최소사각형 중심·범위를 기준으로 용지 외곽선 스케일 및 @page 반영
+            // 최소사각형 중심·범위를 기준으로 용지 외곽선 스케일 및 @page 반영 (다각형·최소사각형은 미표시)
             function syncPrintLayoutForMinimumRectangle(paper, orientation) {
                 if (!printFrameBoundsData) return;
 
@@ -1338,6 +1362,8 @@
                         level: map.getLevel()
                     };
                 }
+
+                setPrintBoundaryOverlaysVisible(false);
 
                 const sw = new kakao.maps.LatLng(printFrameBoundsData.minLat, printFrameBoundsData.minLng);
                 const ne = new kakao.maps.LatLng(printFrameBoundsData.maxLat, printFrameBoundsData.maxLng);
@@ -1384,6 +1410,8 @@
                     map.setCenter(savedMapStateBeforePrint.center);
                     savedMapStateBeforePrint = null;
                 }
+
+                setPrintBoundaryOverlaysVisible(true);
             }
 
             window.addEventListener('beforeprint', function() {
@@ -1395,7 +1423,7 @@
 
             window.addEventListener('afterprint', resetPrintedSize);
 
-            // 출력모드에서 최소사각형 영역 기준으로 인쇄/PDF 실행
+            // 출력모드에서 선택 다각형·최소사각형 없이 최소사각형 영역 기준으로 인쇄/PDF 실행
             window.executePrintFromPrintMode = function() {
                 if (!hasActivePrintPolygon() || !printFrameBoundsData) {
                     alert("먼저 [다각형 완료]를 눌러 최소 사각형 출력범위를 설정해 주세요.");
