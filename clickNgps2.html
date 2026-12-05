@@ -20,6 +20,10 @@
             flex-direction: column;
         }
 
+        #print-header-banner {
+            display: none;
+        }
+
         #map-wrapper {
             width: 100%;
             flex: 1;
@@ -612,13 +616,16 @@
             display: inline-block;
         }
 
-        /* 인쇄용 스타일: 다각형 영역 지도 + 작업주수 패널만 용지에 꽉 차도록 구성 */
+        /* 인쇄용 스타일: 상단 한 줄 헤더 + 선택한 다각형 영역이 용지 가득 채워지도록 최적화 */
         @media print {
             html, body {
-                width: 100%;
-                height: 100%;
-                overflow: visible;
-                background: #ffffff;
+                width: 100% !important;
+                height: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: hidden !important;
+                background: #ffffff !important;
+                display: block !important;
             }
             #panel,
             #zoom-toggle-btn,
@@ -628,13 +635,39 @@
             #print-toolbar {
                 display: none !important;
             }
-            #map-wrapper {
+            #print-header-banner {
+                display: flex !important;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
                 position: fixed !important;
                 top: 0 !important;
                 left: 0 !important;
+                right: 0 !important;
+                height: 28px !important;
+                padding: 0 10px !important;
+                background: #ffffff !important;
+                border-bottom: 1.5px solid #212529 !important;
+                font-size: 12px !important;
+                font-weight: 800 !important;
+                color: #212529 !important;
+                z-index: 1000 !important;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                box-sizing: border-box;
+            }
+            #map-wrapper {
+                position: fixed !important;
+                top: 28px !important;
+                left: 0 !important;
+                right: 0 !important;
+                bottom: 0 !important;
                 width: 100vw !important;
-                height: 100vh !important;
+                height: calc(100vh - 28px) !important;
                 flex: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
             }
             #map {
                 width: 100% !important;
@@ -644,11 +677,11 @@
             #work-qty-panel {
                 display: block !important;
                 position: fixed !important;
-                bottom: 14px !important;
-                left: 14px !important;
+                bottom: 8px !important;
+                left: 8px !important;
                 z-index: 999 !important;
-                background: rgba(255, 255, 255, 0.96) !important;
-                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+                background: rgba(255, 255, 255, 0.94) !important;
+                box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25) !important;
             }
             #work-qty-panel.collapsed #work-qty-body {
                 display: flex !important;
@@ -660,6 +693,12 @@
     <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6&autoload=false"></script>
 </head>
 <body>
+    <!-- 인쇄 상단 한 줄 헤더 (작업지도 제목 + 다각형 내 총 작업주수) -->
+    <div id="print-header-banner">
+        <span id="print-map-title">나무주사목 작업지도</span>
+        <span id="print-polygon-qty-summary">다각형 내 총 작업주수: 0주 (0개소)</span>
+    </div>
+
     <div id="map-wrapper">
         <button id="zoom-toggle-btn">🔍 2배 확대 ON/OFF</button>
 
@@ -779,6 +818,7 @@
         kakao.maps.load(function() {
             const params = new URLSearchParams(window.location.search);
             const masterId = params.get("master_id") || "";
+            const mapTitleParam = (params.get("title") || "").trim();
             const centerLat = parseFloat(params.get("lat")) || 37.5794;
             const centerLng = parseFloat(params.get("lng")) || 126.9033;
             
@@ -808,6 +848,7 @@
             let printDraftPolyline = null;
             let vertexOverlays = [];
             let recommendedOrientation = "landscape"; // "landscape" | "portrait"
+            let prePrintViewState = null;
 
             let isDragging = false;
             let startX = 0, startY = 0;
@@ -818,6 +859,32 @@
             const zoomBtn = document.getElementById("zoom-toggle-btn");
             const compassBtn = document.getElementById("compass-btn");
             const mapWrapper = document.getElementById("map-wrapper");
+
+            function getWorkMapTitle() {
+                if (mapTitleParam) return mapTitleParam;
+                if (masterId) return `나무주사목 작업지도 (${masterId})`;
+                return "나무주사목 작업지도";
+            }
+
+            function updatePrintHeaderBanner() {
+                const titleEl = document.getElementById("print-map-title");
+                const summaryEl = document.getElementById("print-polygon-qty-summary");
+                if (titleEl) {
+                    titleEl.textContent = getWorkMapTitle();
+                }
+
+                let polyTotalQty = 0;
+                let polyCount = 0;
+                createdLocationRecords.forEach(rec => {
+                    if (!isItemIncludedForPrintScope(rec)) return;
+                    polyCount += 1;
+                    polyTotalQty += (parseInt(rec.quantity, 10) || 0);
+                });
+
+                if (summaryEl) {
+                    summaryEl.textContent = `다각형 내 총 작업주수: ${polyTotalQty.toLocaleString()}주 (${polyCount.toLocaleString()}개소)`;
+                }
+            }
 
             // 수종별 원번호 바탕색 반환 (장송/정송 및 기본은 주황색 유지, 조형수/반송은 구분 컬러 사용)
             function getBadgeBackgroundColorBySpecies(species) {
@@ -909,6 +976,8 @@
                         scopeTagEl.style.color = "#1864ab";
                     }
                 }
+
+                updatePrintHeaderBanner();
             }
 
             window.toggleWorkQtyPanel = function() {
@@ -975,9 +1044,7 @@
                 renderRoutePolylineFromStack();
             };
 
-            // 다각형 가로/세로 길이를 계산해 가로방향 또는 세로방향 인쇄 추천 결정
-            function evaluateBestOrientationForPolygon(pts) {
-                if (!Array.isArray(pts) || pts.length < 2) return "landscape";
+            function getPolygonDimensionsMeters(pts) {
                 let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
                 pts.forEach(p => {
                     if (p.lat < minLat) minLat = p.lat;
@@ -988,7 +1055,23 @@
                 const midLat = (minLat + maxLat) / 2;
                 const widthMeters = calculateDistanceMeters(midLat, minLng, midLat, maxLng);
                 const heightMeters = calculateDistanceMeters(minLat, minLng, maxLat, minLng);
-                return widthMeters >= heightMeters ? "landscape" : "portrait";
+                return {
+                    minLat,
+                    maxLat,
+                    minLng,
+                    maxLng,
+                    widthMeters,
+                    heightMeters,
+                    centerLat: (minLat + maxLat) / 2,
+                    centerLng: (minLng + maxLng) / 2
+                };
+            }
+
+            // 다각형 가로/세로 길이를 계산해 가로방향 또는 세로방향 인쇄 추천 결정
+            function evaluateBestOrientationForPolygon(pts) {
+                if (!Array.isArray(pts) || pts.length < 2) return "landscape";
+                const dim = getPolygonDimensionsMeters(pts);
+                return dim.widthMeters >= dim.heightMeters ? "landscape" : "portrait";
             }
 
             function updatePrintOrientationButtonUI() {
@@ -1025,9 +1108,9 @@
                 recommendedOrientation = evaluateBestOrientationForPolygon(polygonVertices);
                 execBtn.disabled = false;
                 if (recommendedOrientation === "landscape") {
-                    execBtn.textContent = "🖨️ 가로방향 출력 (추천)";
+                    execBtn.textContent = "🖨️ 가로방향 용지꽉참 출력";
                 } else {
-                    execBtn.textContent = "🖨️ 세로방향 출력 (추천)";
+                    execBtn.textContent = "🖨️ 세로방향 용지꽉참 출력";
                 }
 
                 let insideCount = 0;
@@ -1038,7 +1121,7 @@
                 if (statusEl) {
                     const dirLabel = recommendedOrientation === "landscape" ? "가로방향" : "세로방향";
                     const selText = hasSelectedVertex ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b>` : "";
-                    statusEl.innerHTML = `<b>영역 확정 (${polygonVertices.length}점):</b> 다각형 내 수목 <b>${insideCount}</b>개소 · <b>${dirLabel}</b> 인쇄 최적화${selText}`;
+                    statusEl.innerHTML = `<b>영역 확정 (${polygonVertices.length}점):</b> 다각형 내 수목 <b>${insideCount}</b>개소 · <b>${dirLabel}</b> 용지꽉참 인쇄${selText}`;
                 }
             }
 
@@ -1152,7 +1235,6 @@
                 polygonVertices.splice(selectedVertexIndex, 1);
                 selectedVertexIndex = null;
 
-                // 점이 삭제되어 3점 미만이거나 다각형 재조정이 필요한 경우 미완성 상태로 전환
                 if (isPolygonCompleted) {
                     isPolygonCompleted = false;
                     applyPolygonScopeFilter();
@@ -1208,12 +1290,54 @@
                 applyPolygonScopeFilter();
             };
 
-            // 다각형 영역이 화면/용지에 꽉 차도록 지도 바운딩 Fit 후 인쇄 실행
+            // 선택된 다각형이 용지(가로/세로)에 최대한 꽉 차도록 지도 중심과 축척을 맞춤
+            function fitMapTightlyToPolygon(pts, orientation) {
+                const dim = getPolygonDimensionsMeters(pts);
+                const polyCenter = new kakao.maps.LatLng(dim.centerLat, dim.centerLng);
+
+                const bounds = new kakao.maps.LatLngBounds();
+                pts.forEach(p => {
+                    bounds.extend(new kakao.maps.LatLng(p.lat, p.lng));
+                });
+
+                map.setBounds(bounds, 8, 8, 8, 8);
+                map.setCenter(polyCenter);
+
+                const currentLevel = map.getLevel();
+                const paperRatio = orientation === "landscape" ? (297 / 210) : (210 / 297);
+                const safeWidth = Math.max(dim.widthMeters, 1);
+                const safeHeight = Math.max(dim.heightMeters, 1);
+                const polyRatio = safeWidth / safeHeight;
+
+                const ratioDiff = Math.max(polyRatio / paperRatio, paperRatio / polyRatio);
+                if (ratioDiff > 1.35 && currentLevel > 1) {
+                    map.setLevel(currentLevel - 1, { anchor: polyCenter });
+                }
+                map.setCenter(polyCenter);
+            }
+
+            window.addEventListener("afterprint", function() {
+                if (prePrintViewState) {
+                    map.setLevel(prePrintViewState.level);
+                    map.setCenter(new kakao.maps.LatLng(prePrintViewState.lat, prePrintViewState.lng));
+                    prePrintViewState = null;
+                    setTimeout(() => { map.relayout(); }, 100);
+                }
+            });
+
+            // 다각형 영역이 출력용지에 꽉 차도록 지도 Fit 후 인쇄 실행
             window.executeOptimizedPrint = function() {
                 if (!hasActivePrintPolygon()) {
                     alert("먼저 다각형 영역을 완성해 주세요.");
                     return;
                 }
+
+                const prevCenter = map.getCenter();
+                prePrintViewState = {
+                    lat: prevCenter.getLat(),
+                    lng: prevCenter.getLng(),
+                    level: map.getLevel()
+                };
 
                 const orientation = evaluateBestOrientationForPolygon(polygonVertices);
                 recommendedOrientation = orientation;
@@ -1221,17 +1345,13 @@
                 const pageStyleEl = document.getElementById("dynamic-print-page-style");
                 if (pageStyleEl) {
                     const pageSizeCss = orientation === "landscape" ? "A4 landscape" : "A4 portrait";
-                    pageStyleEl.textContent = `@media print { @page { size: ${pageSizeCss}; margin: 8mm; } }`;
+                    pageStyleEl.textContent = `@media print { @page { size: ${pageSizeCss}; margin: 4mm; } }`;
                 }
 
-                const bounds = new kakao.maps.LatLngBounds();
-                polygonVertices.forEach(p => {
-                    bounds.extend(new kakao.maps.LatLng(p.lat, p.lng));
-                });
-
                 map.relayout();
-                map.setBounds(bounds, 24, 24, 24, 24);
+                fitMapTightlyToPolygon(polygonVertices, orientation);
                 applyPolygonScopeFilter();
+                updatePrintHeaderBanner();
 
                 setTimeout(() => {
                     map.relayout();
@@ -1822,6 +1942,7 @@
 
             loadLastTreeNumber();
             loadOfflineStack();
+            updatePrintHeaderBanner();
             document.getElementById('treeId').value = String(getNextTreeNumber());
 
             function updateMyLocation(lat, lng, heading) {
