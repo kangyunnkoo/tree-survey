@@ -308,6 +308,18 @@
             box-shadow: 0 0 0 2px #ffffff, 0 2px 6px rgba(0,0,0,0.55);
         }
 
+        .print-frame-tag {
+            background: rgba(24, 100, 171, 0.92);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 2px 6px;
+            border-radius: 4px;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+            white-space: nowrap;
+            pointer-events: none;
+        }
+
         /* 오프라인 스택 목록 팝오버 */
         #offline-stack-drawer {
             display: none;
@@ -616,7 +628,7 @@
             display: inline-block;
         }
 
-        /* 인쇄용 스타일: 상단 한 줄 헤더 + 선택한 다각형 영역이 용지 가득 채워지도록 최적화 */
+        /* 인쇄용 스타일: 상단 한 줄 헤더 + 최소 사각형 프레임 영역이 용지에 꽉 차도록 최적화 */
         @media print {
             html, body {
                 width: 100% !important;
@@ -632,7 +644,9 @@
             #network-mode-box,
             #offline-stack-drawer,
             #compass-btn,
-            #print-toolbar {
+            #print-toolbar,
+            .poly-vertex-dot,
+            .print-frame-tag {
                 display: none !important;
             }
             #print-header-banner {
@@ -839,13 +853,16 @@
             let isZoomed = false;
             let isStackDrawerOpen = false;
 
-            // 출력모드 및 다각형 상태
+            // 출력모드 및 다각형/출력 프레임 상태
             let isPrintMode = false;
             let isPolygonCompleted = false;
             let polygonVertices = []; // { lat, lng }
             let selectedVertexIndex = null;
             let printPolygon = null;
             let printDraftPolyline = null;
+            let printFrameRectangle = null;
+            let printFrameLabelOverlay = null;
+            let printFrameBoundsData = null; // { minLat, maxLat, minLng, maxLng, widthMeters, heightMeters, centerLat, centerLng }
             let vertexOverlays = [];
             let recommendedOrientation = "landscape"; // "landscape" | "portrait"
             let prePrintViewState = null;
@@ -1044,7 +1061,8 @@
                 renderRoutePolylineFromStack();
             };
 
-            function getPolygonDimensionsMeters(pts) {
+            // 다각형의 각 점을 모두 포함하는 최소 사각형(Bounding Box) 좌표 및 크기 계산
+            function getMinimumBoundingFrame(pts) {
                 let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
                 pts.forEach(p => {
                     if (p.lat < minLat) minLat = p.lat;
@@ -1067,11 +1085,10 @@
                 };
             }
 
-            // 다각형 가로/세로 길이를 계산해 가로방향 또는 세로방향 인쇄 추천 결정
-            function evaluateBestOrientationForPolygon(pts) {
-                if (!Array.isArray(pts) || pts.length < 2) return "landscape";
-                const dim = getPolygonDimensionsMeters(pts);
-                return dim.widthMeters >= dim.heightMeters ? "landscape" : "portrait";
+            // 출력 프레임(최소 사각형) 가로/세로 길이를 계산해 가로방향 또는 세로방향 인쇄 추천 결정
+            function evaluateBestOrientationForFrame(frameBounds) {
+                if (!frameBounds) return "landscape";
+                return frameBounds.widthMeters >= frameBounds.heightMeters ? "landscape" : "portrait";
             }
 
             function updatePrintOrientationButtonUI() {
@@ -1093,24 +1110,24 @@
 
                 if (!execBtn) return;
 
-                if (!hasActivePrintPolygon()) {
+                if (!hasActivePrintPolygon() || !printFrameBoundsData) {
                     execBtn.disabled = true;
                     execBtn.textContent = "🖨️ 다각형 완료 후 출력";
                     if (statusEl) {
                         const selText = hasSelectedVertex
                             ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b> ([선택 점 취소]로 삭제)`
                             : " · 점을 눌러 선택 후 취소 가능";
-                        statusEl.innerHTML = `<b>출력모드:</b> 지도에서 점을 찍어 영역을 만드세요. (현재 <b>${polygonVertices.length}</b>점${selText})`;
+                        statusEl.innerHTML = `<b>출력모드:</b> 지도에서 점을 찍어 영역을 만든 뒤 [다각형 완료]를 누르세요. (현재 <b>${polygonVertices.length}</b>점${selText})`;
                     }
                     return;
                 }
 
-                recommendedOrientation = evaluateBestOrientationForPolygon(polygonVertices);
+                recommendedOrientation = evaluateBestOrientationForFrame(printFrameBoundsData);
                 execBtn.disabled = false;
                 if (recommendedOrientation === "landscape") {
-                    execBtn.textContent = "🖨️ 가로방향 용지꽉참 출력";
+                    execBtn.textContent = "🖨️ 프레임 기준 가로 출력";
                 } else {
-                    execBtn.textContent = "🖨️ 세로방향 용지꽉참 출력";
+                    execBtn.textContent = "🖨️ 프레임 기준 세로 출력";
                 }
 
                 let insideCount = 0;
@@ -1121,7 +1138,7 @@
                 if (statusEl) {
                     const dirLabel = recommendedOrientation === "landscape" ? "가로방향" : "세로방향";
                     const selText = hasSelectedVertex ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b>` : "";
-                    statusEl.innerHTML = `<b>영역 확정 (${polygonVertices.length}점):</b> 다각형 내 수목 <b>${insideCount}</b>개소 · <b>${dirLabel}</b> 용지꽉참 인쇄${selText}`;
+                    statusEl.innerHTML = `<b>출력 프레임 생성 (${polygonVertices.length}점):</b> 다각형 내 수목 <b>${insideCount}</b>개소 · 프레임 기준 <b>${dirLabel}</b> 용지 맞춤 인쇄${selText}`;
                 }
             }
 
@@ -1133,6 +1150,14 @@
                 if (printDraftPolyline) {
                     printDraftPolyline.setMap(null);
                     printDraftPolyline = null;
+                }
+                if (printFrameRectangle) {
+                    printFrameRectangle.setMap(null);
+                    printFrameRectangle = null;
+                }
+                if (printFrameLabelOverlay) {
+                    printFrameLabelOverlay.setMap(null);
+                    printFrameLabelOverlay = null;
                 }
                 vertexOverlays.forEach(ov => ov.setMap(null));
                 vertexOverlays = [];
@@ -1152,6 +1177,7 @@
                 }
 
                 if (polygonVertices.length === 0) {
+                    printFrameBoundsData = null;
                     updatePrintOrientationButtonUI();
                     return;
                 }
@@ -1188,28 +1214,62 @@
                 });
 
                 if (isPolygonCompleted && kakaoPath.length >= 3) {
-                    // 투명하지만 경계와 영역을 쉽게 인식할 수 있는 반투명 다각형
+                    // 1) 다각형 영역 표시
                     printPolygon = new kakao.maps.Polygon({
-                        path: kakaoPath,
-                        strokeWeight: 2.5,
-                        strokeColor: '#0b7285',
-                        strokeOpacity: 0.92,
-                        strokeStyle: 'solid',
-                        fillColor: '#22b8cf',
-                        fillOpacity: 0.14,
-                        zIndex: 1
-                    });
-                    printPolygon.setMap(map);
-                } else if (kakaoPath.length >= 2) {
-                    printDraftPolyline = new kakao.maps.Polyline({
                         path: kakaoPath,
                         strokeWeight: 2,
                         strokeColor: '#0b7285',
-                        strokeOpacity: 0.85,
-                        strokeStyle: 'dash',
-                        zIndex: 4
+                        strokeOpacity: 0.88,
+                        strokeStyle: 'solid',
+                        fillColor: '#22b8cf',
+                        fillOpacity: 0.12,
+                        zIndex: 1
                     });
-                    printDraftPolyline.setMap(map);
+                    printPolygon.setMap(map);
+
+                    // 2) 다각형의 각 점을 포함하는 최소 사각형 출력 프레임 표시
+                    printFrameBoundsData = getMinimumBoundingFrame(polygonVertices);
+                    const sw = new kakao.maps.LatLng(printFrameBoundsData.minLat, printFrameBoundsData.minLng);
+                    const ne = new kakao.maps.LatLng(printFrameBoundsData.maxLat, printFrameBoundsData.maxLng);
+                    const rectBounds = new kakao.maps.LatLngBounds(sw, ne);
+
+                    printFrameRectangle = new kakao.maps.Rectangle({
+                        bounds: rectBounds,
+                        strokeWeight: 3,
+                        strokeColor: '#1864ab',
+                        strokeOpacity: 0.95,
+                        strokeStyle: 'dash',
+                        fillColor: '#339af0',
+                        fillOpacity: 0.05,
+                        zIndex: 2
+                    });
+                    printFrameRectangle.setMap(map);
+
+                    const frameTagEl = document.createElement("div");
+                    frameTagEl.className = "print-frame-tag";
+                    frameTagEl.textContent = "출력 프레임";
+
+                    printFrameLabelOverlay = new kakao.maps.CustomOverlay({
+                        position: new kakao.maps.LatLng(printFrameBoundsData.maxLat, printFrameBoundsData.minLng),
+                        content: frameTagEl,
+                        xAnchor: 0,
+                        yAnchor: 1.15,
+                        zIndex: 7
+                    });
+                    printFrameLabelOverlay.setMap(map);
+                } else {
+                    printFrameBoundsData = null;
+                    if (kakaoPath.length >= 2) {
+                        printDraftPolyline = new kakao.maps.Polyline({
+                            path: kakaoPath,
+                            strokeWeight: 2,
+                            strokeColor: '#0b7285',
+                            strokeOpacity: 0.85,
+                            strokeStyle: 'dash',
+                            zIndex: 4
+                        });
+                        printDraftPolyline.setMap(map);
+                    }
                 }
 
                 updatePrintOrientationButtonUI();
@@ -1234,6 +1294,7 @@
 
                 polygonVertices.splice(selectedVertexIndex, 1);
                 selectedVertexIndex = null;
+                printFrameBoundsData = null;
 
                 if (isPolygonCompleted) {
                     isPolygonCompleted = false;
@@ -1262,10 +1323,11 @@
                     }
                     if (toolbar) toolbar.classList.remove("visible");
 
-                    // 출력모드 OFF 시 선택된 점들과 다각형을 모두 삭제
+                    // 출력모드 OFF 시 선택된 점들과 다각형 및 출력 프레임을 모두 삭제
                     polygonVertices = [];
                     selectedVertexIndex = null;
                     isPolygonCompleted = false;
+                    printFrameBoundsData = null;
                     clearPolygonMapOverlays();
                     applyPolygonScopeFilter();
                 }
@@ -1286,34 +1348,32 @@
                 polygonVertices = [];
                 selectedVertexIndex = null;
                 isPolygonCompleted = false;
+                printFrameBoundsData = null;
                 clearPolygonMapOverlays();
                 applyPolygonScopeFilter();
             };
 
-            // 선택된 다각형이 용지(가로/세로)에 최대한 꽉 차도록 지도 중심과 축척을 맞춤
-            function fitMapTightlyToPolygon(pts, orientation) {
-                const dim = getPolygonDimensionsMeters(pts);
-                const polyCenter = new kakao.maps.LatLng(dim.centerLat, dim.centerLng);
+            // 최소 사각형 출력 프레임을 기준으로 출력용지(가로/세로)에 꽉 차도록 지도 중심과 축척을 맞춤
+            function fitMapTightlyToPrintFrame(frameBounds, orientation) {
+                const frameCenter = new kakao.maps.LatLng(frameBounds.centerLat, frameBounds.centerLng);
+                const sw = new kakao.maps.LatLng(frameBounds.minLat, frameBounds.minLng);
+                const ne = new kakao.maps.LatLng(frameBounds.maxLat, frameBounds.maxLng);
+                const bounds = new kakao.maps.LatLngBounds(sw, ne);
 
-                const bounds = new kakao.maps.LatLngBounds();
-                pts.forEach(p => {
-                    bounds.extend(new kakao.maps.LatLng(p.lat, p.lng));
-                });
-
-                map.setBounds(bounds, 8, 8, 8, 8);
-                map.setCenter(polyCenter);
+                map.setBounds(bounds, 4, 4, 4, 4);
+                map.setCenter(frameCenter);
 
                 const currentLevel = map.getLevel();
                 const paperRatio = orientation === "landscape" ? (297 / 210) : (210 / 297);
-                const safeWidth = Math.max(dim.widthMeters, 1);
-                const safeHeight = Math.max(dim.heightMeters, 1);
-                const polyRatio = safeWidth / safeHeight;
+                const safeWidth = Math.max(frameBounds.widthMeters, 1);
+                const safeHeight = Math.max(frameBounds.heightMeters, 1);
+                const frameRatio = safeWidth / safeHeight;
 
-                const ratioDiff = Math.max(polyRatio / paperRatio, paperRatio / polyRatio);
+                const ratioDiff = Math.max(frameRatio / paperRatio, paperRatio / frameRatio);
                 if (ratioDiff > 1.35 && currentLevel > 1) {
-                    map.setLevel(currentLevel - 1, { anchor: polyCenter });
+                    map.setLevel(currentLevel - 1, { anchor: frameCenter });
                 }
-                map.setCenter(polyCenter);
+                map.setCenter(frameCenter);
             }
 
             window.addEventListener("afterprint", function() {
@@ -1325,10 +1385,10 @@
                 }
             });
 
-            // 다각형 영역이 출력용지에 꽉 차도록 지도 Fit 후 인쇄 실행
+            // 출력 프레임(최소 사각형)을 기준으로 출력용지에 맞춰 인쇄 실행
             window.executeOptimizedPrint = function() {
-                if (!hasActivePrintPolygon()) {
-                    alert("먼저 다각형 영역을 완성해 주세요.");
+                if (!hasActivePrintPolygon() || !printFrameBoundsData) {
+                    alert("먼저 [다각형 완료]를 눌러 출력 프레임을 생성해 주세요.");
                     return;
                 }
 
@@ -1339,7 +1399,7 @@
                     level: map.getLevel()
                 };
 
-                const orientation = evaluateBestOrientationForPolygon(polygonVertices);
+                const orientation = evaluateBestOrientationForFrame(printFrameBoundsData);
                 recommendedOrientation = orientation;
 
                 const pageStyleEl = document.getElementById("dynamic-print-page-style");
@@ -1349,7 +1409,7 @@
                 }
 
                 map.relayout();
-                fitMapTightlyToPolygon(polygonVertices, orientation);
+                fitMapTightlyToPrintFrame(printFrameBoundsData, orientation);
                 applyPolygonScopeFilter();
                 updatePrintHeaderBanner();
 
@@ -2141,6 +2201,11 @@
                     polygonVertices.push({ lat: latlng.getLat(), lng: latlng.getLng() });
                     selectedVertexIndex = polygonVertices.length - 1;
                     renderPolygonOverlay();
+                    return;
+                }
+
+                // 출력 프레임이 확정된 상태에서는 실수로 수목 핀이 찍히지 않도록 보호
+                if (isPrintMode && isPolygonCompleted) {
                     return;
                 }
 
