@@ -628,7 +628,7 @@
             display: inline-block;
         }
 
-        /* 인쇄용 스타일: 상단 한 줄 헤더 + 최소 사각형 프레임 영역이 용지에 꽉 차도록 최적화 */
+        /* 인쇄용 스타일: 상단 한 줄 헤더 + 최소 사각형 프레임 영역이 용지 크기에 맞게 출력 */
         @media print {
             html, body {
                 width: 100% !important;
@@ -659,7 +659,7 @@
                 left: 0 !important;
                 right: 0 !important;
                 height: 28px !important;
-                padding: 0 10px !important;
+                padding: 0 8px !important;
                 background: #ffffff !important;
                 border-bottom: 1.5px solid #212529 !important;
                 font-size: 12px !important;
@@ -677,8 +677,8 @@
                 left: 0 !important;
                 right: 0 !important;
                 bottom: 0 !important;
-                width: 100vw !important;
-                height: calc(100vh - 28px) !important;
+                width: 100% !important;
+                height: calc(100% - 28px) !important;
                 flex: none !important;
                 margin: 0 !important;
                 padding: 0 !important;
@@ -691,8 +691,8 @@
             #work-qty-panel {
                 display: block !important;
                 position: fixed !important;
-                bottom: 8px !important;
-                left: 8px !important;
+                bottom: 6px !important;
+                left: 6px !important;
                 z-index: 999 !important;
                 background: rgba(255, 255, 255, 0.94) !important;
                 box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25) !important;
@@ -862,9 +862,9 @@
             let printDraftPolyline = null;
             let printFrameRectangle = null;
             let printFrameLabelOverlay = null;
-            let printFrameBoundsData = null; // { minLat, maxLat, minLng, maxLng, widthMeters, heightMeters, centerLat, centerLng }
+            let printFrameBoundsData = null;
             let vertexOverlays = [];
-            let recommendedOrientation = "landscape"; // "landscape" | "portrait"
+            let recommendedOrientation = "landscape";
             let prePrintViewState = null;
 
             let isDragging = false;
@@ -903,7 +903,6 @@
                 }
             }
 
-            // 수종별 원번호 바탕색 반환 (장송/정송 및 기본은 주황색 유지, 조형수/반송은 구분 컬러 사용)
             function getBadgeBackgroundColorBySpecies(species) {
                 const normalized = String(species || "").trim();
                 if (normalized === "조형수") {
@@ -915,10 +914,8 @@
                 return "#d9480f";
             }
 
-            // 현재까지 위치를 생성한 마커 데이터(번호별 좌표·수종·주수 관리)
             const createdLocationRecords = new Map();
 
-            // Ray-casting 알고리즘으로 점(lat, lng)이 다각형(polygonVertices) 내부에 있는지 판별
             function isPointInPolygon(lat, lng, polyPts) {
                 if (!Array.isArray(polyPts) || polyPts.length < 3) return false;
                 let inside = false;
@@ -1017,7 +1014,6 @@
                 }
             }
 
-            // 번호순(1번 ~ 끝 번호)으로 스택 좌표를 지도에 폴리라인으로 연결 (다각형 확정 시 다각형 내 항목 연결)
             function renderRoutePolylineFromStack() {
                 if (routePolyline) {
                     routePolyline.setMap(null);
@@ -1061,7 +1057,6 @@
                 renderRoutePolylineFromStack();
             };
 
-            // 다각형의 각 점을 모두 포함하는 최소 사각형(Bounding Box) 좌표 및 크기 계산
             function getMinimumBoundingFrame(pts) {
                 let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
                 pts.forEach(p => {
@@ -1085,7 +1080,6 @@
                 };
             }
 
-            // 출력 프레임(최소 사각형) 가로/세로 길이를 계산해 가로방향 또는 세로방향 인쇄 추천 결정
             function evaluateBestOrientationForFrame(frameBounds) {
                 if (!frameBounds) return "landscape";
                 return frameBounds.widthMeters >= frameBounds.heightMeters ? "landscape" : "portrait";
@@ -1214,7 +1208,6 @@
                 });
 
                 if (isPolygonCompleted && kakaoPath.length >= 3) {
-                    // 1) 다각형 영역 표시
                     printPolygon = new kakao.maps.Polygon({
                         path: kakaoPath,
                         strokeWeight: 2,
@@ -1227,7 +1220,6 @@
                     });
                     printPolygon.setMap(map);
 
-                    // 2) 다각형의 각 점을 포함하는 최소 사각형 출력 프레임 표시
                     printFrameBoundsData = getMinimumBoundingFrame(polygonVertices);
                     const sw = new kakao.maps.LatLng(printFrameBoundsData.minLat, printFrameBoundsData.minLng);
                     const ne = new kakao.maps.LatLng(printFrameBoundsData.maxLat, printFrameBoundsData.maxLng);
@@ -1323,7 +1315,6 @@
                     }
                     if (toolbar) toolbar.classList.remove("visible");
 
-                    // 출력모드 OFF 시 선택된 점들과 다각형 및 출력 프레임을 모두 삭제
                     polygonVertices = [];
                     selectedVertexIndex = null;
                     isPolygonCompleted = false;
@@ -1353,27 +1344,45 @@
                 applyPolygonScopeFilter();
             };
 
-            // 최소 사각형 출력 프레임을 기준으로 출력용지(가로/세로)에 꽉 차도록 지도 중심과 축척을 맞춤
-            function fitMapTightlyToPrintFrame(frameBounds, orientation) {
+            // 프레임 사각형이 현재 지도 뷰포트(및 인쇄 영역)에 꽉 차도록 맞추되 모서리가 잘리지 않게 조정
+            function fitMapTightlyToPrintFrame(frameBounds) {
                 const frameCenter = new kakao.maps.LatLng(frameBounds.centerLat, frameBounds.centerLng);
                 const sw = new kakao.maps.LatLng(frameBounds.minLat, frameBounds.minLng);
                 const ne = new kakao.maps.LatLng(frameBounds.maxLat, frameBounds.maxLng);
                 const bounds = new kakao.maps.LatLngBounds(sw, ne);
 
-                map.setBounds(bounds, 4, 4, 4, 4);
+                map.relayout();
+                map.setBounds(bounds, 0, 0, 0, 0);
                 map.setCenter(frameCenter);
 
-                const currentLevel = map.getLevel();
-                const paperRatio = orientation === "landscape" ? (297 / 210) : (210 / 297);
-                const safeWidth = Math.max(frameBounds.widthMeters, 1);
-                const safeHeight = Math.max(frameBounds.heightMeters, 1);
-                const frameRatio = safeWidth / safeHeight;
+                // setBounds 후 네 모서리가 뷰포트 안에 들어오는지 확인하고, 여백이 크면 한 단계 확대
+                const proj = map.getProjection();
+                if (proj) {
+                    const cw = mapContainer.clientWidth || 1;
+                    const ch = mapContainer.clientHeight || 1;
+                    const corners = [
+                        new kakao.maps.LatLng(frameBounds.minLat, frameBounds.minLng),
+                        new kakao.maps.LatLng(frameBounds.minLat, frameBounds.maxLng),
+                        new kakao.maps.LatLng(frameBounds.maxLat, frameBounds.minLng),
+                        new kakao.maps.LatLng(frameBounds.maxLat, frameBounds.maxLng)
+                    ];
+                    const pts = corners.map(c => proj.containerPointFromCoords(c));
+                    const minX = Math.min(...pts.map(p => p.x));
+                    const maxX = Math.max(...pts.map(p => p.x));
+                    const minY = Math.min(...pts.map(p => p.y));
+                    const maxY = Math.max(...pts.map(p => p.y));
+                    const spanW = maxX - minX;
+                    const spanH = maxY - minY;
 
-                const ratioDiff = Math.max(frameRatio / paperRatio, paperRatio / frameRatio);
-                if (ratioDiff > 1.35 && currentLevel > 1) {
-                    map.setLevel(currentLevel - 1, { anchor: frameCenter });
+                    if (spanW > 0 && spanH > 0) {
+                        const fillRatio = Math.max(spanW / cw, spanH / ch);
+                        const curLvl = map.getLevel();
+                        if (fillRatio < 0.55 && curLvl > 1) {
+                            map.setLevel(curLvl - 1, { anchor: frameCenter });
+                            map.setCenter(frameCenter);
+                        }
+                    }
                 }
-                map.setCenter(frameCenter);
             }
 
             window.addEventListener("afterprint", function() {
@@ -1385,7 +1394,6 @@
                 }
             });
 
-            // 출력 프레임(최소 사각형)을 기준으로 출력용지에 맞춰 인쇄 실행
             window.executeOptimizedPrint = function() {
                 if (!hasActivePrintPolygon() || !printFrameBoundsData) {
                     alert("먼저 [다각형 완료]를 눌러 출력 프레임을 생성해 주세요.");
@@ -1405,18 +1413,18 @@
                 const pageStyleEl = document.getElementById("dynamic-print-page-style");
                 if (pageStyleEl) {
                     const pageSizeCss = orientation === "landscape" ? "A4 landscape" : "A4 portrait";
-                    pageStyleEl.textContent = `@media print { @page { size: ${pageSizeCss}; margin: 4mm; } }`;
+                    pageStyleEl.textContent = `@media print { @page { size: ${pageSizeCss}; margin: 0; } }`;
                 }
 
-                map.relayout();
-                fitMapTightlyToPrintFrame(printFrameBoundsData, orientation);
+                fitMapTightlyToPrintFrame(printFrameBoundsData);
                 applyPolygonScopeFilter();
                 updatePrintHeaderBanner();
 
                 setTimeout(() => {
                     map.relayout();
+                    map.setCenter(new kakao.maps.LatLng(printFrameBoundsData.centerLat, printFrameBoundsData.centerLng));
                     window.print();
-                }, 350);
+                }, 400);
             };
 
             // 번호 자동 생성 상태 관리 (기존 최대 tree_id + 1)
@@ -2196,7 +2204,6 @@
                 const latlng = getLatLngFromClickEvent(e);
                 if (!latlng) return;
 
-                // 출력모드에서 다각형 미확정 상태일 때 점을 찍어 다각형 생성
                 if (isPrintMode && !isPolygonCompleted) {
                     polygonVertices.push({ lat: latlng.getLat(), lng: latlng.getLng() });
                     selectedVertexIndex = polygonVertices.length - 1;
@@ -2204,7 +2211,6 @@
                     return;
                 }
 
-                // 출력 프레임이 확정된 상태에서는 실수로 수목 핀이 찍히지 않도록 보호
                 if (isPrintMode && isPolygonCompleted) {
                     return;
                 }
