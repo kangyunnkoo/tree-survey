@@ -172,7 +172,7 @@
             flex-direction: column;
             gap: 5px;
             user-select: none;
-            max-width: 310px;
+            max-width: 330px;
         }
         .stack-row {
             display: flex;
@@ -196,6 +196,9 @@
             background-color: #1c7ed6;
         }
         .btn-mini:active { opacity: 0.85; }
+        .btn-mini.notion-btn {
+            background-color: #343a40;
+        }
         .btn-mini.list-btn {
             background-color: #d9480f;
         }
@@ -220,6 +223,107 @@
         .btn-mini.clear {
             background-color: #868e96;
             padding: 0 5px;
+        }
+
+        /* 노션 JSON 가져오기 모달 */
+        #notion-import-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: rgba(0, 0, 0, 0.45);
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            box-sizing: border-box;
+        }
+        #notion-import-modal.open {
+            display: flex;
+        }
+        .notion-modal-card {
+            width: 100%;
+            max-width: 480px;
+            background: #ffffff;
+            border-radius: 10px;
+            border: 1px solid #ced4da;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+            padding: 14px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .notion-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 14px;
+            font-weight: 800;
+            color: #212529;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #e9ecef;
+        }
+        .notion-modal-desc {
+            font-size: 11.5px;
+            color: #495057;
+            line-height: 1.45;
+            background: #f8f9fa;
+            padding: 8px 10px;
+            border-radius: 6px;
+            border: 1px solid #e9ecef;
+        }
+        #notion-json-input {
+            width: 100%;
+            height: 150px;
+            box-sizing: border-box;
+            border: 1px solid #adb5bd;
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 11.5px;
+            line-height: 1.4;
+            resize: vertical;
+        }
+        .notion-modal-option {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #343a40;
+            user-select: none;
+        }
+        .notion-modal-option input[type="checkbox"] {
+            width: auto;
+            height: auto;
+            margin: 0;
+            cursor: pointer;
+        }
+        .notion-modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+        .btn-modal-cancel {
+            height: 34px;
+            padding: 0 12px;
+            border: 1px solid #ced4da;
+            background: #f8f9fa;
+            color: #495057;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-modal-apply {
+            height: 34px;
+            padding: 0 14px;
+            border: none;
+            background: #2b8a3e;
+            color: #ffffff;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
         }
 
         /* 출력모드 제어 바 */
@@ -671,6 +775,7 @@
             #print-toolbar,
             #network-mode-box,
             #offline-stack-drawer,
+            #notion-import-modal,
             #compass-btn,
             #work-qty-panel,
             .poly-vertex-dot,
@@ -801,6 +906,7 @@
         <div id="network-mode-box">
             <div class="stack-row">
                 <span>스택: <b id="stack-count">0</b>건</span>
+                <button type="button" class="btn-mini notion-btn" onclick="openNotionImportModal()" title="노션 계산형 속성 JSON 배열로 스택 생성">노션 JSON</button>
                 <button type="button" id="print-mode-btn" class="btn-mini print-mode-btn" onclick="togglePrintMode()">출력모드</button>
                 <button type="button" class="btn-mini list-btn" onclick="toggleOfflineStackDrawer()">목록</button>
                 <button type="button" class="btn-mini route-btn" onclick="adjustNumbersByDistance()" title="1번 출발, 직전 번호 기준 가장 가까운 다음 위치로 순차 번호조정">번호조정</button>
@@ -821,6 +927,28 @@
 
         <button id="compass-btn" onclick="toggleCompassMode()" title="실시간 시선 방향 및 위치 표시 토글">🧭</button>
         <div id="map"></div>
+    </div>
+
+    <!-- 노션 계산형 속성 JSON 배열 입력 모달 -->
+    <div id="notion-import-modal" onclick="handleNotionModalBackdropClick(event)">
+        <div class="notion-modal-card">
+            <div class="notion-modal-header">
+                <span>📥 노션 계산형 속성 JSON으로 스택 생성</span>
+                <button type="button" class="btn-row-del" onclick="closeNotionImportModal()">닫기</button>
+            </div>
+            <div class="notion-modal-desc">
+                노션에서 복사한 <code>[{"no":1,"species":"장송","quantity":1,"lat":37.3851,"lng":126.6360,"finished":false}, ...]</code> 형태의 JSON 배열을 붙여넣으세요.
+            </div>
+            <textarea id="notion-json-input" placeholder='[{"no":1,"species":"장송","quantity":1,"lat":37.385142785130675,"lng":126.63602716064719,"finished":false}]'></textarea>
+            <label class="notion-modal-option">
+                <input type="checkbox" id="notion-overwrite-checkbox" checked>
+                <span>기존 스택을 지우고 노션 JSON 데이터로 새로 생성 (해제 시 번호 기준 병합)</span>
+            </label>
+            <div class="notion-modal-actions">
+                <button type="button" class="btn-modal-cancel" onclick="closeNotionImportModal()">취소</button>
+                <button type="button" class="btn-modal-apply" onclick="importStackFromNotionJson()">스택 생성</button>
+            </div>
+        </div>
     </div>
     
     <div id="panel" class="">
@@ -1179,7 +1307,6 @@
                 vertexOverlays = [];
             }
 
-            // 출력 시 선택 다각형·최소사각형·태그만 지도에서 숨기고 복구
             function setPrintBoundaryOverlaysVisible(visible) {
                 if (!visible) {
                     if (printPolygon) {
@@ -1394,7 +1521,6 @@
                 applyPolygonScopeFilter();
             };
 
-            // 최소사각형 중심·범위를 기준으로 용지 외곽선 스케일, 원번호 크기 및 @page 반영
             function syncPrintLayoutForMinimumRectangle(paper, orientation) {
                 if (!printFrameBoundsData) return;
 
@@ -1468,7 +1594,6 @@
 
             window.addEventListener('afterprint', resetPrintedSize);
 
-            // 출력모드에서 선택 다각형·최소사각형 없이 최소사각형 영역 기준으로 인쇄/PDF 실행
             window.executePrintFromPrintMode = function() {
                 if (!hasActivePrintPolygon() || !printFrameBoundsData) {
                     alert("먼저 [다각형 완료]를 눌러 최소 사각형 출력범위를 설정해 주세요.");
@@ -1488,6 +1613,158 @@
                         resetPrintedSize();
                     }, 500);
                 }, 250);
+            };
+
+            // 노션 계산형 속성 JSON 배열 파싱 및 스택 생성
+            window.openNotionImportModal = function() {
+                const modal = document.getElementById("notion-import-modal");
+                const textarea = document.getElementById("notion-json-input");
+                if (modal) modal.classList.add("open");
+                if (textarea) {
+                    setTimeout(() => textarea.focus(), 50);
+                }
+            };
+
+            window.closeNotionImportModal = function() {
+                const modal = document.getElementById("notion-import-modal");
+                if (modal) modal.classList.remove("open");
+            };
+
+            window.handleNotionModalBackdropClick = function(event) {
+                if (event && event.target && event.target.id === "notion-import-modal") {
+                    closeNotionImportModal();
+                }
+            };
+
+            function extractJsonArrayFromText(rawText) {
+                const trimmed = String(rawText || "").trim();
+                if (!trimmed) {
+                    throw new Error("노션에서 복사한 JSON 배열 문자열을 입력해 주세요.");
+                }
+
+                try {
+                    const directParsed = JSON.parse(trimmed);
+                    if (Array.isArray(directParsed)) return directParsed;
+                    if (directParsed && Array.isArray(directParsed.items)) return directParsed.items;
+                    if (directParsed && Array.isArray(directParsed.data)) return directParsed.data;
+                } catch (_) {
+                    // 앞뒤 설명 문구 또는 이스케이프가 포함된 경우 배열 구간 추출 시도
+                }
+
+                const startIdx = trimmed.indexOf("[");
+                const endIdx = trimmed.lastIndexOf("]");
+                if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
+                    throw new Error("유효한 JSON 배열([...]) 형식을 찾을 수 없습니다.");
+                }
+
+                const slice = trimmed.slice(startIdx, endIdx + 1);
+                const parsed = JSON.parse(slice);
+                if (!Array.isArray(parsed)) {
+                    throw new Error("파싱 결과가 배열 형태가 아닙니다.");
+                }
+                return parsed;
+            }
+
+            window.importStackFromNotionJson = function() {
+                const textarea = document.getElementById("notion-json-input");
+                const overwriteCheckbox = document.getElementById("notion-overwrite-checkbox");
+                const rawInput = textarea ? textarea.value : "";
+                const shouldOverwrite = overwriteCheckbox ? overwriteCheckbox.checked : true;
+
+                let rawList;
+                try {
+                    rawList = extractJsonArrayFromText(rawInput);
+                } catch (err) {
+                    alert("JSON 파싱 오류: " + (err && err.message ? err.message : "올바른 JSON 형식이 아닙니다."));
+                    return;
+                }
+
+                if (rawList.length === 0) {
+                    alert("가져올 항목이 비어 있습니다.");
+                    return;
+                }
+
+                const normalizedItems = [];
+                for (let i = 0; i < rawList.length; i++) {
+                    const entry = rawList[i];
+                    if (!entry || typeof entry !== "object") continue;
+
+                    const rawNo = entry.no !== undefined ? entry.no : (entry.tree_id !== undefined ? entry.tree_id : (i + 1));
+                    const treeIdStr = String(rawNo).trim();
+                    const latVal = parseFloat(entry.lat);
+                    const lngVal = parseFloat(entry.lng);
+                    const qtyVal = parseInt(entry.quantity, 10);
+                    const speciesStr = entry.species !== undefined && entry.species !== null ? String(entry.species).trim() : "";
+
+                    if (!treeIdStr || isNaN(latVal) || isNaN(lngVal)) {
+                        continue;
+                    }
+
+                    normalizedItems.push({
+                        master_id: masterId,
+                        tree_id: treeIdStr,
+                        species: speciesStr,
+                        quantity: (!isNaN(qtyVal) && qtyVal > 0) ? qtyVal : 1,
+                        lat: latVal,
+                        lng: lngVal,
+                        finished: Boolean(entry.finished),
+                        saved_at: new Date().toISOString()
+                    });
+                }
+
+                if (normalizedItems.length === 0) {
+                    alert("번호(no)와 위경도(lat, lng)가 포함된 유효한 항목이 없습니다.");
+                    return;
+                }
+
+                if (shouldOverwrite) {
+                    offlineStack = normalizedItems;
+                } else {
+                    const byIdMap = new Map();
+                    offlineStack.forEach(existing => {
+                        const k = String(existing.tree_id).trim();
+                        if (k) byIdMap.set(k, existing);
+                    });
+                    normalizedItems.forEach(incoming => {
+                        byIdMap.set(String(incoming.tree_id).trim(), incoming);
+                    });
+                    offlineStack = Array.from(byIdMap.values());
+                }
+
+                sortOfflineStackInPlace();
+                saveOfflineStackToStorage();
+                syncLastTreeNumberWithStack();
+                rebuildOfflineBadgesAndRecords();
+
+                normalizedItems.forEach(it => {
+                    if (it.species) learnNewOptions(it.species);
+                });
+
+                editingOriginalTreeId = null;
+                selectedCoords = null;
+                setEditModeUI(false);
+                if (activeMarker) {
+                    activeMarker.setMap(null);
+                    activeMarker = null;
+                }
+                document.getElementById("quantity").value = "";
+                document.getElementById("species").value = "";
+                document.getElementById("coords").value = "";
+                document.getElementById("treeId").value = String(getNextTreeNumber());
+
+                const first = normalizedItems[0];
+                if (first && typeof first.lat === "number" && typeof first.lng === "number") {
+                    map.setCenter(new kakao.maps.LatLng(first.lat, first.lng));
+                }
+
+                closeNotionImportModal();
+                if (textarea) textarea.value = "";
+
+                alert(
+                    shouldOverwrite
+                        ? `노션 JSON에서 ${normalizedItems.length}건으로 스택을 새로 생성했습니다!`
+                        : `노션 JSON ${normalizedItems.length}건을 기존 스택에 병합했습니다! (총 ${offlineStack.length}건)`
+                );
             };
 
             // 번호 자동 생성 상태 관리 (기존 최대 tree_id + 1)
