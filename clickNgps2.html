@@ -20,7 +20,8 @@
             flex-direction: column;
         }
 
-        #print-header-banner {
+        #print-header-banner,
+        #cropped-print-stage {
             display: none;
         }
 
@@ -628,7 +629,7 @@
             display: inline-block;
         }
 
-        /* 인쇄용 스타일: 상단 한 줄 헤더 + 최소 사각형 프레임 영역이 용지 크기에 맞게 출력 */
+        /* 인쇄용 스타일: 최소 사각형만 크롭한 이미지를 용지 크기에 맞춰 출력 */
         @media print {
             html, body {
                 width: 100% !important;
@@ -639,14 +640,8 @@
                 background: #ffffff !important;
                 display: block !important;
             }
-            #panel,
-            #zoom-toggle-btn,
-            #network-mode-box,
-            #offline-stack-drawer,
-            #compass-btn,
-            #print-toolbar,
-            .poly-vertex-dot,
-            .print-frame-tag {
+            #map-wrapper,
+            #panel {
                 display: none !important;
             }
             #print-header-banner {
@@ -671,7 +666,10 @@
                 text-overflow: ellipsis;
                 box-sizing: border-box;
             }
-            #map-wrapper {
+            #cropped-print-stage {
+                display: flex !important;
+                align-items: center;
+                justify-content: center;
                 position: fixed !important;
                 top: 28px !important;
                 left: 0 !important;
@@ -679,38 +677,33 @@
                 bottom: 0 !important;
                 width: 100% !important;
                 height: calc(100% - 28px) !important;
-                flex: none !important;
-                margin: 0 !important;
-                padding: 0 !important;
+                overflow: hidden !important;
+                background: #ffffff !important;
+                box-sizing: border-box;
             }
-            #map {
+            #cropped-print-image {
                 width: 100% !important;
                 height: 100% !important;
-                transform: none !important;
-            }
-            #work-qty-panel {
+                object-fit: contain !important;
                 display: block !important;
-                position: fixed !important;
-                bottom: 6px !important;
-                left: 6px !important;
-                z-index: 999 !important;
-                background: rgba(255, 255, 255, 0.94) !important;
-                box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25) !important;
-            }
-            #work-qty-panel.collapsed #work-qty-body {
-                display: flex !important;
             }
         }
     </style>
     <style id="dynamic-print-page-style"></style>
-    <!-- 카카오맵 JS SDK -->
+    <!-- 카카오맵 JS SDK & html2canvas -->
     <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6&autoload=false"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 </head>
 <body>
     <!-- 인쇄 상단 한 줄 헤더 (작업지도 제목 + 다각형 내 총 작업주수) -->
     <div id="print-header-banner">
         <span id="print-map-title">나무주사목 작업지도</span>
         <span id="print-polygon-qty-summary">다각형 내 총 작업주수: 0주 (0개소)</span>
+    </div>
+
+    <!-- 인쇄 시 최소 사각형만 잘라낸 이미지 표시 영역 -->
+    <div id="cropped-print-stage">
+        <img id="cropped-print-image" alt="최소 사각형 출력 영역">
     </div>
 
     <div id="map-wrapper">
@@ -852,6 +845,7 @@
             let editingOriginalTreeId = null;
             let isZoomed = false;
             let isStackDrawerOpen = false;
+            let isCapturingPrint = false;
 
             // 출력모드 및 다각형/최소 사각형 상태
             let isPrintMode = false;
@@ -1057,7 +1051,6 @@
                 renderRoutePolylineFromStack();
             };
 
-            // 다각형의 모든 점을 포함하는 최소 사각형(Bounding Box) 계산
             function getMinimumBoundingFrame(pts) {
                 let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
                 pts.forEach(p => {
@@ -1118,8 +1111,10 @@
                 }
 
                 recommendedOrientation = evaluateBestOrientationForFrame(printFrameBoundsData);
-                execBtn.disabled = false;
-                if (recommendedOrientation === "landscape") {
+                execBtn.disabled = isCapturingPrint;
+                if (isCapturingPrint) {
+                    execBtn.textContent = "⏳ 최소 사각형 자르는 중...";
+                } else if (recommendedOrientation === "landscape") {
                     execBtn.textContent = "🖨️ 최소사각형 가로 출력";
                 } else {
                     execBtn.textContent = "🖨️ 최소사각형 세로 출력";
@@ -1133,11 +1128,10 @@
                 if (statusEl) {
                     const dirLabel = recommendedOrientation === "landscape" ? "가로방향" : "세로방향";
                     const selText = hasSelectedVertex ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b>` : "";
-                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 다각형 내 수목 <b>${insideCount}</b>개소 · <b>${dirLabel}</b> 용지 맞춤 인쇄${selText}`;
+                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 다각형 내 수목 <b>${insideCount}</b>개소 · <b>${dirLabel}</b> 용지 맞춤 크롭 출력${selText}`;
                 }
             }
 
-            // 지도 위에 표시된 다각형, 점 마커, 최소 사각형 및 라벨 삭제
             function clearPolygonMapOverlays() {
                 if (printPolygon) {
                     printPolygon.setMap(null);
@@ -1210,7 +1204,6 @@
                 });
 
                 if (isPolygonCompleted && kakaoPath.length >= 3) {
-                    // 1) 다각형 표시
                     printPolygon = new kakao.maps.Polygon({
                         path: kakaoPath,
                         strokeWeight: 2,
@@ -1223,7 +1216,6 @@
                     });
                     printPolygon.setMap(map);
 
-                    // 2) 다각형의 모든 점을 포함하는 최소 사각형 표시
                     printFrameBoundsData = getMinimumBoundingFrame(polygonVertices);
                     const sw = new kakao.maps.LatLng(printFrameBoundsData.minLat, printFrameBoundsData.minLng);
                     const ne = new kakao.maps.LatLng(printFrameBoundsData.maxLat, printFrameBoundsData.maxLng);
@@ -1348,89 +1340,111 @@
                 applyPolygonScopeFilter();
             };
 
-            // 최소 사각형의 네 모서리가 용지 비율 영역(상단 헤더 제외)에 최대한 가깝게 차도록 확대/축소 레벨을 맞춤
-            function fitMapToPaperClosely(frameBounds, orientation) {
+            // 최소 사각형이 화면 안에 온전히 들어오도록 지도를 맞추고, 화면 픽셀 좌표를 반환
+            function prepareViewportAndGetFramePixelRect(frameBounds) {
                 const frameCenter = new kakao.maps.LatLng(frameBounds.centerLat, frameBounds.centerLng);
                 const sw = new kakao.maps.LatLng(frameBounds.minLat, frameBounds.minLng);
                 const ne = new kakao.maps.LatLng(frameBounds.maxLat, frameBounds.maxLng);
                 const bounds = new kakao.maps.LatLngBounds(sw, ne);
 
                 map.relayout();
-                map.setBounds(bounds, 0, 0, 0, 0);
+                map.setBounds(bounds, 12, 12, 12, 12);
                 map.setCenter(frameCenter);
 
-                const proj = map.getProjection();
                 const cw = mapContainer.clientWidth || 1;
                 const ch = mapContainer.clientHeight || 1;
-                if (!proj || cw <= 0 || ch <= 0) return;
 
-                // 용지 비율(A4 가로 297:210, 세로 210:297)에 맞춘 목표 출력영역 크기 계산
-                const paperRatio = orientation === "landscape" ? (297 / 210) : (210 / 297);
-                let targetW = cw;
-                let targetH = ch;
-                if (cw / ch > paperRatio) {
-                    targetW = ch * paperRatio;
-                } else {
-                    targetH = cw / paperRatio;
-                }
-                // 상단 헤더(28px) 및 미세 안전여백(96%) 반영
-                const usableW = Math.max(targetW * 0.96, 1);
-                const usableH = Math.max(Math.min(targetH, ch - 28) * 0.96, 1);
-
-                function measureFramePixels() {
-                    const pProj = map.getProjection();
-                    if (!pProj) return { w: 0, h: 0, fits: true };
-                    const corners = [
-                        new kakao.maps.LatLng(frameBounds.minLat, frameBounds.minLng),
-                        new kakao.maps.LatLng(frameBounds.minLat, frameBounds.maxLng),
-                        new kakao.maps.LatLng(frameBounds.maxLat, frameBounds.minLng),
-                        new kakao.maps.LatLng(frameBounds.maxLat, frameBounds.maxLng)
-                    ];
-                    const pts = corners.map(c => pProj.containerPointFromCoords(c));
-                    const w = Math.max(...pts.map(p => p.x)) - Math.min(...pts.map(p => p.x));
-                    const h = Math.max(...pts.map(p => p.y)) - Math.min(...pts.map(p => p.y));
+                function getRectInWrapper() {
+                    const proj = map.getProjection();
+                    if (!proj) return null;
+                    const pSW = proj.containerPointFromCoords(sw);
+                    const pNE = proj.containerPointFromCoords(ne);
+                    const left = Math.min(pSW.x, pNE.x);
+                    const right = Math.max(pSW.x, pNE.x);
+                    const top = Math.min(pSW.y, pNE.y);
+                    const bottom = Math.max(pSW.y, pNE.y);
                     return {
-                        w,
-                        h,
-                        fits: w <= usableW && h <= usableH
+                        left,
+                        top,
+                        right,
+                        bottom,
+                        width: Math.max(1, right - left),
+                        height: Math.max(1, bottom - top)
                     };
                 }
 
-                // 1) 만약 최소 사각형이 목표 출력영역을 넘어가면 들어올 때까지 축소(레벨 증가)
+                let rect = getRectInWrapper();
                 let guard = 0;
-                while (!measureFramePixels().fits && map.getLevel() < 14 && guard < 12) {
+                while (
+                    rect &&
+                    (rect.left < 4 || rect.top < 4 || rect.right > cw - 4 || rect.bottom > ch - 4) &&
+                    map.getLevel() < 14 &&
+                    guard < 12
+                ) {
                     map.setLevel(map.getLevel() + 1, { anchor: frameCenter });
                     map.setCenter(frameCenter);
+                    rect = getRectInWrapper();
                     guard += 1;
                 }
 
-                // 2) 최소 사각형이 목표 출력영역보다 작으면 영역을 벗어나지 않는 선에서 최대한 확대(레벨 감소)
-                guard = 0;
-                while (map.getLevel() > 1 && guard < 12) {
-                    const cur = measureFramePixels();
-                    const curFill = Math.max(cur.w / usableW, cur.h / usableH);
-                    if (curFill >= 0.85) break;
+                return rect;
+            }
 
-                    const prevLvl = map.getLevel();
-                    map.setLevel(prevLvl - 1, { anchor: frameCenter });
-                    map.setCenter(frameCenter);
-                    const next = measureFramePixels();
-                    if (!next.fits) {
-                        map.setLevel(prevLvl, { anchor: frameCenter });
-                        map.setCenter(frameCenter);
-                        break;
+            // 화면에서 최소 사각형 영역만 정확히 잘라내어 Data URL로 반환
+            async function captureCroppedMinimumFrameDataUrl(frameBounds) {
+                const rect = prepareViewportAndGetFramePixelRect(frameBounds);
+                if (!rect || typeof html2canvas !== "function") {
+                    return null;
+                }
+
+                // 캡처 직전 다각형·점·최소 사각형 오버레이 숨김(수목 번호 뱃지와 동선 선은 유지)
+                clearPolygonMapOverlays();
+
+                await new Promise(resolve => setTimeout(resolve, 250));
+
+                const canvas = await html2canvas(mapWrapper, {
+                    useCORS: true,
+                    allowTaint: false,
+                    backgroundColor: "#ffffff",
+                    logging: false,
+                    ignoreElements: (el) => {
+                        return el.id === "zoom-toggle-btn" ||
+                            el.id === "print-toolbar" ||
+                            el.id === "network-mode-box" ||
+                            el.id === "offline-stack-drawer" ||
+                            el.id === "compass-btn";
                     }
-                    guard += 1;
-                }
+                });
+
+                const scaleX = canvas.width / Math.max(1, mapWrapper.clientWidth);
+                const scaleY = canvas.height / Math.max(1, mapWrapper.clientHeight);
+
+                const sx = Math.max(0, Math.floor(rect.left * scaleX));
+                const sy = Math.max(0, Math.floor(rect.top * scaleY));
+                const sw = Math.min(canvas.width - sx, Math.max(1, Math.ceil(rect.width * scaleX)));
+                const sh = Math.min(canvas.height - sy, Math.max(1, Math.ceil(rect.height * scaleY)));
+
+                const cropCanvas = document.createElement("canvas");
+                cropCanvas.width = sw;
+                cropCanvas.height = sh;
+                const ctx = cropCanvas.getContext("2d");
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, sw, sh);
+                ctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+                return cropCanvas.toDataURL("image/png");
             }
 
             window.addEventListener("afterprint", function() {
+                const imgEl = document.getElementById("cropped-print-image");
+                if (imgEl) {
+                    imgEl.removeAttribute("src");
+                }
                 if (prePrintViewState) {
                     map.setLevel(prePrintViewState.level);
                     map.setCenter(new kakao.maps.LatLng(prePrintViewState.lat, prePrintViewState.lng));
                     prePrintViewState = null;
                 }
-                // 인쇄 후 선택한 점/다각형/최소 사각형 상태 복구
                 if (isPrintMode && polygonVertices.length > 0) {
                     renderPolygonOverlay();
                     applyPolygonScopeFilter();
@@ -1438,12 +1452,17 @@
                 setTimeout(() => { map.relayout(); }, 100);
             });
 
-            // 다각형과 최소 사각형을 지도에서 삭제한 뒤, 최소 사각형 기준으로 용지에 맞춰 출력
-            window.executeOptimizedPrint = function() {
-                if (!hasActivePrintPolygon() || !printFrameBoundsData) {
-                    alert("먼저 [다각형 완료]를 눌러 출력범위를 설정해 주세요.");
+            // 최소 사각형 영역만 잘라내어 출력용지에 맞춰 인쇄 실행
+            window.executeOptimizedPrint = async function() {
+                if (!hasActivePrintPolygon() || !printFrameBoundsData || isCapturingPrint) {
+                    if (!hasActivePrintPolygon() || !printFrameBoundsData) {
+                        alert("먼저 [다각형 완료]를 눌러 출력범위를 설정해 주세요.");
+                    }
                     return;
                 }
+
+                isCapturingPrint = true;
+                updatePrintOrientationButtonUI();
 
                 const targetFrame = { ...printFrameBoundsData };
                 const prevCenter = map.getCenter();
@@ -1462,18 +1481,35 @@
                     pageStyleEl.textContent = `@media print { @page { size: ${pageSizeCss}; margin: 0; } }`;
                 }
 
-                // 출력으로 넘길 때 선택한 점들로 이루어진 다각형과 최소 사각형 삭제
-                clearPolygonMapOverlays();
-
                 applyPolygonScopeFilter();
                 updatePrintHeaderBanner();
-                fitMapToPaperClosely(targetFrame, orientation);
 
-                setTimeout(() => {
-                    map.relayout();
-                    map.setCenter(new kakao.maps.LatLng(targetFrame.centerLat, targetFrame.centerLng));
+                try {
+                    const croppedDataUrl = await captureCroppedMinimumFrameDataUrl(targetFrame);
+                    if (!croppedDataUrl) {
+                        alert("최소 사각형 영역 이미지를 생성하지 못했습니다.");
+                        if (isPrintMode && polygonVertices.length > 0) {
+                            renderPolygonOverlay();
+                        }
+                        return;
+                    }
+
+                    const imgEl = document.getElementById("cropped-print-image");
+                    if (imgEl) {
+                        imgEl.src = croppedDataUrl;
+                    }
+
                     window.print();
-                }, 400);
+                } catch (err) {
+                    console.error("최소 사각형 크롭 인쇄 오류:", err);
+                    alert("최소 사각형 영역 캡처 중 오류가 발생했습니다. (외부 지도 타일 보안 정책으로 차단된 경우 로컬 서버에서 실행해 주세요.)");
+                    if (isPrintMode && polygonVertices.length > 0) {
+                        renderPolygonOverlay();
+                    }
+                } finally {
+                    isCapturingPrint = false;
+                    updatePrintOrientationButtonUI();
+                }
             };
 
             // 번호 자동 생성 상태 관리 (기존 최대 tree_id + 1)
