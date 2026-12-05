@@ -1233,6 +1233,8 @@
             function buildPrintWindowHtml(exportPayload) {
                 const serializedPayload = JSON.stringify(exportPayload).replace(/</g, "\\u003c");
                 const appKey = encodeURIComponent("4010951d8779c420a474f095fd26c0a6");
+                const sdkTag = "<" + "script src=\"https://dapi.kakao.com/v2/maps/sdk.js?appkey=" + appKey + "&autoload=false\"><" + "/script>";
+                const closeScriptTag = "<" + "/script>";
 
                 return `<!DOCTYPE html>
 <html>
@@ -1353,7 +1355,7 @@
             }
         }
     </style>
-    <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=${appKey}&autoload=false"></script>
+    ${sdkTag}
 </head>
 <body>
     <div id="print-stage">
@@ -1426,7 +1428,6 @@
                     };
                 }
 
-                // 화면에 꽉 차도록 축척 조정
                 let guard = 0;
                 let rect = getRect();
                 while (rect && (rect.width > cw * 0.98 || rect.height > ch * 0.96) && printMap.getLevel() < 14 && guard < 12) {
@@ -1505,7 +1506,7 @@
             setTimeout(fitMinimumRectangleFullScreen, 120);
             window.addEventListener("resize", fitMinimumRectangleFullScreen);
         });
-    <\/script>
+    ${closeScriptTag}
 </body>
 </html>`;
             }
