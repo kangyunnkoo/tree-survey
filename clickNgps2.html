@@ -267,6 +267,13 @@
         .btn-finish-poly {
             background-color: #2b8a3e;
         }
+        .btn-cancel-vertex {
+            background-color: #e67700;
+        }
+        .btn-cancel-vertex:disabled {
+            background-color: #adb5bd;
+            cursor: not-allowed;
+        }
         .btn-reset-poly {
             background-color: #868e96;
         }
@@ -279,13 +286,22 @@
         }
 
         .poly-vertex-dot {
-            width: 10px;
-            height: 10px;
+            width: 12px;
+            height: 12px;
             border-radius: 50%;
             background: #ffffff;
             border: 2.5px solid #0b7285;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.4);
-            pointer-events: none;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+            cursor: pointer;
+            box-sizing: border-box;
+            transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+        }
+        .poly-vertex-dot.selected {
+            width: 15px;
+            height: 15px;
+            background: #ff922b;
+            border: 3px solid #d9480f;
+            box-shadow: 0 0 0 2px #ffffff, 0 2px 6px rgba(0,0,0,0.55);
         }
 
         /* 오프라인 스택 목록 팝오버 */
@@ -650,10 +666,11 @@
         <!-- 출력모드 툴바 -->
         <div id="print-toolbar">
             <div class="print-toolbar-info" id="print-mode-status">
-                <b>출력모드:</b> 지도에서 여러 점을 찍어 영역을 만든 뒤 [다각형 완료]를 누르세요. (3점 이상 시 더블클릭 가능)
+                <b>출력모드:</b> 지도에서 점을 찍어 영역을 만든 뒤 [다각형 완료]를 누르세요. (점 클릭 시 선택 후 취소 가능)
             </div>
             <div class="print-toolbar-actions">
                 <button type="button" id="finish-poly-btn" class="btn-print-action btn-finish-poly" onclick="finishPolygonSelection()">다각형 완료</button>
+                <button type="button" id="cancel-vertex-btn" class="btn-print-action btn-cancel-vertex" onclick="removeSelectedVertex()" disabled>선택 점 취소</button>
                 <button type="button" class="btn-print-action btn-reset-poly" onclick="resetPrintPolygon()">영역 초기화</button>
                 <button type="button" id="print-exec-btn" class="btn-print-action btn-exec-print" onclick="executeOptimizedPrint()" disabled>🖨️ 인쇄 방향 분석 중</button>
             </div>
@@ -786,6 +803,7 @@
             let isPrintMode = false;
             let isPolygonCompleted = false;
             let polygonVertices = []; // { lat, lng }
+            let selectedVertexIndex = null;
             let printPolygon = null;
             let printDraftPolyline = null;
             let vertexOverlays = [];
@@ -975,14 +993,31 @@
 
             function updatePrintOrientationButtonUI() {
                 const execBtn = document.getElementById("print-exec-btn");
+                const cancelVertexBtn = document.getElementById("cancel-vertex-btn");
                 const statusEl = document.getElementById("print-mode-status");
+
+                const hasSelectedVertex =
+                    typeof selectedVertexIndex === "number" &&
+                    selectedVertexIndex >= 0 &&
+                    selectedVertexIndex < polygonVertices.length;
+
+                if (cancelVertexBtn) {
+                    cancelVertexBtn.disabled = !hasSelectedVertex;
+                    cancelVertexBtn.textContent = hasSelectedVertex
+                        ? `점 #${selectedVertexIndex + 1} 취소`
+                        : "선택 점 취소";
+                }
+
                 if (!execBtn) return;
 
                 if (!hasActivePrintPolygon()) {
                     execBtn.disabled = true;
                     execBtn.textContent = "🖨️ 다각형 완료 후 출력";
                     if (statusEl) {
-                        statusEl.innerHTML = `<b>출력모드:</b> 지도에서 점을 찍어 영역을 만드세요. (현재 <b>${polygonVertices.length}</b>점)`;
+                        const selText = hasSelectedVertex
+                            ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b> ([선택 점 취소]로 삭제)`
+                            : " · 점을 눌러 선택 후 취소 가능";
+                        statusEl.innerHTML = `<b>출력모드:</b> 지도에서 점을 찍어 영역을 만드세요. (현재 <b>${polygonVertices.length}</b>점${selText})`;
                     }
                     return;
                 }
@@ -1002,7 +1037,8 @@
 
                 if (statusEl) {
                     const dirLabel = recommendedOrientation === "landscape" ? "가로방향" : "세로방향";
-                    statusEl.innerHTML = `<b>영역 확정 (${polygonVertices.length}점):</b> 다각형 내 수목 <b>${insideCount}</b>개소 · <b>${dirLabel}</b> 인쇄 최적화`;
+                    const selText = hasSelectedVertex ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b>` : "";
+                    statusEl.innerHTML = `<b>영역 확정 (${polygonVertices.length}점):</b> 다각형 내 수목 <b>${insideCount}</b>개소 · <b>${dirLabel}</b> 인쇄 최적화${selText}`;
                 }
             }
 
@@ -1019,8 +1055,18 @@
                 vertexOverlays = [];
             }
 
+            function selectPolygonVertex(idx) {
+                if (idx < 0 || idx >= polygonVertices.length) return;
+                selectedVertexIndex = (selectedVertexIndex === idx) ? null : idx;
+                renderPolygonOverlay();
+            }
+
             function renderPolygonOverlay() {
                 clearPolygonMapOverlays();
+
+                if (selectedVertexIndex !== null && (selectedVertexIndex < 0 || selectedVertexIndex >= polygonVertices.length)) {
+                    selectedVertexIndex = null;
+                }
 
                 if (polygonVertices.length === 0) {
                     updatePrintOrientationButtonUI();
@@ -1029,9 +1075,24 @@
 
                 const kakaoPath = polygonVertices.map(p => new kakao.maps.LatLng(p.lat, p.lng));
 
-                polygonVertices.forEach(p => {
+                polygonVertices.forEach((p, idx) => {
                     const dot = document.createElement("div");
-                    dot.className = "poly-vertex-dot";
+                    dot.className = "poly-vertex-dot" + (selectedVertexIndex === idx ? " selected" : "");
+                    dot.title = `점 #${idx + 1} (눌러서 선택/해제 후 취소 가능)`;
+
+                    function onVertexClick(e) {
+                        if (e) {
+                            if (e.stopPropagation) e.stopPropagation();
+                            if (e.preventDefault) e.preventDefault();
+                        }
+                        selectPolygonVertex(idx);
+                    }
+
+                    dot.addEventListener("click", onVertexClick);
+                    dot.addEventListener("touchend", onVertexClick);
+                    dot.addEventListener("mousedown", function(e) { e.stopPropagation(); });
+                    dot.addEventListener("touchstart", function(e) { e.stopPropagation(); });
+
                     const ov = new kakao.maps.CustomOverlay({
                         position: new kakao.maps.LatLng(p.lat, p.lng),
                         content: dot,
@@ -1078,6 +1139,28 @@
                 updatePrintOrientationButtonUI();
             }
 
+            window.removeSelectedVertex = function() {
+                if (
+                    typeof selectedVertexIndex !== "number" ||
+                    selectedVertexIndex < 0 ||
+                    selectedVertexIndex >= polygonVertices.length
+                ) {
+                    alert("먼저 지도에서 취소할 점을 선택해 주세요.");
+                    return;
+                }
+
+                polygonVertices.splice(selectedVertexIndex, 1);
+                selectedVertexIndex = null;
+
+                // 점이 삭제되어 3점 미만이거나 다각형 재조정이 필요한 경우 미완성 상태로 전환
+                if (isPolygonCompleted) {
+                    isPolygonCompleted = false;
+                    applyPolygonScopeFilter();
+                }
+
+                renderPolygonOverlay();
+            };
+
             window.togglePrintMode = function() {
                 isPrintMode = !isPrintMode;
                 const modeBtn = document.getElementById("print-mode-btn");
@@ -1096,6 +1179,13 @@
                         modeBtn.textContent = "출력모드";
                     }
                     if (toolbar) toolbar.classList.remove("visible");
+
+                    // 출력모드 OFF 시 선택된 점들과 다각형을 모두 삭제
+                    polygonVertices = [];
+                    selectedVertexIndex = null;
+                    isPolygonCompleted = false;
+                    clearPolygonMapOverlays();
+                    applyPolygonScopeFilter();
                 }
             };
 
@@ -1105,12 +1195,14 @@
                     return;
                 }
                 isPolygonCompleted = true;
+                selectedVertexIndex = null;
                 renderPolygonOverlay();
                 applyPolygonScopeFilter();
             };
 
             window.resetPrintPolygon = function() {
                 polygonVertices = [];
+                selectedVertexIndex = null;
                 isPolygonCompleted = false;
                 clearPolygonMapOverlays();
                 applyPolygonScopeFilter();
@@ -1911,6 +2003,7 @@
                 if (!isPrintMode) return;
                 if (polygonVertices.length >= 3 && !isPolygonCompleted) {
                     isPolygonCompleted = true;
+                    selectedVertexIndex = null;
                     renderPolygonOverlay();
                     applyPolygonScopeFilter();
                 }
@@ -1925,6 +2018,7 @@
                 // 출력모드에서 다각형 미확정 상태일 때 점을 찍어 다각형 생성
                 if (isPrintMode && !isPolygonCompleted) {
                     polygonVertices.push({ lat: latlng.getLat(), lng: latlng.getLng() });
+                    selectedVertexIndex = polygonVertices.length - 1;
                     renderPolygonOverlay();
                     return;
                 }
