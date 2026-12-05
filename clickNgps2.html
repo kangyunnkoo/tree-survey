@@ -68,7 +68,7 @@
             bottom: 12px;
             left: 12px;
             z-index: 10;
-            min-width: 180px;
+            min-width: 186px;
             background: rgba(255, 255, 255, 0.96);
             border: 1px solid #ced4da;
             border-left: 4px solid #2b8a3e;
@@ -147,6 +147,15 @@
             padding-top: 2px;
             border-top: 1px dashed #e9ecef;
         }
+        .area-scope-badge {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 5px;
+            border-radius: 4px;
+            background: #e7f5ff;
+            color: #1864ab;
+        }
 
         /* 우측 상단 스택 제어 박스 */
         #network-mode-box {
@@ -163,7 +172,7 @@
             flex-direction: column;
             gap: 5px;
             user-select: none;
-            max-width: 280px;
+            max-width: 310px;
         }
         .stack-row {
             display: flex;
@@ -201,9 +210,82 @@
             opacity: 1;
             box-shadow: 0 0 0 1px #3b228c inset;
         }
+        .btn-mini.print-mode-btn {
+            background-color: #0b7285;
+        }
+        .btn-mini.print-mode-btn.active {
+            background-color: #c92a2a;
+            box-shadow: 0 0 0 1px #7f1d1d inset;
+        }
         .btn-mini.clear {
             background-color: #868e96;
             padding: 0 5px;
+        }
+
+        /* 출력모드 제어 바 */
+        #print-toolbar {
+            display: none;
+            position: absolute;
+            top: 56px;
+            left: 12px;
+            z-index: 12;
+            background: rgba(255, 255, 255, 0.98);
+            border: 1px solid #0b7285;
+            border-left: 4px solid #0b7285;
+            border-radius: 8px;
+            padding: 7px 10px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+            flex-direction: column;
+            gap: 6px;
+            max-width: calc(100vw - 24px);
+            user-select: none;
+        }
+        #print-toolbar.visible {
+            display: flex;
+        }
+        .print-toolbar-info {
+            font-size: 11px;
+            color: #212529;
+            line-height: 1.35;
+        }
+        .print-toolbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        .btn-print-action {
+            height: 28px;
+            padding: 0 9px;
+            border: none;
+            border-radius: 5px;
+            font-size: 11.5px;
+            font-weight: 800;
+            cursor: pointer;
+            color: #ffffff;
+        }
+        .btn-finish-poly {
+            background-color: #2b8a3e;
+        }
+        .btn-reset-poly {
+            background-color: #868e96;
+        }
+        .btn-exec-print {
+            background-color: #1864ab;
+        }
+        .btn-exec-print:disabled {
+            background-color: #adb5bd;
+            cursor: not-allowed;
+        }
+
+        .poly-vertex-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2.5px solid #0b7285;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+            pointer-events: none;
         }
 
         /* 오프라인 스택 목록 팝오버 */
@@ -513,7 +595,51 @@
         .btn-cancel-edit.visible {
             display: inline-block;
         }
+
+        /* 인쇄용 스타일: 다각형 영역 지도 + 작업주수 패널만 용지에 꽉 차도록 구성 */
+        @media print {
+            html, body {
+                width: 100%;
+                height: 100%;
+                overflow: visible;
+                background: #ffffff;
+            }
+            #panel,
+            #zoom-toggle-btn,
+            #network-mode-box,
+            #offline-stack-drawer,
+            #compass-btn,
+            #print-toolbar {
+                display: none !important;
+            }
+            #map-wrapper {
+                position: fixed !important;
+                top: 0 !important;
+                left: 0 !important;
+                width: 100vw !important;
+                height: 100vh !important;
+                flex: none !important;
+            }
+            #map {
+                width: 100% !important;
+                height: 100% !important;
+                transform: none !important;
+            }
+            #work-qty-panel {
+                display: block !important;
+                position: fixed !important;
+                bottom: 14px !important;
+                left: 14px !important;
+                z-index: 999 !important;
+                background: rgba(255, 255, 255, 0.96) !important;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+            }
+            #work-qty-panel.collapsed #work-qty-body {
+                display: flex !important;
+            }
+        }
     </style>
+    <style id="dynamic-print-page-style"></style>
     <!-- 카카오맵 JS SDK -->
     <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6&autoload=false"></script>
 </head>
@@ -521,10 +647,22 @@
     <div id="map-wrapper">
         <button id="zoom-toggle-btn">🔍 2배 확대 ON/OFF</button>
 
+        <!-- 출력모드 툴바 -->
+        <div id="print-toolbar">
+            <div class="print-toolbar-info" id="print-mode-status">
+                <b>출력모드:</b> 지도에서 여러 점을 찍어 영역을 만든 뒤 [다각형 완료]를 누르세요. (3점 이상 시 더블클릭 가능)
+            </div>
+            <div class="print-toolbar-actions">
+                <button type="button" id="finish-poly-btn" class="btn-print-action btn-finish-poly" onclick="finishPolygonSelection()">다각형 완료</button>
+                <button type="button" class="btn-print-action btn-reset-poly" onclick="resetPrintPolygon()">영역 초기화</button>
+                <button type="button" id="print-exec-btn" class="btn-print-action btn-exec-print" onclick="executeOptimizedPrint()" disabled>🖨️ 인쇄 방향 분석 중</button>
+            </div>
+        </div>
+
         <!-- 수종별 작업주수 집계 패널 -->
         <div id="work-qty-panel">
             <div id="work-qty-header" onclick="toggleWorkQtyPanel()">
-                <span>📊 수종별 작업주수 집계</span>
+                <span>📊 수종별 작업주수 집계 <span id="qty-scope-tag" class="area-scope-badge">전체</span></span>
                 <span id="work-qty-toggle-icon">▲</span>
             </div>
             <div id="work-qty-body">
@@ -565,6 +703,7 @@
         <div id="network-mode-box">
             <div class="stack-row">
                 <span>스택: <b id="stack-count">0</b>건</span>
+                <button type="button" id="print-mode-btn" class="btn-mini print-mode-btn" onclick="togglePrintMode()">출력모드</button>
                 <button type="button" class="btn-mini list-btn" onclick="toggleOfflineStackDrawer()">목록</button>
                 <button type="button" class="btn-mini route-btn" onclick="adjustNumbersByDistance()" title="1번 출발, 직전 번호 기준 가장 가까운 다음 위치로 순차 번호조정">번호조정</button>
                 <button type="button" id="route-toggle-btn" class="btn-mini line-toggle-btn active" onclick="toggleRoutePolyline()" title="번호순 동선 선 표시 켜기/끄기">동선 선 ON</button>
@@ -643,6 +782,15 @@
             let isZoomed = false;
             let isStackDrawerOpen = false;
 
+            // 출력모드 및 다각형 상태
+            let isPrintMode = false;
+            let isPolygonCompleted = false;
+            let polygonVertices = []; // { lat, lng }
+            let printPolygon = null;
+            let printDraftPolyline = null;
+            let vertexOverlays = [];
+            let recommendedOrientation = "landscape"; // "landscape" | "portrait"
+
             let isDragging = false;
             let startX = 0, startY = 0;
             
@@ -665,16 +813,48 @@
                 return "#d9480f";
             }
 
-            // 현재까지 위치를 생성한 마커 데이터(번호별 수종·주수 관리)
+            // 현재까지 위치를 생성한 마커 데이터(번호별 좌표·수종·주수 관리)
             const createdLocationRecords = new Map();
+
+            // Ray-casting 알고리즘으로 점(lat, lng)이 다각형(polygonVertices) 내부에 있는지 판별
+            function isPointInPolygon(lat, lng, polyPts) {
+                if (!Array.isArray(polyPts) || polyPts.length < 3) return false;
+                let inside = false;
+                for (let i = 0, j = polyPts.length - 1; i < polyPts.length; j = i++) {
+                    const xi = polyPts[i].lng;
+                    const yi = polyPts[i].lat;
+                    const xj = polyPts[j].lng;
+                    const yj = polyPts[j].lat;
+
+                    const intersect = ((yi > lat) !== (yj > lat)) &&
+                        (lng < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi);
+                    if (intersect) inside = !inside;
+                }
+                return inside;
+            }
+
+            function hasActivePrintPolygon() {
+                return isPolygonCompleted && polygonVertices.length >= 3;
+            }
+
+            function isItemIncludedForPrintScope(item) {
+                if (!hasActivePrintPolygon()) return true;
+                if (typeof item.lat !== "number" || typeof item.lng !== "number" || isNaN(item.lat) || isNaN(item.lng)) {
+                    return false;
+                }
+                return isPointInPolygon(item.lat, item.lng, polygonVertices);
+            }
 
             function refreshCreatedWorkQuantityPanel() {
                 let totalQty = 0;
                 let jangsongQty = 0;
                 let landscapeQty = 0;
                 let bansoQty = 0;
+                let includedCount = 0;
 
                 createdLocationRecords.forEach(rec => {
+                    if (!isItemIncludedForPrintScope(rec)) return;
+                    includedCount += 1;
                     const qty = parseInt(rec.quantity, 10) || 0;
                     const sp = String(rec.species || "").trim();
                     totalQty += qty;
@@ -693,12 +873,24 @@
                 const landscapeEl = document.getElementById("qty-landscape");
                 const bansoEl = document.getElementById("qty-banso");
                 const countEl = document.getElementById("created-marker-count");
+                const scopeTagEl = document.getElementById("qty-scope-tag");
 
                 if (qtyEl) qtyEl.textContent = totalQty.toLocaleString();
                 if (jangsongEl) jangsongEl.textContent = jangsongQty.toLocaleString();
                 if (landscapeEl) landscapeEl.textContent = landscapeQty.toLocaleString();
                 if (bansoEl) bansoEl.textContent = bansoQty.toLocaleString();
-                if (countEl) countEl.textContent = createdLocationRecords.size.toLocaleString();
+                if (countEl) countEl.textContent = includedCount.toLocaleString();
+                if (scopeTagEl) {
+                    if (hasActivePrintPolygon()) {
+                        scopeTagEl.textContent = "다각형 내";
+                        scopeTagEl.style.background = "#e6fcf5";
+                        scopeTagEl.style.color = "#087f5b";
+                    } else {
+                        scopeTagEl.textContent = "전체";
+                        scopeTagEl.style.background = "#e7f5ff";
+                        scopeTagEl.style.color = "#1864ab";
+                    }
+                }
             }
 
             window.toggleWorkQtyPanel = function() {
@@ -721,7 +913,7 @@
                 }
             }
 
-            // 번호순(1번 ~ 끝 번호)으로 스택 좌표를 지도에 폴리라인으로 연결
+            // 번호순(1번 ~ 끝 번호)으로 스택 좌표를 지도에 폴리라인으로 연결 (다각형 확정 시 다각형 내 항목 연결)
             function renderRoutePolylineFromStack() {
                 if (routePolyline) {
                     routePolyline.setMap(null);
@@ -739,7 +931,8 @@
                         const num = parsePositiveTreeNum(item && item.tree_id);
                         return num >= 1 &&
                             typeof item.lat === "number" && !isNaN(item.lat) &&
-                            typeof item.lng === "number" && !isNaN(item.lng);
+                            typeof item.lng === "number" && !isNaN(item.lng) &&
+                            isItemIncludedForPrintScope(item);
                     })
                     .map(item => new kakao.maps.LatLng(item.lat, item.lng));
 
@@ -762,6 +955,196 @@
                 isRouteVisible = !isRouteVisible;
                 syncRouteToggleButtonUI();
                 renderRoutePolylineFromStack();
+            };
+
+            // 다각형 가로/세로 길이를 계산해 가로방향 또는 세로방향 인쇄 추천 결정
+            function evaluateBestOrientationForPolygon(pts) {
+                if (!Array.isArray(pts) || pts.length < 2) return "landscape";
+                let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+                pts.forEach(p => {
+                    if (p.lat < minLat) minLat = p.lat;
+                    if (p.lat > maxLat) maxLat = p.lat;
+                    if (p.lng < minLng) minLng = p.lng;
+                    if (p.lng > maxLng) maxLng = p.lng;
+                });
+                const midLat = (minLat + maxLat) / 2;
+                const widthMeters = calculateDistanceMeters(midLat, minLng, midLat, maxLng);
+                const heightMeters = calculateDistanceMeters(minLat, minLng, maxLat, minLng);
+                return widthMeters >= heightMeters ? "landscape" : "portrait";
+            }
+
+            function updatePrintOrientationButtonUI() {
+                const execBtn = document.getElementById("print-exec-btn");
+                const statusEl = document.getElementById("print-mode-status");
+                if (!execBtn) return;
+
+                if (!hasActivePrintPolygon()) {
+                    execBtn.disabled = true;
+                    execBtn.textContent = "🖨️ 다각형 완료 후 출력";
+                    if (statusEl) {
+                        statusEl.innerHTML = `<b>출력모드:</b> 지도에서 점을 찍어 영역을 만드세요. (현재 <b>${polygonVertices.length}</b>점)`;
+                    }
+                    return;
+                }
+
+                recommendedOrientation = evaluateBestOrientationForPolygon(polygonVertices);
+                execBtn.disabled = false;
+                if (recommendedOrientation === "landscape") {
+                    execBtn.textContent = "🖨️ 가로방향 출력 (추천)";
+                } else {
+                    execBtn.textContent = "🖨️ 세로방향 출력 (추천)";
+                }
+
+                let insideCount = 0;
+                offlineStack.forEach(it => {
+                    if (isItemIncludedForPrintScope(it)) insideCount += 1;
+                });
+
+                if (statusEl) {
+                    const dirLabel = recommendedOrientation === "landscape" ? "가로방향" : "세로방향";
+                    statusEl.innerHTML = `<b>영역 확정 (${polygonVertices.length}점):</b> 다각형 내 수목 <b>${insideCount}</b>개소 · <b>${dirLabel}</b> 인쇄 최적화`;
+                }
+            }
+
+            function clearPolygonMapOverlays() {
+                if (printPolygon) {
+                    printPolygon.setMap(null);
+                    printPolygon = null;
+                }
+                if (printDraftPolyline) {
+                    printDraftPolyline.setMap(null);
+                    printDraftPolyline = null;
+                }
+                vertexOverlays.forEach(ov => ov.setMap(null));
+                vertexOverlays = [];
+            }
+
+            function renderPolygonOverlay() {
+                clearPolygonMapOverlays();
+
+                if (polygonVertices.length === 0) {
+                    updatePrintOrientationButtonUI();
+                    return;
+                }
+
+                const kakaoPath = polygonVertices.map(p => new kakao.maps.LatLng(p.lat, p.lng));
+
+                polygonVertices.forEach(p => {
+                    const dot = document.createElement("div");
+                    dot.className = "poly-vertex-dot";
+                    const ov = new kakao.maps.CustomOverlay({
+                        position: new kakao.maps.LatLng(p.lat, p.lng),
+                        content: dot,
+                        xAnchor: 0.5,
+                        yAnchor: 0.5,
+                        zIndex: 6
+                    });
+                    ov.setMap(map);
+                    vertexOverlays.push(ov);
+                });
+
+                if (isPolygonCompleted && kakaoPath.length >= 3) {
+                    // 투명하지만 경계와 영역을 쉽게 인식할 수 있는 반투명 다각형
+                    printPolygon = new kakao.maps.Polygon({
+                        path: kakaoPath,
+                        strokeWeight: 2.5,
+                        strokeColor: '#0b7285',
+                        strokeOpacity: 0.92,
+                        strokeStyle: 'solid',
+                        fillColor: '#22b8cf',
+                        fillOpacity: 0.14,
+                        zIndex: 1
+                    });
+                    printPolygon.setMap(map);
+                } else if (kakaoPath.length >= 2) {
+                    printDraftPolyline = new kakao.maps.Polyline({
+                        path: kakaoPath,
+                        strokeWeight: 2,
+                        strokeColor: '#0b7285',
+                        strokeOpacity: 0.85,
+                        strokeStyle: 'dash',
+                        zIndex: 4
+                    });
+                    printDraftPolyline.setMap(map);
+                }
+
+                updatePrintOrientationButtonUI();
+            }
+
+            function applyPolygonScopeFilter() {
+                rebuildOfflineBadgesAndRecords();
+                refreshCreatedWorkQuantityPanel();
+                renderRoutePolylineFromStack();
+                updatePrintOrientationButtonUI();
+            }
+
+            window.togglePrintMode = function() {
+                isPrintMode = !isPrintMode;
+                const modeBtn = document.getElementById("print-mode-btn");
+                const toolbar = document.getElementById("print-toolbar");
+
+                if (isPrintMode) {
+                    if (modeBtn) {
+                        modeBtn.classList.add("active");
+                        modeBtn.textContent = "출력모드 ON";
+                    }
+                    if (toolbar) toolbar.classList.add("visible");
+                    updatePrintOrientationButtonUI();
+                } else {
+                    if (modeBtn) {
+                        modeBtn.classList.remove("active");
+                        modeBtn.textContent = "출력모드";
+                    }
+                    if (toolbar) toolbar.classList.remove("visible");
+                }
+            };
+
+            window.finishPolygonSelection = function() {
+                if (polygonVertices.length < 3) {
+                    alert("다각형을 만들려면 지도 위에 최소 3개 이상의 점을 찍어주세요.");
+                    return;
+                }
+                isPolygonCompleted = true;
+                renderPolygonOverlay();
+                applyPolygonScopeFilter();
+            };
+
+            window.resetPrintPolygon = function() {
+                polygonVertices = [];
+                isPolygonCompleted = false;
+                clearPolygonMapOverlays();
+                applyPolygonScopeFilter();
+            };
+
+            // 다각형 영역이 화면/용지에 꽉 차도록 지도 바운딩 Fit 후 인쇄 실행
+            window.executeOptimizedPrint = function() {
+                if (!hasActivePrintPolygon()) {
+                    alert("먼저 다각형 영역을 완성해 주세요.");
+                    return;
+                }
+
+                const orientation = evaluateBestOrientationForPolygon(polygonVertices);
+                recommendedOrientation = orientation;
+
+                const pageStyleEl = document.getElementById("dynamic-print-page-style");
+                if (pageStyleEl) {
+                    const pageSizeCss = orientation === "landscape" ? "A4 landscape" : "A4 portrait";
+                    pageStyleEl.textContent = `@media print { @page { size: ${pageSizeCss}; margin: 8mm; } }`;
+                }
+
+                const bounds = new kakao.maps.LatLngBounds();
+                polygonVertices.forEach(p => {
+                    bounds.extend(new kakao.maps.LatLng(p.lat, p.lng));
+                });
+
+                map.relayout();
+                map.setBounds(bounds, 24, 24, 24, 24);
+                applyPolygonScopeFilter();
+
+                setTimeout(() => {
+                    map.relayout();
+                    window.print();
+                }, 350);
             };
 
             // 번호 자동 생성 상태 관리 (기존 최대 tree_id + 1)
@@ -845,7 +1228,6 @@
                 }
             }
 
-            // 취소 버튼 클릭 시 폼만 원상복구
             window.cancelEditForm = function() {
                 editingOriginalTreeId = null;
                 selectedCoords = null;
@@ -862,7 +1244,6 @@
                 document.getElementById("treeId").value = String(getNextTreeNumber());
             };
 
-            // 위도, 경도 기반 두 지점 간 거리 계산 (미터, Haversine)
             function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
                 const R = 6371000;
                 const toRad = deg => deg * Math.PI / 180;
@@ -876,7 +1257,6 @@
                 return R * c;
             }
 
-            // 기준 위치(anchorItem)부터 시작해 직전 위치에서 가장 가까운 남은 위치순으로 순차 번호 부여
             function buildNearestSequenceFromAnchor(anchorItem, candidates, startAssignedNum) {
                 const cleanAnchor = { ...anchorItem };
                 delete cleanAnchor.__isEditedAnchor;
@@ -923,7 +1303,6 @@
                 return ordered;
             }
 
-            // startNum을 기준점으로 두고, startNum + 1부터 직전 번호 기준 가장 가까운 위치순으로 순차 번호 재부여
             function reorderChainFromAnchor(items, startNum) {
                 const sorted = [...items].sort(compareTreeId);
                 const anchorTargetNum = Math.max(1, parsePositiveTreeNum(startNum) || 1);
@@ -957,8 +1336,6 @@
                 return [...prefixItems, ...orderedTail].sort(compareTreeId);
             }
 
-            // 더 작은 번호(newNum < oldNum)로 바꿨을 때, 새로 바꾼 작은 번호(newNum)를 기준으로
-            // 기존 앞쪽 번호(newNum ~ oldNum - 1)와 뒤쪽 번호를 함께 거리순으로 순차 재정렬
             function reorderLoweredNumberChain(items, newNum) {
                 const sorted = [...items].sort(compareTreeId);
                 const targetNewNum = Math.max(1, parsePositiveTreeNum(newNum) || 1);
@@ -988,7 +1365,6 @@
                 return [...untouchedPrefix, ...reorderedFromNewNum].sort(compareTreeId);
             }
 
-            // 1번을 기준으로 2번은 1번에 가장 가까운 위치, 3번은 2번에 가장 가까운 위치... 순으로 번호 재부여
             window.adjustNumbersByDistance = function() {
                 sortOfflineStackInPlace();
 
@@ -1009,7 +1385,6 @@
                 alert(`1번을 시작으로 직전 번호 기준 가장 가까운 동선순으로 번호가 조정되었습니다! (총 ${offlineStack.length}건)`);
             };
 
-            // 특정 번호를 수정/저장할 때 번호 변경 방향에 따라 거리순 연쇄 재조정
             function applyEditedTreeIdWithDistanceCascade(newItem, prevEditId, isNumberChanged) {
                 sortOfflineStackInPlace();
 
@@ -1052,7 +1427,6 @@
                 syncLastTreeNumberWithStack();
             }
 
-            // 웹앱 오프라인 스택
             const STORAGE_KEY = "tree_injection_offline_stack_" + (masterId || "default");
             let offlineStack = [];
             const stackBadgeMap = new Map();
@@ -1097,7 +1471,9 @@
                 sortOfflineStackInPlace();
                 offlineStack.forEach(item => {
                     if (typeof item.lat === "number" && typeof item.lng === "number" && !isNaN(item.lat) && !isNaN(item.lng)) {
-                        createCircleNumberMarker(item);
+                        if (isItemIncludedForPrintScope(item)) {
+                            createCircleNumberMarker(item);
+                        }
                     }
                 });
                 renderRoutePolylineFromStack();
@@ -1514,9 +1890,7 @@
                 }
             });
 
-            mapContainer.addEventListener('click', function(e) {
-                if (isDragging) { isDragging = false; return; }
-
+            function getLatLngFromClickEvent(e) {
                 const rect = mapContainer.getBoundingClientRect();
                 let clickX = e.clientX - rect.left;
                 let clickY = e.clientY - rect.top;
@@ -1527,28 +1901,49 @@
                 }
 
                 const projection = map.getProjection();
-                if (!projection) return;
+                if (!projection) return null;
 
                 const point = new kakao.maps.Point(clickX, clickY);
-                const latlng = projection.coordsFromContainerPoint(point);
+                return projection.coordsFromContainerPoint(point);
+            }
 
-                if (latlng) {
-                    const isBrandNewSelection = !selectedCoords && !editingOriginalTreeId;
-                    selectedCoords = { lat: latlng.getLat(), lng: latlng.getLng() };
-                    
-                    if (!activeMarker) {
-                        activeMarker = new kakao.maps.Marker({ position: latlng, map: map });
-                    } else {
-                        activeMarker.setPosition(latlng);
-                        if (!activeMarker.getMap()) activeMarker.setMap(map);
-                    }
+            mapContainer.addEventListener('dblclick', function(e) {
+                if (!isPrintMode) return;
+                if (polygonVertices.length >= 3 && !isPolygonCompleted) {
+                    isPolygonCompleted = true;
+                    renderPolygonOverlay();
+                    applyPolygonScopeFilter();
+                }
+            });
 
-                    document.getElementById("coords").value = `선택 좌표: ${selectedCoords.lat.toFixed(6)}, ${selectedCoords.lng.toFixed(6)}`;
+            mapContainer.addEventListener('click', function(e) {
+                if (isDragging) { isDragging = false; return; }
 
-                    const treeIdInput = document.getElementById("treeId");
-                    if (isBrandNewSelection || !treeIdInput.value.trim()) {
-                        treeIdInput.value = String(getNextTreeNumber());
-                    }
+                const latlng = getLatLngFromClickEvent(e);
+                if (!latlng) return;
+
+                // 출력모드에서 다각형 미확정 상태일 때 점을 찍어 다각형 생성
+                if (isPrintMode && !isPolygonCompleted) {
+                    polygonVertices.push({ lat: latlng.getLat(), lng: latlng.getLng() });
+                    renderPolygonOverlay();
+                    return;
+                }
+
+                const isBrandNewSelection = !selectedCoords && !editingOriginalTreeId;
+                selectedCoords = { lat: latlng.getLat(), lng: latlng.getLng() };
+                
+                if (!activeMarker) {
+                    activeMarker = new kakao.maps.Marker({ position: latlng, map: map });
+                } else {
+                    activeMarker.setPosition(latlng);
+                    if (!activeMarker.getMap()) activeMarker.setMap(map);
+                }
+
+                document.getElementById("coords").value = `선택 좌표: ${selectedCoords.lat.toFixed(6)}, ${selectedCoords.lng.toFixed(6)}`;
+
+                const treeIdInput = document.getElementById("treeId");
+                if (isBrandNewSelection || !treeIdInput.value.trim()) {
+                    treeIdInput.value = String(getNextTreeNumber());
                 }
             });
 
@@ -1664,7 +2059,9 @@
                 createdLocationRecords.set(String(payload.tree_id), {
                     tree_id: payload.tree_id,
                     species: payload.species || "",
-                    quantity: qtyVal
+                    quantity: qtyVal,
+                    lat: payload.lat,
+                    lng: payload.lng
                 });
                 refreshCreatedWorkQuantityPanel();
 
