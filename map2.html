@@ -655,7 +655,7 @@
             background-color: #475569;
         }
 
-        /* 인쇄 시 여백 최소화 및 선택 사각형 영역 위주 출력 */
+        /* 인쇄 시 불필요 UI 숨김 및 선택 사각형 크롭 적용 */
         @media print {
             html, body {
                 width: 100% !important;
@@ -674,32 +674,21 @@
             #work-status-board {
                 display: none !important;
             }
-            #map-wrapper {
-                position: fixed !important;
-                inset: 0 !important;
-                width: 100% !important;
-                height: 100% !important;
-                min-height: 100% !important;
-                margin: 0 !important;
-                padding: 0 !important;
-            }
-            #map {
-                width: 100% !important;
-                height: 100% !important;
-            }
             #print-area-summary {
                 display: block !important;
                 top: 4mm !important;
                 left: 4mm !important;
+                z-index: 30 !important;
             }
         }
     </style>
     <style id="print-orientation-style">
         @page {
             size: A4 portrait;
-            margin: 3mm;
+            margin: 2mm;
         }
     </style>
+    <style id="print-crop-style"></style>
     <!-- 카카오맵 JS SDK -->
     <script type="text/javascript" src="//dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6"></script>
 </head>
@@ -1028,7 +1017,7 @@
         }
 
         // -------------------------------------------------------------
-        // 출력모드, A4/A3 용지 선택, fitBounds 및 네 점 선택 사각형 제어
+        // 출력모드, A4/A3 용지 선택, fitBounds, 선택 사각형 크롭 출력 제어
         // -------------------------------------------------------------
         let isPrintModeActive = false;
         let isSelectingFourPoints = false;
@@ -1037,6 +1026,8 @@
         let fourPointPolygon = null;
         let recommendedOrientation = "landscape"; // "landscape" | "portrait"
         let selectedPaperSize = "A4"; // "A4" | "A3"
+        let hiddenOutsideMarkers = [];
+        let wasRouteHiddenForPrint = false;
 
         function createCornerDotImage(index) {
             const size = 18;
@@ -1117,8 +1108,8 @@
             return bounds;
         }
 
-        // 선택 사각형 영역 중심 자동 맞춤 줌 (여백 최소화: padding 6px)
-        window.fitBoundsToSelectedArea = function(showMessage = true, minPadding = 6) {
+        // 선택 사각형 영역 중심 자동 맞춤 줌 (여백 최소화: padding 4px)
+        window.fitBoundsToSelectedArea = function(showMessage = true, minPadding = 4) {
             if (fourPointCoords.length < 2) {
                 if (showMessage) {
                     alert("영역을 맞추려면 최소 2개 이상의 점을 선택해 주세요.");
@@ -1381,6 +1372,114 @@
             }
         };
 
+        // 선택 사각형 바깥의 마커/동선선 임시 숨김 및 복원
+        function hideOutsideElementsForPrint() {
+            hiddenOutsideMarkers = [];
+            if (fourPointCoords.length >= 3) {
+                markerList.forEach(item => {
+                    const inside = isPointInPolygon(new kakao.maps.LatLng(item.lat, item.lng), fourPointCoords);
+                    if (!inside && item.marker) {
+                        item.marker.setMap(null);
+                        hiddenOutsideMarkers.push(item.marker);
+                    }
+                });
+            }
+            if (routePolyline && routePolyline.getMap()) {
+                routePolyline.setMap(null);
+                wasRouteHiddenForPrint = true;
+            } else {
+                wasRouteHiddenForPrint = false;
+            }
+        }
+
+        function restoreElementsAfterPrint() {
+            hiddenOutsideMarkers.forEach(marker => {
+                if (marker) marker.setMap(map);
+            });
+            hiddenOutsideMarkers = [];
+
+            if (wasRouteHiddenForPrint && isRouteLineVisible) {
+                renderNumberRouteLine();
+            }
+            wasRouteHiddenForPrint = false;
+        }
+
+        // 선택 사각형 화면 픽셀 영역을 계산해 인쇄 시 해당 사각형만 크롭하여 꽉 차게 출력
+        function applyRectanglePrintCropStyle(orientation) {
+            const cropStyleEl = document.getElementById("print-crop-style");
+            if (!cropStyleEl) return;
+
+            const wrapperEl = document.getElementById("map-wrapper");
+            const rect = wrapperEl ? wrapperEl.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight };
+            const viewW = Math.max(100, rect.width || window.innerWidth);
+            const viewH = Math.max(100, rect.height || window.innerHeight);
+
+            const proj = map.getProjection();
+            let minX = 0, maxX = viewW, minY = 0, maxY = viewH;
+
+            if (proj && fourPointCoords.length >= 3) {
+                const pts = fourPointCoords.map(ll => proj.containerPointFromCoords(ll));
+                minX = Math.max(0, Math.min(...pts.map(p => p.x)));
+                maxX = Math.min(viewW, Math.max(...pts.map(p => p.x)));
+                minY = Math.max(0, Math.min(...pts.map(p => p.y)));
+                maxY = Math.min(viewH, Math.max(...pts.map(p => p.y)));
+            }
+
+            const cropW = Math.max(40, maxX - minX);
+            const cropH = Math.max(40, maxY - minY);
+
+            // 인쇄 용지(A4/A3) 비율에 맞춰 크롭된 사각형을 페이지 내에 최대 크기로 스케일링
+            const isLandscape = orientation === "landscape";
+            const pageAspect = isLandscape ? (297 / 210) : (210 / 297);
+            const cropAspect = cropW / cropH;
+
+            let scaleFactor = 1;
+            if (cropAspect >= pageAspect) {
+                // 가로 기준 맞춤
+                scaleFactor = viewW / cropW;
+            } else {
+                // 세로 기준 맞춤
+                scaleFactor = viewH / cropH;
+            }
+            scaleFactor = Math.max(1, Math.min(scaleFactor, 4));
+
+            const scaledW = cropW * scaleFactor;
+            const scaledH = cropH * scaleFactor;
+            const offsetLeft = Math.max(0, (viewW - scaledW) / 2) - (minX * scaleFactor);
+            const offsetTop = Math.max(0, (viewH - scaledH) / 2) - (minY * scaleFactor);
+
+            cropStyleEl.innerHTML = `
+                @media print {
+                    #map-wrapper {
+                        position: fixed !important;
+                        top: 0 !important;
+                        left: 0 !important;
+                        width: 100vw !important;
+                        height: 100vh !important;
+                        overflow: hidden !important;
+                        background: #ffffff !important;
+                    }
+                    #map {
+                        position: absolute !important;
+                        top: 0 !important;
+                        left: 0 !important;
+                        width: ${viewW}px !important;
+                        height: ${viewH}px !important;
+                        transform-origin: 0 0 !important;
+                        transform: translate3d(${offsetLeft.toFixed(1)}px, ${offsetTop.toFixed(1)}px, 0) scale(${scaleFactor.toFixed(3)}) !important;
+                        clip-path: inset(${minY.toFixed(1)}px ${(viewW - maxX).toFixed(1)}px ${(viewH - maxY).toFixed(1)}px ${minX.toFixed(1)}px) !important;
+                    }
+                }
+            `;
+        }
+
+        function clearRectanglePrintCropStyle() {
+            const cropStyleEl = document.getElementById("print-crop-style");
+            if (cropStyleEl) {
+                cropStyleEl.innerHTML = "";
+            }
+        }
+
         // 선택 사각형에 여백을 최소화하여 맞춘 뒤 인쇄로 전송
         function executePrintWithOrientation(orientation) {
             if (fourPointCoords.length < 3) {
@@ -1392,17 +1491,20 @@
             const paper = selectedPaperSize === "A3" ? "A3" : "A4";
             const styleEl = document.getElementById("print-orientation-style");
             if (styleEl) {
-                styleEl.innerHTML = `@page { size: ${paper} ${validOrientation}; margin: 3mm; }`;
+                styleEl.innerHTML = `@page { size: ${paper} ${validOrientation}; margin: 2mm; }`;
             }
 
             const prevCenter = map.getCenter();
             const prevLevel = map.getLevel();
 
             updatePrintAreaSummary();
-            fitBoundsToSelectedArea(false, 4);
+            fitBoundsToSelectedArea(false, 2);
+            hideOutsideElementsForPrint();
 
             const afterPrintHandler = () => {
                 window.removeEventListener("afterprint", afterPrintHandler);
+                clearRectanglePrintCropStyle();
+                restoreElementsAfterPrint();
                 map.setLevel(prevLevel);
                 map.setCenter(prevCenter);
                 map.relayout();
@@ -1412,8 +1514,9 @@
 
             setTimeout(() => {
                 map.relayout();
+                applyRectanglePrintCropStyle(validOrientation);
                 window.print();
-            }, 220);
+            }, 260);
         }
 
         window.printRecommendedOrientation = function() {
@@ -1444,7 +1547,7 @@
 
                 if (fourPointCoords.length >= 4) {
                     isSelectingFourPoints = false;
-                    fitBoundsToSelectedArea(false, 6);
+                    fitBoundsToSelectedArea(false, 4);
                     const dim = getFourPointDimensions();
                     const recLabel = dim && dim.orientation === "landscape" ? "가로방향" : "세로방향";
                     setStatusBanner(`네 점 사각형 완성 & 여백 최소화 맞춤! [${selectedPaperSize} ${recLabel}] 출력을 추천합니다.`, "success");
