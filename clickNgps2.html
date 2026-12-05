@@ -629,7 +629,7 @@
             display: inline-block;
         }
 
-        /* 인쇄용 스타일: 최소 사각형만 크롭한 이미지를 용지 크기에 맞춰 출력 */
+        /* 인쇄용 스타일: 테두리 없이 최소 사각형 내부 콘텐츠만 용지에 맞춰 출력 */
         @media print {
             html, body {
                 width: 100% !important;
@@ -679,12 +679,14 @@
                 height: calc(100% - 28px) !important;
                 overflow: hidden !important;
                 background: #ffffff !important;
+                border: none !important;
                 box-sizing: border-box;
             }
             #cropped-print-image {
                 width: 100% !important;
                 height: 100% !important;
                 object-fit: contain !important;
+                border: none !important;
                 display: block !important;
             }
         }
@@ -701,9 +703,9 @@
         <span id="print-polygon-qty-summary">다각형 내 총 작업주수: 0주 (0개소)</span>
     </div>
 
-    <!-- 인쇄 시 최소 사각형만 잘라낸 이미지 표시 영역 -->
+    <!-- 인쇄 시 최소 사각형 내부 내용만 표시하는 영역 -->
     <div id="cropped-print-stage">
-        <img id="cropped-print-image" alt="최소 사각형 출력 영역">
+        <img id="cropped-print-image" alt="최소 사각형 내부 출력 내용">
     </div>
 
     <div id="map-wrapper">
@@ -1113,11 +1115,11 @@
                 recommendedOrientation = evaluateBestOrientationForFrame(printFrameBoundsData);
                 execBtn.disabled = isCapturingPrint;
                 if (isCapturingPrint) {
-                    execBtn.textContent = "⏳ 최소 사각형 자르는 중...";
+                    execBtn.textContent = "⏳ 내부 내용 추출 중...";
                 } else if (recommendedOrientation === "landscape") {
-                    execBtn.textContent = "🖨️ 최소사각형 가로 출력";
+                    execBtn.textContent = "🖨️ 영역 내부 가로 출력";
                 } else {
-                    execBtn.textContent = "🖨️ 최소사각형 세로 출력";
+                    execBtn.textContent = "🖨️ 영역 내부 세로 출력";
                 }
 
                 let insideCount = 0;
@@ -1128,7 +1130,7 @@
                 if (statusEl) {
                     const dirLabel = recommendedOrientation === "landscape" ? "가로방향" : "세로방향";
                     const selText = hasSelectedVertex ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b>` : "";
-                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 다각형 내 수목 <b>${insideCount}</b>개소 · <b>${dirLabel}</b> 용지 맞춤 크롭 출력${selText}`;
+                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 내부 수목 <b>${insideCount}</b>개소 · <b>${dirLabel}</b> 내부 내용 출력${selText}`;
                 }
             }
 
@@ -1340,15 +1342,15 @@
                 applyPolygonScopeFilter();
             };
 
-            // 최소 사각형이 화면 안에 온전히 들어오도록 지도를 맞추고, 화면 픽셀 좌표를 반환
-            function prepareViewportAndGetFramePixelRect(frameBounds) {
+            // 최소 사각형 내부 영역이 화면 안에 온전히 들어오도록 맞추고 픽셀 좌표를 반환
+            function prepareViewportAndGetInnerPixelRect(frameBounds) {
                 const frameCenter = new kakao.maps.LatLng(frameBounds.centerLat, frameBounds.centerLng);
                 const sw = new kakao.maps.LatLng(frameBounds.minLat, frameBounds.minLng);
                 const ne = new kakao.maps.LatLng(frameBounds.maxLat, frameBounds.maxLng);
                 const bounds = new kakao.maps.LatLngBounds(sw, ne);
 
                 map.relayout();
-                map.setBounds(bounds, 12, 12, 12, 12);
+                map.setBounds(bounds, 4, 4, 4, 4);
                 map.setCenter(frameCenter);
 
                 const cw = mapContainer.clientWidth || 1;
@@ -1377,7 +1379,7 @@
                 let guard = 0;
                 while (
                     rect &&
-                    (rect.left < 4 || rect.top < 4 || rect.right > cw - 4 || rect.bottom > ch - 4) &&
+                    (rect.left < 2 || rect.top < 2 || rect.right > cw - 2 || rect.bottom > ch - 2) &&
                     map.getLevel() < 14 &&
                     guard < 12
                 ) {
@@ -1390,21 +1392,21 @@
                 return rect;
             }
 
-            // 화면에서 최소 사각형 영역만 정확히 잘라내어 Data URL로 반환
-            async function captureCroppedMinimumFrameDataUrl(frameBounds) {
-                const rect = prepareViewportAndGetFramePixelRect(frameBounds);
+            // 최소 사각형 내부 내용만 잘라내어 Data URL로 생성(사각형 테두리·프레임 오버레이는 제거)
+            async function captureInnerContentDataUrl(frameBounds) {
+                const rect = prepareViewportAndGetInnerPixelRect(frameBounds);
                 if (!rect || typeof html2canvas !== "function") {
                     return null;
                 }
 
-                // 캡처 직전 다각형·점·최소 사각형 오버레이 숨김(수목 번호 뱃지와 동선 선은 유지)
+                // 사각형 테두리·다각형·라벨 오버레이는 출력 대상에서 제외하고 내부 수목/동선/지도만 남김
                 clearPolygonMapOverlays();
 
                 await new Promise(resolve => setTimeout(resolve, 250));
 
                 const canvas = await html2canvas(mapWrapper, {
                     useCORS: true,
-                    allowTaint: false,
+                    allowTaint: true,
                     backgroundColor: "#ffffff",
                     logging: false,
                     ignoreElements: (el) => {
@@ -1412,7 +1414,8 @@
                             el.id === "print-toolbar" ||
                             el.id === "network-mode-box" ||
                             el.id === "offline-stack-drawer" ||
-                            el.id === "compass-btn";
+                            el.id === "compass-btn" ||
+                            el.id === "work-qty-panel";
                     }
                 });
 
@@ -1452,7 +1455,7 @@
                 setTimeout(() => { map.relayout(); }, 100);
             });
 
-            // 최소 사각형 영역만 잘라내어 출력용지에 맞춰 인쇄 실행
+            // 최소 사각형 내부 내용만 잘라내어 출력용지에 맞춰 인쇄 실행
             window.executeOptimizedPrint = async function() {
                 if (!hasActivePrintPolygon() || !printFrameBoundsData || isCapturingPrint) {
                     if (!hasActivePrintPolygon() || !printFrameBoundsData) {
@@ -1485,9 +1488,9 @@
                 updatePrintHeaderBanner();
 
                 try {
-                    const croppedDataUrl = await captureCroppedMinimumFrameDataUrl(targetFrame);
-                    if (!croppedDataUrl) {
-                        alert("최소 사각형 영역 이미지를 생성하지 못했습니다.");
+                    const innerDataUrl = await captureInnerContentDataUrl(targetFrame);
+                    if (!innerDataUrl) {
+                        alert("최소 사각형 내부 영역을 생성하지 못했습니다.");
                         if (isPrintMode && polygonVertices.length > 0) {
                             renderPolygonOverlay();
                         }
@@ -1496,13 +1499,13 @@
 
                     const imgEl = document.getElementById("cropped-print-image");
                     if (imgEl) {
-                        imgEl.src = croppedDataUrl;
+                        imgEl.src = innerDataUrl;
                     }
 
                     window.print();
                 } catch (err) {
-                    console.error("최소 사각형 크롭 인쇄 오류:", err);
-                    alert("최소 사각형 영역 캡처 중 오류가 발생했습니다. (외부 지도 타일 보안 정책으로 차단된 경우 로컬 서버에서 실행해 주세요.)");
+                    console.error("최소 사각형 내부 출력 오류:", err);
+                    alert("영역 내부 내용을 추출하는 중 오류가 발생했습니다. (로컬/웹 서버 환경에서 실행해 주세요.)");
                     if (isPrintMode && polygonVertices.length > 0) {
                         renderPolygonOverlay();
                     }
