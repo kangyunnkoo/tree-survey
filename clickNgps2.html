@@ -853,7 +853,7 @@
             let isZoomed = false;
             let isStackDrawerOpen = false;
 
-            // 출력모드 및 다각형/출력 프레임 상태
+            // 출력모드 및 다각형/최소 사각형 상태
             let isPrintMode = false;
             let isPolygonCompleted = false;
             let polygonVertices = []; // { lat, lng }
@@ -1057,6 +1057,7 @@
                 renderRoutePolylineFromStack();
             };
 
+            // 다각형의 모든 점을 포함하는 최소 사각형(Bounding Box) 계산
             function getMinimumBoundingFrame(pts) {
                 let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
                 pts.forEach(p => {
@@ -1119,9 +1120,9 @@
                 recommendedOrientation = evaluateBestOrientationForFrame(printFrameBoundsData);
                 execBtn.disabled = false;
                 if (recommendedOrientation === "landscape") {
-                    execBtn.textContent = "🖨️ 프레임 기준 가로 출력";
+                    execBtn.textContent = "🖨️ 최소사각형 가로 출력";
                 } else {
-                    execBtn.textContent = "🖨️ 프레임 기준 세로 출력";
+                    execBtn.textContent = "🖨️ 최소사각형 세로 출력";
                 }
 
                 let insideCount = 0;
@@ -1132,10 +1133,11 @@
                 if (statusEl) {
                     const dirLabel = recommendedOrientation === "landscape" ? "가로방향" : "세로방향";
                     const selText = hasSelectedVertex ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b>` : "";
-                    statusEl.innerHTML = `<b>출력 프레임 생성 (${polygonVertices.length}점):</b> 다각형 내 수목 <b>${insideCount}</b>개소 · 프레임 기준 <b>${dirLabel}</b> 용지 맞춤 인쇄${selText}`;
+                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 다각형 내 수목 <b>${insideCount}</b>개소 · <b>${dirLabel}</b> 용지 맞춤 인쇄${selText}`;
                 }
             }
 
+            // 지도 위에 표시된 다각형, 점 마커, 최소 사각형 및 라벨 삭제
             function clearPolygonMapOverlays() {
                 if (printPolygon) {
                     printPolygon.setMap(null);
@@ -1208,6 +1210,7 @@
                 });
 
                 if (isPolygonCompleted && kakaoPath.length >= 3) {
+                    // 1) 다각형 표시
                     printPolygon = new kakao.maps.Polygon({
                         path: kakaoPath,
                         strokeWeight: 2,
@@ -1220,6 +1223,7 @@
                     });
                     printPolygon.setMap(map);
 
+                    // 2) 다각형의 모든 점을 포함하는 최소 사각형 표시
                     printFrameBoundsData = getMinimumBoundingFrame(polygonVertices);
                     const sw = new kakao.maps.LatLng(printFrameBoundsData.minLat, printFrameBoundsData.minLng);
                     const ne = new kakao.maps.LatLng(printFrameBoundsData.maxLat, printFrameBoundsData.maxLng);
@@ -1239,7 +1243,7 @@
 
                     const frameTagEl = document.createElement("div");
                     frameTagEl.className = "print-frame-tag";
-                    frameTagEl.textContent = "출력 프레임";
+                    frameTagEl.textContent = "최소 사각형 출력범위";
 
                     printFrameLabelOverlay = new kakao.maps.CustomOverlay({
                         position: new kakao.maps.LatLng(printFrameBoundsData.maxLat, printFrameBoundsData.minLng),
@@ -1344,8 +1348,8 @@
                 applyPolygonScopeFilter();
             };
 
-            // 프레임 사각형이 현재 지도 뷰포트(및 인쇄 영역)에 꽉 차도록 맞추되 모서리가 잘리지 않게 조정
-            function fitMapTightlyToPrintFrame(frameBounds) {
+            // 최소 사각형의 네 모서리가 용지 비율 영역(상단 헤더 제외)에 최대한 가깝게 차도록 확대/축소 레벨을 맞춤
+            function fitMapToPaperClosely(frameBounds, orientation) {
                 const frameCenter = new kakao.maps.LatLng(frameBounds.centerLat, frameBounds.centerLng);
                 const sw = new kakao.maps.LatLng(frameBounds.minLat, frameBounds.minLng);
                 const ne = new kakao.maps.LatLng(frameBounds.maxLat, frameBounds.maxLng);
@@ -1355,33 +1359,68 @@
                 map.setBounds(bounds, 0, 0, 0, 0);
                 map.setCenter(frameCenter);
 
-                // setBounds 후 네 모서리가 뷰포트 안에 들어오는지 확인하고, 여백이 크면 한 단계 확대
                 const proj = map.getProjection();
-                if (proj) {
-                    const cw = mapContainer.clientWidth || 1;
-                    const ch = mapContainer.clientHeight || 1;
+                const cw = mapContainer.clientWidth || 1;
+                const ch = mapContainer.clientHeight || 1;
+                if (!proj || cw <= 0 || ch <= 0) return;
+
+                // 용지 비율(A4 가로 297:210, 세로 210:297)에 맞춘 목표 출력영역 크기 계산
+                const paperRatio = orientation === "landscape" ? (297 / 210) : (210 / 297);
+                let targetW = cw;
+                let targetH = ch;
+                if (cw / ch > paperRatio) {
+                    targetW = ch * paperRatio;
+                } else {
+                    targetH = cw / paperRatio;
+                }
+                // 상단 헤더(28px) 및 미세 안전여백(96%) 반영
+                const usableW = Math.max(targetW * 0.96, 1);
+                const usableH = Math.max(Math.min(targetH, ch - 28) * 0.96, 1);
+
+                function measureFramePixels() {
+                    const pProj = map.getProjection();
+                    if (!pProj) return { w: 0, h: 0, fits: true };
                     const corners = [
                         new kakao.maps.LatLng(frameBounds.minLat, frameBounds.minLng),
                         new kakao.maps.LatLng(frameBounds.minLat, frameBounds.maxLng),
                         new kakao.maps.LatLng(frameBounds.maxLat, frameBounds.minLng),
                         new kakao.maps.LatLng(frameBounds.maxLat, frameBounds.maxLng)
                     ];
-                    const pts = corners.map(c => proj.containerPointFromCoords(c));
-                    const minX = Math.min(...pts.map(p => p.x));
-                    const maxX = Math.max(...pts.map(p => p.x));
-                    const minY = Math.min(...pts.map(p => p.y));
-                    const maxY = Math.max(...pts.map(p => p.y));
-                    const spanW = maxX - minX;
-                    const spanH = maxY - minY;
+                    const pts = corners.map(c => pProj.containerPointFromCoords(c));
+                    const w = Math.max(...pts.map(p => p.x)) - Math.min(...pts.map(p => p.x));
+                    const h = Math.max(...pts.map(p => p.y)) - Math.min(...pts.map(p => p.y));
+                    return {
+                        w,
+                        h,
+                        fits: w <= usableW && h <= usableH
+                    };
+                }
 
-                    if (spanW > 0 && spanH > 0) {
-                        const fillRatio = Math.max(spanW / cw, spanH / ch);
-                        const curLvl = map.getLevel();
-                        if (fillRatio < 0.55 && curLvl > 1) {
-                            map.setLevel(curLvl - 1, { anchor: frameCenter });
-                            map.setCenter(frameCenter);
-                        }
+                // 1) 만약 최소 사각형이 목표 출력영역을 넘어가면 들어올 때까지 축소(레벨 증가)
+                let guard = 0;
+                while (!measureFramePixels().fits && map.getLevel() < 14 && guard < 12) {
+                    map.setLevel(map.getLevel() + 1, { anchor: frameCenter });
+                    map.setCenter(frameCenter);
+                    guard += 1;
+                }
+
+                // 2) 최소 사각형이 목표 출력영역보다 작으면 영역을 벗어나지 않는 선에서 최대한 확대(레벨 감소)
+                guard = 0;
+                while (map.getLevel() > 1 && guard < 12) {
+                    const cur = measureFramePixels();
+                    const curFill = Math.max(cur.w / usableW, cur.h / usableH);
+                    if (curFill >= 0.85) break;
+
+                    const prevLvl = map.getLevel();
+                    map.setLevel(prevLvl - 1, { anchor: frameCenter });
+                    map.setCenter(frameCenter);
+                    const next = measureFramePixels();
+                    if (!next.fits) {
+                        map.setLevel(prevLvl, { anchor: frameCenter });
+                        map.setCenter(frameCenter);
+                        break;
                     }
+                    guard += 1;
                 }
             }
 
@@ -1390,16 +1429,23 @@
                     map.setLevel(prePrintViewState.level);
                     map.setCenter(new kakao.maps.LatLng(prePrintViewState.lat, prePrintViewState.lng));
                     prePrintViewState = null;
-                    setTimeout(() => { map.relayout(); }, 100);
                 }
+                // 인쇄 후 선택한 점/다각형/최소 사각형 상태 복구
+                if (isPrintMode && polygonVertices.length > 0) {
+                    renderPolygonOverlay();
+                    applyPolygonScopeFilter();
+                }
+                setTimeout(() => { map.relayout(); }, 100);
             });
 
+            // 다각형과 최소 사각형을 지도에서 삭제한 뒤, 최소 사각형 기준으로 용지에 맞춰 출력
             window.executeOptimizedPrint = function() {
                 if (!hasActivePrintPolygon() || !printFrameBoundsData) {
-                    alert("먼저 [다각형 완료]를 눌러 출력 프레임을 생성해 주세요.");
+                    alert("먼저 [다각형 완료]를 눌러 출력범위를 설정해 주세요.");
                     return;
                 }
 
+                const targetFrame = { ...printFrameBoundsData };
                 const prevCenter = map.getCenter();
                 prePrintViewState = {
                     lat: prevCenter.getLat(),
@@ -1407,7 +1453,7 @@
                     level: map.getLevel()
                 };
 
-                const orientation = evaluateBestOrientationForFrame(printFrameBoundsData);
+                const orientation = evaluateBestOrientationForFrame(targetFrame);
                 recommendedOrientation = orientation;
 
                 const pageStyleEl = document.getElementById("dynamic-print-page-style");
@@ -1416,13 +1462,16 @@
                     pageStyleEl.textContent = `@media print { @page { size: ${pageSizeCss}; margin: 0; } }`;
                 }
 
-                fitMapTightlyToPrintFrame(printFrameBoundsData);
+                // 출력으로 넘길 때 선택한 점들로 이루어진 다각형과 최소 사각형 삭제
+                clearPolygonMapOverlays();
+
                 applyPolygonScopeFilter();
                 updatePrintHeaderBanner();
+                fitMapToPaperClosely(targetFrame, orientation);
 
                 setTimeout(() => {
                     map.relayout();
-                    map.setCenter(new kakao.maps.LatLng(printFrameBoundsData.centerLat, printFrameBoundsData.centerLng));
+                    map.setCenter(new kakao.maps.LatLng(targetFrame.centerLat, targetFrame.centerLng));
                     window.print();
                 }, 400);
             };
