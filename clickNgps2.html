@@ -20,11 +20,6 @@
             flex-direction: column;
         }
 
-        #print-header-banner,
-        #cropped-print-stage {
-            display: none;
-        }
-
         #map-wrapper {
             width: 100%;
             flex: 1;
@@ -252,6 +247,23 @@
             font-size: 11px;
             color: #212529;
             line-height: 1.35;
+        }
+        .print-toolbar-options {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            font-size: 11px;
+            color: #343a40;
+        }
+        .print-toolbar-options select {
+            width: auto;
+            height: 24px;
+            font-size: 11px;
+            padding: 0 6px;
+            border-radius: 4px;
+            border: 1px solid #ced4da;
+            background: #f8f9fa;
         }
         .print-toolbar-actions {
             display: flex;
@@ -629,85 +641,70 @@
             display: inline-block;
         }
 
-        /* 인쇄용 스타일: 테두리 없이 최소 사각형 내부 콘텐츠만 용지에 맞춰 출력 */
+        /* 🖨️ 출력모드 인쇄 시 용지 외곽선에 맞춰 중심 기준으로 출력 */
         @media print {
+            @page {
+                margin: 0;
+            }
+
             html, body {
-                width: 100% !important;
-                height: 100% !important;
                 margin: 0 !important;
                 padding: 0 !important;
-                overflow: hidden !important;
+                width: 100vw !important;
+                height: 100vh !important;
                 background: #ffffff !important;
-                display: block !important;
+                overflow: hidden !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
             }
-            #map-wrapper,
-            #panel {
+
+            #panel,
+            #zoom-toggle-btn,
+            #print-toolbar,
+            #network-mode-box,
+            #offline-stack-drawer,
+            #compass-btn,
+            #work-qty-panel,
+            .poly-vertex-dot,
+            .print-frame-tag {
                 display: none !important;
             }
-            #print-header-banner {
-                display: flex !important;
-                align-items: center;
-                justify-content: space-between;
-                gap: 12px;
+
+            #map-wrapper {
                 position: fixed !important;
                 top: 0 !important;
                 left: 0 !important;
-                right: 0 !important;
-                height: 28px !important;
-                padding: 0 8px !important;
-                background: #ffffff !important;
-                border-bottom: 1.5px solid #212529 !important;
-                font-size: 12px !important;
-                font-weight: 800 !important;
-                color: #212529 !important;
-                z-index: 1000 !important;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                box-sizing: border-box;
-            }
-            #cropped-print-stage {
-                display: flex !important;
-                align-items: center;
-                justify-content: center;
-                position: fixed !important;
-                top: 28px !important;
-                left: 0 !important;
-                right: 0 !important;
-                bottom: 0 !important;
-                width: 100% !important;
-                height: calc(100% - 28px) !important;
+                width: 100vw !important;
+                height: 100vh !important;
+                margin: 0 !important;
+                padding: 0 !important;
                 overflow: hidden !important;
-                background: #ffffff !important;
-                border: none !important;
-                box-sizing: border-box;
             }
-            #cropped-print-image {
-                width: 100% !important;
-                height: 100% !important;
-                object-fit: contain !important;
-                border: none !important;
-                display: block !important;
+
+            body.print-rect-active #map {
+                position: absolute !important;
+                top: 50% !important;
+                left: 50% !important;
+                width: var(--print-frame-w, 100%) !important;
+                height: var(--print-frame-h, 100%) !important;
+                transform: translate(-50%, -50%) scale(var(--print-cover-scale, 1)) !important;
+                transform-origin: center center !important;
             }
         }
     </style>
-    <style id="dynamic-print-page-style"></style>
-    <!-- 카카오맵 JS SDK & html2canvas -->
+
+    <!-- 인쇄 용지 크기 및 방향을 동적으로 결정하는 CSS 태그 -->
+    <style id="print-page-style">
+        @page {
+            size: A4 portrait;
+            margin: 0;
+        }
+    </style>
+
+    <!-- 카카오맵 JS SDK -->
     <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6&autoload=false"></script>
-    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 </head>
 <body>
-    <!-- 인쇄 상단 한 줄 헤더 (작업지도 제목 + 다각형 내 총 작업주수) -->
-    <div id="print-header-banner">
-        <span id="print-map-title">나무주사목 작업지도</span>
-        <span id="print-polygon-qty-summary">다각형 내 총 작업주수: 0주 (0개소)</span>
-    </div>
-
-    <!-- 인쇄 시 최소 사각형 내부 내용만 표시하는 영역 -->
-    <div id="cropped-print-stage">
-        <img id="cropped-print-image" alt="최소 사각형 내부 출력 내용">
-    </div>
-
     <div id="map-wrapper">
         <button id="zoom-toggle-btn">🔍 2배 확대 ON/OFF</button>
 
@@ -716,11 +713,23 @@
             <div class="print-toolbar-info" id="print-mode-status">
                 <b>출력모드:</b> 지도에서 점을 찍어 영역을 만든 뒤 [다각형 완료]를 누르세요. (점 클릭 시 선택 후 취소 가능)
             </div>
+            <div class="print-toolbar-options">
+                <label for="printPaperSize">용지:</label>
+                <select id="printPaperSize">
+                    <option value="A4" selected>A4</option>
+                    <option value="A3">A3</option>
+                </select>
+                <label for="printOrientation">방향:</label>
+                <select id="printOrientation">
+                    <option value="portrait" selected>세로</option>
+                    <option value="landscape">가로</option>
+                </select>
+            </div>
             <div class="print-toolbar-actions">
                 <button type="button" id="finish-poly-btn" class="btn-print-action btn-finish-poly" onclick="finishPolygonSelection()">다각형 완료</button>
                 <button type="button" id="cancel-vertex-btn" class="btn-print-action btn-cancel-vertex" onclick="removeSelectedVertex()" disabled>선택 점 취소</button>
                 <button type="button" class="btn-print-action btn-reset-poly" onclick="resetPrintPolygon()">영역 초기화</button>
-                <button type="button" id="print-exec-btn" class="btn-print-action btn-exec-print" onclick="executeOptimizedPrint()" disabled>🖨️ 인쇄 방향 분석 중</button>
+                <button type="button" id="exec-print-btn" class="btn-print-action btn-exec-print" onclick="executePrintFromPrintMode()" disabled>🖨️ 최소사각형 인쇄/PDF</button>
             </div>
         </div>
 
@@ -827,7 +836,6 @@
         kakao.maps.load(function() {
             const params = new URLSearchParams(window.location.search);
             const masterId = params.get("master_id") || "";
-            const mapTitleParam = (params.get("title") || "").trim();
             const centerLat = parseFloat(params.get("lat")) || 37.5794;
             const centerLng = parseFloat(params.get("lng")) || 126.9033;
             
@@ -847,7 +855,8 @@
             let editingOriginalTreeId = null;
             let isZoomed = false;
             let isStackDrawerOpen = false;
-            let isCapturingPrint = false;
+            let isPreparingPrint = false;
+            let savedMapStateBeforePrint = null;
 
             // 출력모드 및 다각형/최소 사각형 상태
             let isPrintMode = false;
@@ -860,8 +869,6 @@
             let printFrameLabelOverlay = null;
             let printFrameBoundsData = null;
             let vertexOverlays = [];
-            let recommendedOrientation = "landscape";
-            let prePrintViewState = null;
 
             let isDragging = false;
             let startX = 0, startY = 0;
@@ -872,32 +879,6 @@
             const zoomBtn = document.getElementById("zoom-toggle-btn");
             const compassBtn = document.getElementById("compass-btn");
             const mapWrapper = document.getElementById("map-wrapper");
-
-            function getWorkMapTitle() {
-                if (mapTitleParam) return mapTitleParam;
-                if (masterId) return `나무주사목 작업지도 (${masterId})`;
-                return "나무주사목 작업지도";
-            }
-
-            function updatePrintHeaderBanner() {
-                const titleEl = document.getElementById("print-map-title");
-                const summaryEl = document.getElementById("print-polygon-qty-summary");
-                if (titleEl) {
-                    titleEl.textContent = getWorkMapTitle();
-                }
-
-                let polyTotalQty = 0;
-                let polyCount = 0;
-                createdLocationRecords.forEach(rec => {
-                    if (!isItemIncludedForPrintScope(rec)) return;
-                    polyCount += 1;
-                    polyTotalQty += (parseInt(rec.quantity, 10) || 0);
-                });
-
-                if (summaryEl) {
-                    summaryEl.textContent = `다각형 내 총 작업주수: ${polyTotalQty.toLocaleString()}주 (${polyCount.toLocaleString()}개소)`;
-                }
-            }
 
             function getBadgeBackgroundColorBySpecies(species) {
                 const normalized = String(species || "").trim();
@@ -940,7 +921,7 @@
                 return isPointInPolygon(item.lat, item.lng, polygonVertices);
             }
 
-            function refreshCreatedWorkQuantityPanel() {
+            function getScopeTotals() {
                 let totalQty = 0;
                 let jangsongQty = 0;
                 let landscapeQty = 0;
@@ -962,6 +943,12 @@
                         jangsongQty += qty;
                     }
                 });
+
+                return { totalQty, jangsongQty, landscapeQty, bansoQty, includedCount };
+            }
+
+            function refreshCreatedWorkQuantityPanel() {
+                const { totalQty, jangsongQty, landscapeQty, bansoQty, includedCount } = getScopeTotals();
 
                 const qtyEl = document.getElementById("created-total-qty");
                 const jangsongEl = document.getElementById("qty-jangsong");
@@ -986,8 +973,6 @@
                         scopeTagEl.style.color = "#1864ab";
                     }
                 }
-
-                updatePrintHeaderBanner();
             }
 
             window.toggleWorkQtyPanel = function() {
@@ -1076,13 +1061,20 @@
                 };
             }
 
-            function evaluateBestOrientationForFrame(frameBounds) {
-                if (!frameBounds) return "landscape";
-                return frameBounds.widthMeters >= frameBounds.heightMeters ? "landscape" : "portrait";
+            // 참조 코드 기반 용지 규격(mm) 반환
+            function getPaperDimensionsMm(paper, orientation) {
+                const sizes = {
+                    A4: { w: 210, h: 297 },
+                    A3: { w: 297, h: 420 }
+                };
+                const base = sizes[paper] || sizes.A4;
+                const pageW = orientation === 'landscape' ? Math.max(base.w, base.h) : Math.min(base.w, base.h);
+                const pageH = orientation === 'landscape' ? Math.min(base.w, base.h) : Math.max(base.w, base.h);
+                return { pageW, pageH };
             }
 
             function updatePrintOrientationButtonUI() {
-                const execBtn = document.getElementById("print-exec-btn");
+                const printBtn = document.getElementById("exec-print-btn");
                 const cancelVertexBtn = document.getElementById("cancel-vertex-btn");
                 const statusEl = document.getElementById("print-mode-status");
 
@@ -1098,11 +1090,11 @@
                         : "선택 점 취소";
                 }
 
-                if (!execBtn) return;
+                if (!printBtn) return;
 
                 if (!hasActivePrintPolygon() || !printFrameBoundsData) {
-                    execBtn.disabled = true;
-                    execBtn.textContent = "🖨️ 다각형 완료 후 출력";
+                    printBtn.disabled = true;
+                    printBtn.textContent = "🖨️ 다각형 완료 후 인쇄";
                     if (statusEl) {
                         const selText = hasSelectedVertex
                             ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b> ([선택 점 취소]로 삭제)`
@@ -1112,15 +1104,8 @@
                     return;
                 }
 
-                recommendedOrientation = evaluateBestOrientationForFrame(printFrameBoundsData);
-                execBtn.disabled = isCapturingPrint;
-                if (isCapturingPrint) {
-                    execBtn.textContent = "⏳ 내부 내용 추출 중...";
-                } else if (recommendedOrientation === "landscape") {
-                    execBtn.textContent = "🖨️ 영역 내부 가로 출력";
-                } else {
-                    execBtn.textContent = "🖨️ 영역 내부 세로 출력";
-                }
+                printBtn.disabled = false;
+                printBtn.textContent = "🖨️ 최소사각형 인쇄/PDF";
 
                 let insideCount = 0;
                 offlineStack.forEach(it => {
@@ -1128,9 +1113,8 @@
                 });
 
                 if (statusEl) {
-                    const dirLabel = recommendedOrientation === "landscape" ? "가로방향" : "세로방향";
                     const selText = hasSelectedVertex ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b>` : "";
-                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 내부 수목 <b>${insideCount}</b>개소 · <b>${dirLabel}</b> 내부 내용 출력${selText}`;
+                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 내부 수목 <b>${insideCount}</b>개소 · 용지/방향 선택 후 인쇄/PDF${selText}`;
                 }
             }
 
@@ -1307,6 +1291,7 @@
                     if (toolbar) toolbar.classList.add("visible");
                     updatePrintOrientationButtonUI();
                 } else {
+                    resetPrintedSize();
                     if (modeBtn) {
                         modeBtn.classList.remove("active");
                         modeBtn.textContent = "출력모드";
@@ -1334,6 +1319,7 @@
             };
 
             window.resetPrintPolygon = function() {
+                resetPrintedSize();
                 polygonVertices = [];
                 selectedVertexIndex = null;
                 isPolygonCompleted = false;
@@ -1342,177 +1328,93 @@
                 applyPolygonScopeFilter();
             };
 
-            // 최소 사각형 내부 영역이 화면 안에 온전히 들어오도록 맞추고 픽셀 좌표를 반환
-            function prepareViewportAndGetInnerPixelRect(frameBounds) {
-                const frameCenter = new kakao.maps.LatLng(frameBounds.centerLat, frameBounds.centerLng);
-                const sw = new kakao.maps.LatLng(frameBounds.minLat, frameBounds.minLng);
-                const ne = new kakao.maps.LatLng(frameBounds.maxLat, frameBounds.maxLng);
-                const bounds = new kakao.maps.LatLngBounds(sw, ne);
+            // 참조 코드 스타일: 최소사각형 중심·범위를 기준으로 용지 외곽선 스케일 및 @page 반영
+            function syncPrintLayoutForMinimumRectangle(paper, orientation) {
+                if (!printFrameBoundsData) return;
 
-                map.relayout();
-                map.setBounds(bounds, 4, 4, 4, 4);
-                map.setCenter(frameCenter);
-
-                const cw = mapContainer.clientWidth || 1;
-                const ch = mapContainer.clientHeight || 1;
-
-                function getRectInWrapper() {
-                    const proj = map.getProjection();
-                    if (!proj) return null;
-                    const pSW = proj.containerPointFromCoords(sw);
-                    const pNE = proj.containerPointFromCoords(ne);
-                    const left = Math.min(pSW.x, pNE.x);
-                    const right = Math.max(pSW.x, pNE.x);
-                    const top = Math.min(pSW.y, pNE.y);
-                    const bottom = Math.max(pSW.y, pNE.y);
-                    return {
-                        left,
-                        top,
-                        right,
-                        bottom,
-                        width: Math.max(1, right - left),
-                        height: Math.max(1, bottom - top)
+                if (!savedMapStateBeforePrint) {
+                    savedMapStateBeforePrint = {
+                        center: map.getCenter(),
+                        level: map.getLevel()
                     };
                 }
 
-                let rect = getRectInWrapper();
-                let guard = 0;
-                while (
-                    rect &&
-                    (rect.left < 2 || rect.top < 2 || rect.right > cw - 2 || rect.bottom > ch - 2) &&
-                    map.getLevel() < 14 &&
-                    guard < 12
-                ) {
-                    map.setLevel(map.getLevel() + 1, { anchor: frameCenter });
-                    map.setCenter(frameCenter);
-                    rect = getRectInWrapper();
-                    guard += 1;
+                const sw = new kakao.maps.LatLng(printFrameBoundsData.minLat, printFrameBoundsData.minLng);
+                const ne = new kakao.maps.LatLng(printFrameBoundsData.maxLat, printFrameBoundsData.maxLng);
+                const rectBounds = new kakao.maps.LatLngBounds(sw, ne);
+                const rectCenter = new kakao.maps.LatLng(printFrameBoundsData.centerLat, printFrameBoundsData.centerLng);
+
+                map.relayout();
+                map.setBounds(rectBounds, 10, 10, 10, 10);
+                map.setCenter(rectCenter);
+
+                const frameW = Math.max(1, mapContainer.clientWidth || 636);
+                const frameH = Math.max(1, mapContainer.clientHeight || 900);
+
+                const mmPerPx = 25.4 / 96;
+                const frameWmm = frameW * mmPerPx;
+                const frameHmm = frameH * mmPerPx;
+                const { pageW, pageH } = getPaperDimensionsMm(paper, orientation);
+                const coverScale = Math.max(pageW / frameWmm, pageH / frameHmm);
+
+                const styleTag = document.getElementById('print-page-style');
+                if (styleTag) {
+                    styleTag.innerHTML = `@page { size: ${paper} ${orientation}; margin: 0; }`;
                 }
 
-                return rect;
+                mapContainer.style.setProperty('--print-frame-w', `${frameW}px`);
+                mapContainer.style.setProperty('--print-frame-h', `${frameH}px`);
+                mapContainer.style.setProperty('--print-cover-scale', coverScale.toFixed(4));
+                document.body.classList.add('print-rect-active');
+
+                map.relayout();
+                map.setCenter(rectCenter);
             }
 
-            // 최소 사각형 내부 내용만 잘라내어 Data URL로 생성(사각형 테두리·프레임 오버레이는 제거)
-            async function captureInnerContentDataUrl(frameBounds) {
-                const rect = prepareViewportAndGetInnerPixelRect(frameBounds);
-                if (!rect || typeof html2canvas !== "function") {
-                    return null;
+            function resetPrintedSize() {
+                if (isPreparingPrint) return;
+                document.body.classList.remove('print-rect-active');
+                mapContainer.style.removeProperty('--print-frame-w');
+                mapContainer.style.removeProperty('--print-frame-h');
+                mapContainer.style.removeProperty('--print-cover-scale');
+
+                map.relayout();
+                if (savedMapStateBeforePrint) {
+                    map.setLevel(savedMapStateBeforePrint.level);
+                    map.setCenter(savedMapStateBeforePrint.center);
+                    savedMapStateBeforePrint = null;
                 }
-
-                // 사각형 테두리·다각형·라벨 오버레이는 출력 대상에서 제외하고 내부 수목/동선/지도만 남김
-                clearPolygonMapOverlays();
-
-                await new Promise(resolve => setTimeout(resolve, 250));
-
-                const canvas = await html2canvas(mapWrapper, {
-                    useCORS: true,
-                    allowTaint: true,
-                    backgroundColor: "#ffffff",
-                    logging: false,
-                    ignoreElements: (el) => {
-                        return el.id === "zoom-toggle-btn" ||
-                            el.id === "print-toolbar" ||
-                            el.id === "network-mode-box" ||
-                            el.id === "offline-stack-drawer" ||
-                            el.id === "compass-btn" ||
-                            el.id === "work-qty-panel";
-                    }
-                });
-
-                const scaleX = canvas.width / Math.max(1, mapWrapper.clientWidth);
-                const scaleY = canvas.height / Math.max(1, mapWrapper.clientHeight);
-
-                const sx = Math.max(0, Math.floor(rect.left * scaleX));
-                const sy = Math.max(0, Math.floor(rect.top * scaleY));
-                const sw = Math.min(canvas.width - sx, Math.max(1, Math.ceil(rect.width * scaleX)));
-                const sh = Math.min(canvas.height - sy, Math.max(1, Math.ceil(rect.height * scaleY)));
-
-                const cropCanvas = document.createElement("canvas");
-                cropCanvas.width = sw;
-                cropCanvas.height = sh;
-                const ctx = cropCanvas.getContext("2d");
-                ctx.fillStyle = "#ffffff";
-                ctx.fillRect(0, 0, sw, sh);
-                ctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-
-                return cropCanvas.toDataURL("image/png");
             }
 
-            window.addEventListener("afterprint", function() {
-                const imgEl = document.getElementById("cropped-print-image");
-                if (imgEl) {
-                    imgEl.removeAttribute("src");
-                }
-                if (prePrintViewState) {
-                    map.setLevel(prePrintViewState.level);
-                    map.setCenter(new kakao.maps.LatLng(prePrintViewState.lat, prePrintViewState.lng));
-                    prePrintViewState = null;
-                }
-                if (isPrintMode && polygonVertices.length > 0) {
-                    renderPolygonOverlay();
-                    applyPolygonScopeFilter();
-                }
-                setTimeout(() => { map.relayout(); }, 100);
+            window.addEventListener('beforeprint', function() {
+                if (!hasActivePrintPolygon() || !printFrameBoundsData) return;
+                const paper = (document.getElementById('printPaperSize') && document.getElementById('printPaperSize').value) || 'A4';
+                const orientation = (document.getElementById('printOrientation') && document.getElementById('printOrientation').value) || 'portrait';
+                syncPrintLayoutForMinimumRectangle(paper, orientation);
             });
 
-            // 최소 사각형 내부 내용만 잘라내어 출력용지에 맞춰 인쇄 실행
-            window.executeOptimizedPrint = async function() {
-                if (!hasActivePrintPolygon() || !printFrameBoundsData || isCapturingPrint) {
-                    if (!hasActivePrintPolygon() || !printFrameBoundsData) {
-                        alert("먼저 [다각형 완료]를 눌러 출력범위를 설정해 주세요.");
-                    }
+            window.addEventListener('afterprint', resetPrintedSize);
+
+            // 출력모드에서 최소사각형 영역 기준으로 인쇄/PDF 실행
+            window.executePrintFromPrintMode = function() {
+                if (!hasActivePrintPolygon() || !printFrameBoundsData) {
+                    alert("먼저 [다각형 완료]를 눌러 최소 사각형 출력범위를 설정해 주세요.");
                     return;
                 }
 
-                isCapturingPrint = true;
-                updatePrintOrientationButtonUI();
+                const paper = (document.getElementById('printPaperSize') && document.getElementById('printPaperSize').value) || 'A4';
+                const orientation = (document.getElementById('printOrientation') && document.getElementById('printOrientation').value) || 'portrait';
 
-                const targetFrame = { ...printFrameBoundsData };
-                const prevCenter = map.getCenter();
-                prePrintViewState = {
-                    lat: prevCenter.getLat(),
-                    lng: prevCenter.getLng(),
-                    level: map.getLevel()
-                };
+                isPreparingPrint = true;
+                syncPrintLayoutForMinimumRectangle(paper, orientation);
 
-                const orientation = evaluateBestOrientationForFrame(targetFrame);
-                recommendedOrientation = orientation;
-
-                const pageStyleEl = document.getElementById("dynamic-print-page-style");
-                if (pageStyleEl) {
-                    const pageSizeCss = orientation === "landscape" ? "A4 landscape" : "A4 portrait";
-                    pageStyleEl.textContent = `@media print { @page { size: ${pageSizeCss}; margin: 0; } }`;
-                }
-
-                applyPolygonScopeFilter();
-                updatePrintHeaderBanner();
-
-                try {
-                    const innerDataUrl = await captureInnerContentDataUrl(targetFrame);
-                    if (!innerDataUrl) {
-                        alert("최소 사각형 내부 영역을 생성하지 못했습니다.");
-                        if (isPrintMode && polygonVertices.length > 0) {
-                            renderPolygonOverlay();
-                        }
-                        return;
-                    }
-
-                    const imgEl = document.getElementById("cropped-print-image");
-                    if (imgEl) {
-                        imgEl.src = innerDataUrl;
-                    }
-
+                setTimeout(() => {
                     window.print();
-                } catch (err) {
-                    console.error("최소 사각형 내부 출력 오류:", err);
-                    alert("영역 내부 내용을 추출하는 중 오류가 발생했습니다. (로컬/웹 서버 환경에서 실행해 주세요.)");
-                    if (isPrintMode && polygonVertices.length > 0) {
-                        renderPolygonOverlay();
-                    }
-                } finally {
-                    isCapturingPrint = false;
-                    updatePrintOrientationButtonUI();
-                }
+                    setTimeout(() => {
+                        isPreparingPrint = false;
+                        resetPrintedSize();
+                    }, 500);
+                }, 250);
             };
 
             // 번호 자동 생성 상태 관리 (기존 최대 tree_id + 1)
@@ -2098,7 +2000,6 @@
 
             loadLastTreeNumber();
             loadOfflineStack();
-            updatePrintHeaderBanner();
             document.getElementById('treeId').value = String(getNextTreeNumber());
 
             function updateMyLocation(lat, lng, heading) {
