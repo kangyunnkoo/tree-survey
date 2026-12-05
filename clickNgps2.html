@@ -716,10 +716,21 @@
         .btn-cancel-edit.visible {
             display: inline-block;
         }
+
+        /* 캡처 직전 UI 버튼/패널 숨김용 */
+        body.capturing-screen #zoom-toggle-btn,
+        body.capturing-screen #print-toolbar,
+        body.capturing-screen #network-mode-box,
+        body.capturing-screen #offline-stack-drawer,
+        body.capturing-screen #compass-btn,
+        body.capturing-screen #work-qty-panel,
+        body.capturing-screen #panel {
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
     </style>
-    <!-- 카카오맵 JS SDK & html2canvas -->
+    <!-- 카카오맵 JS SDK -->
     <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6&autoload=false"></script>
-    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 </head>
 <body>
     <!-- PNG 다운로드 전 미리보기 모달 -->
@@ -752,7 +763,7 @@
                 <button type="button" id="finish-poly-btn" class="btn-print-action btn-finish-poly" onclick="finishPolygonSelection()">다각형 완료</button>
                 <button type="button" id="cancel-vertex-btn" class="btn-print-action btn-cancel-vertex" onclick="removeSelectedVertex()" disabled>선택 점 취소</button>
                 <button type="button" class="btn-print-action btn-reset-poly" onclick="resetPrintPolygon()">영역 초기화</button>
-                <button type="button" id="png-download-btn" class="btn-print-action btn-exec-png" onclick="downloadCroppedMinimumFramePng()" disabled>🖼️ 최소사각형 PNG 저장</button>
+                <button type="button" id="png-download-btn" class="btn-print-action btn-exec-png" onclick="downloadCroppedMinimumFramePng()" disabled>🖼️ 화면캡처로 최소사각형 PNG</button>
             </div>
         </div>
 
@@ -903,12 +914,6 @@
             const zoomBtn = document.getElementById("zoom-toggle-btn");
             const compassBtn = document.getElementById("compass-btn");
             const mapWrapper = document.getElementById("map-wrapper");
-
-            function getWorkMapTitle() {
-                if (mapTitleParam) return mapTitleParam;
-                if (masterId) return `나무주사목 작업지도 (${masterId})`;
-                return "나무주사목 작업지도";
-            }
 
             function getBadgeBackgroundColorBySpecies(species) {
                 const normalized = String(species || "").trim();
@@ -1123,7 +1128,7 @@
                 }
 
                 pngBtn.disabled = isExportingPng;
-                pngBtn.textContent = isExportingPng ? "⏳ 미리보기 생성 중..." : "🖼️ 최소사각형 PNG 저장";
+                pngBtn.textContent = isExportingPng ? "⏳ 화면 캡처 중..." : "🖼️ 화면캡처로 최소사각형 PNG";
 
                 let insideCount = 0;
                 offlineStack.forEach(it => {
@@ -1132,7 +1137,7 @@
 
                 if (statusEl) {
                     const selText = hasSelectedVertex ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b>` : "";
-                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 내부 수목 <b>${insideCount}</b>개소 · [최소사각형 PNG 저장]으로 미리보기 후 다운로드${selText}`;
+                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 내부 수목 <b>${insideCount}</b>개소 · 화면캡처 버튼으로 맵 배경 포함 PNG 생성${selText}`;
                 }
             }
 
@@ -1440,186 +1445,71 @@
                 return rect;
             }
 
-            // 외부 타일이 CORS 제한으로 픽셀 읽기를 막을 때 지형 구획·수목·동선·집계 정보를 함께 그려 PNG 생성
-            function buildMapOverlayCanvas(frameBounds, pixelRect) {
-                const outW = Math.max(540, Math.round(pixelRect ? pixelRect.width : 800));
-                const outH = Math.max(400, Math.round(pixelRect ? pixelRect.height : 600));
-                const canvas = document.createElement("canvas");
-                canvas.width = outW;
-                canvas.height = outH;
-                const ctx = canvas.getContext("2d");
-
-                // 연한 지도 배경 톤
-                ctx.fillStyle = "#f4f6f2";
-                ctx.fillRect(0, 0, outW, outH);
-
-                // 구획 블록 채우기
-                const colStep = 90;
-                const rowStep = 75;
-                for (let gx = 0; gx < outW; gx += colStep) {
-                    for (let gy = 0; gy < outH; gy += rowStep) {
-                        const idx = ((gx / colStep) + (gy / rowStep)) % 3;
-                        ctx.fillStyle = idx === 0 ? "#eef3ea" : (idx === 1 ? "#f7f8f3" : "#e9efe6");
-                        ctx.fillRect(gx, gy, Math.min(colStep, outW - gx), Math.min(rowStep, outH - gy));
-                    }
+            // getDisplayMedia로 화면 프레임을 캡처한 뒤 최소 사각형 내부 영역만 잘라내어 Data URL 반환
+            async function captureViaDisplayMediaAndCrop(rectInWrapper) {
+                if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== "function") {
+                    throw new Error("이 브라우저는 화면 캡처(getDisplayMedia)를 지원하지 않습니다.");
                 }
 
-                // 도로망 느낌의 격자선
-                ctx.strokeStyle = "#ffffff";
-                ctx.lineWidth = 4;
-                for (let x = colStep; x < outW; x += colStep) {
-                    ctx.beginPath();
-                    ctx.moveTo(x, 0);
-                    ctx.lineTo(x, outH);
-                    ctx.stroke();
-                }
-                for (let y = rowStep; y < outH; y += rowStep) {
-                    ctx.beginPath();
-                    ctx.moveTo(0, y);
-                    ctx.lineTo(outW, y);
-                    ctx.stroke();
-                }
-
-                // 경계선 테두리
-                ctx.strokeStyle = "#ced4da";
-                ctx.lineWidth = 1;
-                for (let x = colStep; x < outW; x += colStep) {
-                    ctx.beginPath();
-                    ctx.moveTo(x, 0);
-                    ctx.lineTo(x, outH);
-                    ctx.stroke();
-                }
-                for (let y = rowStep; y < outH; y += rowStep) {
-                    ctx.beginPath();
-                    ctx.moveTo(0, y);
-                    ctx.lineTo(outW, y);
-                    ctx.stroke();
-                }
-
-                const pad = 48;
-                const latSpan = Math.max(frameBounds.maxLat - frameBounds.minLat, 1e-6);
-                const lngSpan = Math.max(frameBounds.maxLng - frameBounds.minLng, 1e-6);
-
-                function toCanvasXY(lat, lng) {
-                    const nx = (lng - frameBounds.minLng) / lngSpan;
-                    const ny = (frameBounds.maxLat - lat) / latSpan;
-                    return {
-                        x: pad + nx * Math.max(1, outW - pad * 2),
-                        y: pad + ny * Math.max(1, outH - pad * 2)
-                    };
-                }
-
-                const insideItems = offlineStack
-                    .filter(item => isItemIncludedForPrintScope(item))
-                    .sort(compareTreeId);
-
-                if (isRouteVisible && insideItems.length >= 2) {
-                    ctx.strokeStyle = "#d9480f";
-                    ctx.lineWidth = 3;
-                    ctx.beginPath();
-                    insideItems.forEach((it, i) => {
-                        const pt = toCanvasXY(it.lat, it.lng);
-                        if (i === 0) ctx.moveTo(pt.x, pt.y);
-                        else ctx.lineTo(pt.x, pt.y);
-                    });
-                    ctx.stroke();
-                }
-
-                let totalQty = 0;
-                insideItems.forEach(it => {
-                    const qty = parseInt(it.quantity, 10) || 1;
-                    totalQty += qty;
-                    const pt = toCanvasXY(it.lat, it.lng);
-
-                    ctx.fillStyle = getBadgeBackgroundColorBySpecies(it.species);
-                    ctx.beginPath();
-                    ctx.arc(pt.x, pt.y, 13, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.lineWidth = 2;
-                    ctx.strokeStyle = "#ffffff";
-                    ctx.stroke();
-
-                    ctx.fillStyle = "#ffffff";
-                    ctx.font = "bold 11px sans-serif";
-                    ctx.textAlign = "center";
-                    ctx.textBaseline = "middle";
-                    ctx.fillText(String(it.tree_id), pt.x, pt.y);
-
-                    ctx.fillStyle = "#1864ab";
-                    ctx.font = "bold 10px sans-serif";
-                    ctx.textAlign = "left";
-                    ctx.fillText(`(${qty}주)`, pt.x + 16, pt.y);
+                const stream = await navigator.mediaDevices.getDisplayMedia({
+                    video: {
+                        frameRate: { ideal: 15, max: 30 }
+                    },
+                    audio: false
                 });
 
-                // 상단 지도 타이틀 및 집계 배너
-                ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
-                ctx.fillRect(10, 10, outW - 20, 28);
-                ctx.strokeStyle = "#dee2e6";
-                ctx.lineWidth = 1;
-                ctx.strokeRect(10, 10, outW - 20, 28);
-
-                ctx.fillStyle = "#212529";
-                ctx.font = "bold 13px sans-serif";
-                ctx.textAlign = "left";
-                ctx.textBaseline = "middle";
-                ctx.fillText(`${getWorkMapTitle()} · ${insideItems.length}개소 · 총 ${totalQty.toLocaleString()}주`, 18, 24);
-
-                return canvas.toDataURL("image/png");
-            }
-
-            // 맵 타일 이미지를 최대한 합성해 캡처하되, 타일 CORS 차단 시 도면 배경+마커+동선 이미지로 생성
-            async function captureCroppedAreaDataUrl(frameBounds, pixelRect) {
-                if (!pixelRect || typeof html2canvas !== "function") {
-                    return buildMapOverlayCanvas(frameBounds, pixelRect);
-                }
+                const videoTrack = stream.getVideoTracks()[0];
+                const video = document.createElement("video");
+                video.muted = true;
+                video.playsInline = true;
+                video.srcObject = stream;
 
                 try {
-                    const canvas = await html2canvas(mapWrapper, {
-                        useCORS: true,
-                        allowTaint: false,
-                        backgroundColor: "#f4f6f2",
-                        logging: false,
-                        ignoreElements: (el) => {
-                            return el.id === "zoom-toggle-btn" ||
-                                el.id === "print-toolbar" ||
-                                el.id === "network-mode-box" ||
-                                el.id === "offline-stack-drawer" ||
-                                el.id === "compass-btn" ||
-                                el.id === "work-qty-panel";
+                    await video.play();
+                    await new Promise(resolve => {
+                        if (video.videoWidth > 0 && video.videoHeight > 0) {
+                            resolve();
+                        } else {
+                            video.addEventListener("loadedmetadata", resolve, { once: true });
                         }
                     });
+                    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-                    // html2canvas 결과에 배경 맵 타일이 비어 있는지 확인(배경 픽셀 중 단색만 있으면 fallback 사용)
-                    const scaleX = canvas.width / Math.max(1, mapWrapper.clientWidth);
-                    const scaleY = canvas.height / Math.max(1, mapWrapper.clientHeight);
+                    const vw = video.videoWidth || 1;
+                    const vh = video.videoHeight || 1;
 
-                    const sx = Math.max(0, Math.floor(pixelRect.left * scaleX));
-                    const sy = Math.max(0, Math.floor(pixelRect.top * scaleY));
-                    const sw = Math.min(canvas.width - sx, Math.max(1, Math.ceil(pixelRect.width * scaleX)));
-                    const sh = Math.min(canvas.height - sy, Math.max(1, Math.ceil(pixelRect.height * scaleY)));
+                    // 화면 내 뷰포트 크기 및 #map-wrapper 위치 기준 최소 사각형 좌표 계산
+                    const wrapperBox = mapWrapper.getBoundingClientRect();
+                    const clientW = Math.max(1, window.innerWidth || document.documentElement.clientWidth || vw);
+                    const clientH = Math.max(1, window.innerHeight || document.documentElement.clientHeight || vh);
+
+                    const scaleX = vw / clientW;
+                    const scaleY = vh / clientH;
+
+                    const absLeft = wrapperBox.left + rectInWrapper.left;
+                    const absTop = wrapperBox.top + rectInWrapper.top;
+
+                    const sx = Math.max(0, Math.floor(absLeft * scaleX));
+                    const sy = Math.max(0, Math.floor(absTop * scaleY));
+                    const sw = Math.min(vw - sx, Math.max(1, Math.ceil(rectInWrapper.width * scaleX)));
+                    const sh = Math.min(vh - sy, Math.max(1, Math.ceil(rectInWrapper.height * scaleY)));
 
                     const cropCanvas = document.createElement("canvas");
                     cropCanvas.width = sw;
                     cropCanvas.height = sh;
                     const ctx = cropCanvas.getContext("2d");
-                    ctx.fillStyle = "#f4f6f2";
-                    ctx.fillRect(0, 0, sw, sh);
-                    ctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-
-                    // 실제 지도 타일이 그려졌는지 샘플 픽셀 검사
-                    const sample = ctx.getImageData(0, 0, Math.min(40, sw), Math.min(40, sh)).data;
-                    let distinctColors = new Set();
-                    for (let i = 0; i < sample.length; i += 16) {
-                        distinctColors.add(`${sample[i]},${sample[i + 1]},${sample[i + 2]}`);
-                    }
-                    if (distinctColors.size <= 2) {
-                        return buildMapOverlayCanvas(frameBounds, pixelRect);
-                    }
+                    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
 
                     return cropCanvas.toDataURL("image/png");
-                } catch (err) {
-                    console.warn("맵 타일 픽셀 추출 제한으로 도면 배경 포함 PNG를 생성합니다:", err);
-                    return buildMapOverlayCanvas(frameBounds, pixelRect);
+                } finally {
+                    try {
+                        video.pause();
+                        video.srcObject = null;
+                    } catch (_) {}
+                    if (videoTrack) {
+                        videoTrack.stop();
+                    }
+                    stream.getTracks().forEach(t => t.stop());
                 }
             }
 
@@ -1635,7 +1525,7 @@
                 document.body.removeChild(link);
             }
 
-            // 최소 사각형 내부 영역을 잘라내어 미리보기 모달에 표시
+            // 최소 사각형 내부 영역을 화면 캡처로 잘라내어 미리보기 모달에 표시
             window.downloadCroppedMinimumFramePng = async function() {
                 if (!hasActivePrintPolygon() || !printFrameBoundsData || isExportingPng) {
                     if (!hasActivePrintPolygon() || !printFrameBoundsData) {
@@ -1654,13 +1544,27 @@
                 applyPolygonScopeFilter();
                 const rect = prepareViewportAndGetInnerPixelRect(targetFrame);
 
+                // 사각형 테두리·다각형·점 오버레이 및 UI 컨트롤 숨김
                 clearPolygonMapOverlays();
+                document.body.classList.add("capturing-screen");
 
                 try {
                     await new Promise(resolve => setTimeout(resolve, 250));
-                    const pngDataUrl = await captureCroppedAreaDataUrl(targetFrame, rect);
+                    if (!rect) {
+                        alert("최소 사각형 화면 좌표를 계산하지 못했습니다.");
+                        return;
+                    }
+                    const pngDataUrl = await captureViaDisplayMediaAndCrop(rect);
                     openPngPreviewModal(pngDataUrl);
+                } catch (err) {
+                    console.error("화면 캡처 오류:", err);
+                    if (err && err.name === "NotAllowedError") {
+                        alert("화면 캡처 권한이 취소되었거나 거부되었습니다. 현재 탭/창을 선택한 뒤 다시 시도해 주세요.");
+                    } else {
+                        alert(err && err.message ? err.message : "화면 캡처 중 오류가 발생했습니다.");
+                    }
                 } finally {
+                    document.body.classList.remove("capturing-screen");
                     map.setLevel(prevLevel);
                     map.setCenter(prevCenter);
                     if (isPrintMode && polygonVertices.length > 0) {
