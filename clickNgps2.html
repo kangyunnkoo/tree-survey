@@ -350,9 +350,14 @@
             padding: 10px 14px;
             background: #f8f9fa;
             border-bottom: 1px solid #dee2e6;
-            font-size: 13px;
+            font-size: 12.5px;
             font-weight: 800;
             color: #212529;
+        }
+        .png-preview-summary {
+            font-size: 11px;
+            font-weight: 700;
+            color: #1864ab;
         }
         .png-preview-body {
             flex: 1;
@@ -722,6 +727,7 @@
         <div class="png-preview-dialog" onclick="event.stopPropagation()">
             <div class="png-preview-header">
                 <span>🖼️ 최소사각형 PNG 미리보기</span>
+                <span id="png-preview-summary" class="png-preview-summary"></span>
                 <button type="button" class="btn-row-del" onclick="closePngPreviewModal()">닫기</button>
             </div>
             <div class="png-preview-body">
@@ -945,7 +951,7 @@
                 return isPointInPolygon(item.lat, item.lng, polygonVertices);
             }
 
-            function refreshCreatedWorkQuantityPanel() {
+            function getScopeTotals() {
                 let totalQty = 0;
                 let jangsongQty = 0;
                 let landscapeQty = 0;
@@ -967,6 +973,12 @@
                         jangsongQty += qty;
                     }
                 });
+
+                return { totalQty, jangsongQty, landscapeQty, bansoQty, includedCount };
+            }
+
+            function refreshCreatedWorkQuantityPanel() {
+                const { totalQty, jangsongQty, landscapeQty, bansoQty, includedCount } = getScopeTotals();
 
                 const qtyEl = document.getElementById("created-total-qty");
                 const jangsongEl = document.getElementById("qty-jangsong");
@@ -1334,6 +1346,11 @@
 
             function openPngPreviewModal(dataUrl) {
                 pendingPngDataUrl = dataUrl;
+                const { totalQty, includedCount } = getScopeTotals();
+                const summaryEl = document.getElementById("png-preview-summary");
+                if (summaryEl) {
+                    summaryEl.textContent = `${includedCount.toLocaleString()}개소 · 총 ${totalQty.toLocaleString()}주`;
+                }
                 const modal = document.getElementById("png-preview-modal");
                 const img = document.getElementById("png-preview-img");
                 if (img) {
@@ -1423,28 +1440,56 @@
                 return rect;
             }
 
-            // 외부 타일 보안 정책으로 html2canvas가 실패할 때 수목·동선·집계 정보를 캔버스로 그려 PNG 생성
-            function buildFallbackCanvasFromRecords(frameBounds, pixelRect) {
-                const outW = Math.max(480, Math.round(pixelRect ? pixelRect.width : 800));
-                const outH = Math.max(360, Math.round(pixelRect ? pixelRect.height : 600));
+            // 외부 타일이 CORS 제한으로 픽셀 읽기를 막을 때 지형 구획·수목·동선·집계 정보를 함께 그려 PNG 생성
+            function buildMapOverlayCanvas(frameBounds, pixelRect) {
+                const outW = Math.max(540, Math.round(pixelRect ? pixelRect.width : 800));
+                const outH = Math.max(400, Math.round(pixelRect ? pixelRect.height : 600));
                 const canvas = document.createElement("canvas");
                 canvas.width = outW;
                 canvas.height = outH;
                 const ctx = canvas.getContext("2d");
 
-                ctx.fillStyle = "#ffffff";
+                // 연한 지도 배경 톤
+                ctx.fillStyle = "#f4f6f2";
                 ctx.fillRect(0, 0, outW, outH);
 
-                ctx.strokeStyle = "#f1f3f5";
-                ctx.lineWidth = 1;
-                const step = 40;
-                for (let x = 0; x <= outW; x += step) {
+                // 구획 블록 채우기
+                const colStep = 90;
+                const rowStep = 75;
+                for (let gx = 0; gx < outW; gx += colStep) {
+                    for (let gy = 0; gy < outH; gy += rowStep) {
+                        const idx = ((gx / colStep) + (gy / rowStep)) % 3;
+                        ctx.fillStyle = idx === 0 ? "#eef3ea" : (idx === 1 ? "#f7f8f3" : "#e9efe6");
+                        ctx.fillRect(gx, gy, Math.min(colStep, outW - gx), Math.min(rowStep, outH - gy));
+                    }
+                }
+
+                // 도로망 느낌의 격자선
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 4;
+                for (let x = colStep; x < outW; x += colStep) {
                     ctx.beginPath();
                     ctx.moveTo(x, 0);
                     ctx.lineTo(x, outH);
                     ctx.stroke();
                 }
-                for (let y = 0; y <= outH; y += step) {
+                for (let y = rowStep; y < outH; y += rowStep) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(outW, y);
+                    ctx.stroke();
+                }
+
+                // 경계선 테두리
+                ctx.strokeStyle = "#ced4da";
+                ctx.lineWidth = 1;
+                for (let x = colStep; x < outW; x += colStep) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, outH);
+                    ctx.stroke();
+                }
+                for (let y = rowStep; y < outH; y += rowStep) {
                     ctx.beginPath();
                     ctx.moveTo(0, y);
                     ctx.lineTo(outW, y);
@@ -1506,13 +1551,76 @@
                     ctx.fillText(`(${qty}주)`, pt.x + 16, pt.y);
                 });
 
+                // 상단 지도 타이틀 및 집계 배너
+                ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+                ctx.fillRect(10, 10, outW - 20, 28);
+                ctx.strokeStyle = "#dee2e6";
+                ctx.lineWidth = 1;
+                ctx.strokeRect(10, 10, outW - 20, 28);
+
                 ctx.fillStyle = "#212529";
-                ctx.font = "bold 14px sans-serif";
+                ctx.font = "bold 13px sans-serif";
                 ctx.textAlign = "left";
-                ctx.textBaseline = "top";
-                ctx.fillText(`${getWorkMapTitle()} · 총 ${totalQty.toLocaleString()}주 (${insideItems.length}개소)`, 14, 12);
+                ctx.textBaseline = "middle";
+                ctx.fillText(`${getWorkMapTitle()} · ${insideItems.length}개소 · 총 ${totalQty.toLocaleString()}주`, 18, 24);
 
                 return canvas.toDataURL("image/png");
+            }
+
+            // 맵 타일 이미지를 최대한 합성해 캡처하되, 타일 CORS 차단 시 도면 배경+마커+동선 이미지로 생성
+            async function captureCroppedAreaDataUrl(frameBounds, pixelRect) {
+                if (!pixelRect || typeof html2canvas !== "function") {
+                    return buildMapOverlayCanvas(frameBounds, pixelRect);
+                }
+
+                try {
+                    const canvas = await html2canvas(mapWrapper, {
+                        useCORS: true,
+                        allowTaint: false,
+                        backgroundColor: "#f4f6f2",
+                        logging: false,
+                        ignoreElements: (el) => {
+                            return el.id === "zoom-toggle-btn" ||
+                                el.id === "print-toolbar" ||
+                                el.id === "network-mode-box" ||
+                                el.id === "offline-stack-drawer" ||
+                                el.id === "compass-btn" ||
+                                el.id === "work-qty-panel";
+                        }
+                    });
+
+                    // html2canvas 결과에 배경 맵 타일이 비어 있는지 확인(배경 픽셀 중 단색만 있으면 fallback 사용)
+                    const scaleX = canvas.width / Math.max(1, mapWrapper.clientWidth);
+                    const scaleY = canvas.height / Math.max(1, mapWrapper.clientHeight);
+
+                    const sx = Math.max(0, Math.floor(pixelRect.left * scaleX));
+                    const sy = Math.max(0, Math.floor(pixelRect.top * scaleY));
+                    const sw = Math.min(canvas.width - sx, Math.max(1, Math.ceil(pixelRect.width * scaleX)));
+                    const sh = Math.min(canvas.height - sy, Math.max(1, Math.ceil(pixelRect.height * scaleY)));
+
+                    const cropCanvas = document.createElement("canvas");
+                    cropCanvas.width = sw;
+                    cropCanvas.height = sh;
+                    const ctx = cropCanvas.getContext("2d");
+                    ctx.fillStyle = "#f4f6f2";
+                    ctx.fillRect(0, 0, sw, sh);
+                    ctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+                    // 실제 지도 타일이 그려졌는지 샘플 픽셀 검사
+                    const sample = ctx.getImageData(0, 0, Math.min(40, sw), Math.min(40, sh)).data;
+                    let distinctColors = new Set();
+                    for (let i = 0; i < sample.length; i += 16) {
+                        distinctColors.add(`${sample[i]},${sample[i + 1]},${sample[i + 2]}`);
+                    }
+                    if (distinctColors.size <= 2) {
+                        return buildMapOverlayCanvas(frameBounds, pixelRect);
+                    }
+
+                    return cropCanvas.toDataURL("image/png");
+                } catch (err) {
+                    console.warn("맵 타일 픽셀 추출 제한으로 도면 배경 포함 PNG를 생성합니다:", err);
+                    return buildMapOverlayCanvas(frameBounds, pixelRect);
+                }
             }
 
             function triggerPngDownload(dataUrl) {
@@ -1550,50 +1658,7 @@
 
                 try {
                     await new Promise(resolve => setTimeout(resolve, 250));
-
-                    let pngDataUrl = null;
-                    if (rect && typeof html2canvas === "function") {
-                        try {
-                            const canvas = await html2canvas(mapWrapper, {
-                                useCORS: true,
-                                allowTaint: false,
-                                backgroundColor: "#ffffff",
-                                logging: false,
-                                ignoreElements: (el) => {
-                                    return el.id === "zoom-toggle-btn" ||
-                                        el.id === "print-toolbar" ||
-                                        el.id === "network-mode-box" ||
-                                        el.id === "offline-stack-drawer" ||
-                                        el.id === "compass-btn" ||
-                                        el.id === "work-qty-panel";
-                                }
-                            });
-
-                            const scaleX = canvas.width / Math.max(1, mapWrapper.clientWidth);
-                            const scaleY = canvas.height / Math.max(1, mapWrapper.clientHeight);
-
-                            const sx = Math.max(0, Math.floor(rect.left * scaleX));
-                            const sy = Math.max(0, Math.floor(rect.top * scaleY));
-                            const sw = Math.min(canvas.width - sx, Math.max(1, Math.ceil(rect.width * scaleX)));
-                            const sh = Math.min(canvas.height - sy, Math.max(1, Math.ceil(rect.height * scaleY)));
-
-                            const cropCanvas = document.createElement("canvas");
-                            cropCanvas.width = sw;
-                            cropCanvas.height = sh;
-                            const ctx = cropCanvas.getContext("2d");
-                            ctx.fillStyle = "#ffffff";
-                            ctx.fillRect(0, 0, sw, sh);
-                            ctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-
-                            pngDataUrl = cropCanvas.toDataURL("image/png");
-                        } catch (captureErr) {
-                            console.warn("외부 지도 타일 캡처 제한으로 도면 기반 PNG로 대체합니다:", captureErr);
-                            pngDataUrl = buildFallbackCanvasFromRecords(targetFrame, rect);
-                        }
-                    } else {
-                        pngDataUrl = buildFallbackCanvasFromRecords(targetFrame, rect);
-                    }
-
+                    const pngDataUrl = await captureCroppedAreaDataUrl(targetFrame, rect);
                     openPngPreviewModal(pngDataUrl);
                 } finally {
                     map.setLevel(prevLevel);
