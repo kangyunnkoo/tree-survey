@@ -265,6 +265,14 @@
             border: 1px solid #ced4da;
             background: #f8f9fa;
         }
+        .print-badge-scale-badge {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #0b7285;
+            background: #e3fafc;
+            padding: 2px 6px;
+            border-radius: 999px;
+        }
         .print-toolbar-actions {
             display: flex;
             align-items: center;
@@ -690,6 +698,11 @@
                 transform: translate(-50%, -50%) scale(var(--print-cover-scale, 1)) !important;
                 transform-origin: center center !important;
             }
+
+            body.print-rect-active .number-badge-wrap {
+                transform: scale(var(--print-badge-scale, 0.75)) !important;
+                transform-origin: 9px 50% !important;
+            }
         }
     </style>
 
@@ -724,6 +737,17 @@
                     <option value="portrait" selected>세로</option>
                     <option value="landscape">가로</option>
                 </select>
+                <label for="printBadgeScale">원번호 크기:</label>
+                <select id="printBadgeScale" onchange="updatePrintBadgeScaleLabel()">
+                    <option value="50">50%</option>
+                    <option value="60">60%</option>
+                    <option value="75" selected>75%</option>
+                    <option value="90">90%</option>
+                    <option value="100">100%</option>
+                    <option value="125">125%</option>
+                    <option value="150">150%</option>
+                </select>
+                <span id="print-badge-scale-label" class="print-badge-scale-badge">인쇄 75%</span>
             </div>
             <div class="print-toolbar-actions">
                 <button type="button" id="finish-poly-btn" class="btn-print-action btn-finish-poly" onclick="finishPolygonSelection()">다각형 완료</button>
@@ -1072,6 +1096,20 @@
                 return { pageW, pageH };
             }
 
+            function getPrintBadgeScaleValue() {
+                const sel = document.getElementById("printBadgeScale");
+                const pct = sel ? parseInt(sel.value, 10) : 75;
+                if (isNaN(pct) || pct < 30 || pct > 250) return 0.75;
+                return Number((pct / 100).toFixed(2));
+            }
+
+            window.updatePrintBadgeScaleLabel = function() {
+                const sel = document.getElementById("printBadgeScale");
+                const badgeEl = document.getElementById("print-badge-scale-label");
+                if (!sel || !badgeEl) return;
+                badgeEl.textContent = `인쇄 ${sel.value}%`;
+            };
+
             function updatePrintOrientationButtonUI() {
                 const printBtn = document.getElementById("exec-print-btn");
                 const cancelVertexBtn = document.getElementById("cancel-vertex-btn");
@@ -1111,9 +1149,12 @@
                     if (isItemIncludedForPrintScope(it)) insideCount += 1;
                 });
 
+                const badgeScaleSel = document.getElementById("printBadgeScale");
+                const badgePct = badgeScaleSel ? badgeScaleSel.value : "75";
+
                 if (statusEl) {
                     const selText = hasSelectedVertex ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b>` : "";
-                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 내부 수목 <b>${insideCount}</b>개소 · 용지/방향 선택 후 인쇄/PDF (출력 시 다각형·사각형 미표시)${selText}`;
+                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 내부 수목 <b>${insideCount}</b>개소 · 원번호 <b>${badgePct}%</b> · 출력 시 경계선 미표시${selText}`;
                 }
             }
 
@@ -1313,6 +1354,7 @@
                         modeBtn.textContent = "출력모드 ON";
                     }
                     if (toolbar) toolbar.classList.add("visible");
+                    updatePrintBadgeScaleLabel();
                     updatePrintOrientationButtonUI();
                 } else {
                     resetPrintedSize();
@@ -1352,7 +1394,7 @@
                 applyPolygonScopeFilter();
             };
 
-            // 최소사각형 중심·범위를 기준으로 용지 외곽선 스케일 및 @page 반영 (다각형·최소사각형은 미표시)
+            // 최소사각형 중심·범위를 기준으로 용지 외곽선 스케일, 원번호 크기 및 @page 반영
             function syncPrintLayoutForMinimumRectangle(paper, orientation) {
                 if (!printFrameBoundsData) return;
 
@@ -1382,6 +1424,7 @@
                 const frameHmm = frameH * mmPerPx;
                 const { pageW, pageH } = getPaperDimensionsMm(paper, orientation);
                 const coverScale = Math.max(pageW / frameWmm, pageH / frameHmm);
+                const badgeScale = getPrintBadgeScaleValue();
 
                 const styleTag = document.getElementById('print-page-style');
                 if (styleTag) {
@@ -1391,6 +1434,7 @@
                 mapContainer.style.setProperty('--print-frame-w', `${frameW}px`);
                 mapContainer.style.setProperty('--print-frame-h', `${frameH}px`);
                 mapContainer.style.setProperty('--print-cover-scale', coverScale.toFixed(4));
+                document.body.style.setProperty('--print-badge-scale', String(badgeScale));
                 document.body.classList.add('print-rect-active');
 
                 map.relayout();
@@ -1400,6 +1444,7 @@
             function resetPrintedSize() {
                 if (isPreparingPrint) return;
                 document.body.classList.remove('print-rect-active');
+                document.body.style.removeProperty('--print-badge-scale');
                 mapContainer.style.removeProperty('--print-frame-w');
                 mapContainer.style.removeProperty('--print-frame-h');
                 mapContainer.style.removeProperty('--print-cover-scale');
