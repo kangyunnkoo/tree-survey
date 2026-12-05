@@ -623,11 +623,63 @@
         .btn-cancel-edit.visible {
             display: inline-block;
         }
+
+        /* 현재 창 인쇄/출력 모드에서 불필요한 UI 숨김 */
+        body.print-view-active #panel,
+        body.print-view-active #zoom-toggle-btn,
+        body.print-view-active #print-toolbar,
+        body.print-view-active #network-mode-box,
+        body.print-view-active #offline-stack-drawer,
+        body.print-view-active #compass-btn {
+            display: none !important;
+        }
+
+        #exit-print-view-btn {
+            display: none;
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 30;
+            height: 32px;
+            padding: 0 12px;
+            border: none;
+            border-radius: 6px;
+            background: #212529;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        }
+        body.print-view-active #exit-print-view-btn {
+            display: inline-flex;
+            align-items: center;
+        }
+
+        @media print {
+            #panel,
+            #zoom-toggle-btn,
+            #print-toolbar,
+            #network-mode-box,
+            #offline-stack-drawer,
+            #compass-btn,
+            #exit-print-view-btn {
+                display: none !important;
+            }
+            html, body, #map-wrapper, #map {
+                width: 100% !important;
+                height: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+        }
     </style>
     <!-- 카카오맵 JS SDK -->
     <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6&autoload=false"></script>
 </head>
 <body>
+    <button id="exit-print-view-btn" type="button" onclick="exitPrintFitView()">↩ 편집 화면으로 복귀</button>
+
     <div id="map-wrapper">
         <button id="zoom-toggle-btn">🔍 2배 확대 ON/OFF</button>
 
@@ -640,7 +692,7 @@
                 <button type="button" id="finish-poly-btn" class="btn-print-action btn-finish-poly" onclick="finishPolygonSelection()">다각형 완료</button>
                 <button type="button" id="cancel-vertex-btn" class="btn-print-action btn-cancel-vertex" onclick="removeSelectedVertex()" disabled>선택 점 취소</button>
                 <button type="button" class="btn-print-action btn-reset-poly" onclick="resetPrintPolygon()">영역 초기화</button>
-                <button type="button" id="open-print-win-btn" class="btn-print-action btn-exec-print" onclick="openMinimumRectanglePrintWindow()" disabled>🖨️ 최소사각형 새 창 출력</button>
+                <button type="button" id="fit-print-btn" class="btn-print-action btn-exec-print" onclick="fitMinimumRectangleAndPrint()" disabled>🖨️ 최소사각형 맞춤 출력</button>
             </div>
         </div>
 
@@ -747,7 +799,6 @@
         kakao.maps.load(function() {
             const params = new URLSearchParams(window.location.search);
             const masterId = params.get("master_id") || "";
-            const mapTitleParam = (params.get("title") || "").trim();
             const centerLat = parseFloat(params.get("lat")) || 37.5794;
             const centerLng = parseFloat(params.get("lng")) || 126.9033;
             
@@ -767,6 +818,7 @@
             let editingOriginalTreeId = null;
             let isZoomed = false;
             let isStackDrawerOpen = false;
+            let savedMapStateBeforePrint = null;
 
             // 출력모드 및 다각형/최소 사각형 상태
             let isPrintMode = false;
@@ -789,12 +841,6 @@
             const zoomBtn = document.getElementById("zoom-toggle-btn");
             const compassBtn = document.getElementById("compass-btn");
             const mapWrapper = document.getElementById("map-wrapper");
-
-            function getWorkMapTitle() {
-                if (mapTitleParam) return mapTitleParam;
-                if (masterId) return `나무주사목 작업지도 (${masterId})`;
-                return "나무주사목 작업지도";
-            }
 
             function getBadgeBackgroundColorBySpecies(species) {
                 const normalized = String(species || "").trim();
@@ -978,7 +1024,7 @@
             }
 
             function updatePrintOrientationButtonUI() {
-                const printBtn = document.getElementById("open-print-win-btn");
+                const printBtn = document.getElementById("fit-print-btn");
                 const cancelVertexBtn = document.getElementById("cancel-vertex-btn");
                 const statusEl = document.getElementById("print-mode-status");
 
@@ -1009,7 +1055,7 @@
                 }
 
                 printBtn.disabled = false;
-                printBtn.textContent = "🖨️ 최소사각형 새 창 출력";
+                printBtn.textContent = "🖨️ 최소사각형 맞춤 출력";
 
                 let insideCount = 0;
                 offlineStack.forEach(it => {
@@ -1018,7 +1064,7 @@
 
                 if (statusEl) {
                     const selText = hasSelectedVertex ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b>` : "";
-                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 내부 수목 <b>${insideCount}</b>개소 · [최소사각형 새 창 출력]으로 화면에 꽉 차게 열기${selText}`;
+                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 내부 수목 <b>${insideCount}</b>개소 · [최소사각형 맞춤 출력]으로 화면에 맞춰 인쇄/저장${selText}`;
                 }
             }
 
@@ -1195,6 +1241,7 @@
                     if (toolbar) toolbar.classList.add("visible");
                     updatePrintOrientationButtonUI();
                 } else {
+                    exitPrintFitView();
                     if (modeBtn) {
                         modeBtn.classList.remove("active");
                         modeBtn.textContent = "출력모드";
@@ -1222,6 +1269,7 @@
             };
 
             window.resetPrintPolygon = function() {
+                exitPrintFitView();
                 polygonVertices = [];
                 selectedVertexIndex = null;
                 isPolygonCompleted = false;
@@ -1230,319 +1278,50 @@
                 applyPolygonScopeFilter();
             };
 
-            function buildPrintWindowHtml(exportPayload) {
-                const serializedPayload = JSON.stringify(exportPayload).replace(/</g, "\\u003c");
-                const appKey = encodeURIComponent("4010951d8779c420a474f095fd26c0a6");
-                const sdkTag = "<" + "script src=\"https://dapi.kakao.com/v2/maps/sdk.js?appkey=" + appKey + "&autoload=false\"><" + "/script>";
-                const closeScriptTag = "<" + "/script>";
+            function fitMapToMinimumRectangle(frameBounds) {
+                const sw = new kakao.maps.LatLng(frameBounds.minLat, frameBounds.minLng);
+                const ne = new kakao.maps.LatLng(frameBounds.maxLat, frameBounds.maxLng);
+                const bounds = new kakao.maps.LatLngBounds(sw, ne);
+                const center = new kakao.maps.LatLng(frameBounds.centerLat, frameBounds.centerLng);
 
-                return `<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>${exportPayload.title}</title>
-    <style>
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background: #ffffff;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
-        #print-stage {
-            position: relative;
-            width: 100vw;
-            height: 100vh;
-            overflow: hidden;
-        }
-        #full-print-map {
-            width: 100%;
-            height: 100%;
-        }
-        #top-summary-bar {
-            position: fixed;
-            top: 8px;
-            left: 8px;
-            right: 8px;
-            z-index: 20;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            background: rgba(255, 255, 255, 0.94);
-            border: 1px solid #ced4da;
-            border-radius: 6px;
-            padding: 5px 10px;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.12);
-            font-size: 12px;
-            color: #212529;
-        }
-        .summary-title {
-            font-weight: 800;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-        .summary-stats {
-            font-weight: 700;
-            color: #1864ab;
-            white-space: nowrap;
-        }
-        .summary-actions {
-            display: flex;
-            gap: 6px;
-            flex-shrink: 0;
-        }
-        .win-btn {
-            height: 24px;
-            padding: 0 8px;
-            border: none;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            color: #ffffff;
-            background: #1864ab;
-        }
-        .win-btn.close {
-            background: #6c757d;
-        }
-        .number-badge-wrap {
-            position: relative;
-            display: inline-flex;
-            align-items: center;
-            margin-left: -9px;
-            user-select: none;
-            white-space: nowrap;
-        }
-        .number-badge {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 18px;
-            height: 18px;
-            color: #ffffff;
-            font-size: 8pt;
-            font-weight: 800;
-            border-radius: 50%;
-            border: 1.5px solid #ffffff;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.45);
-            line-height: 1;
-            box-sizing: border-box;
-        }
-        .tree-qty-label {
-            position: absolute;
-            left: 100%;
-            top: 50%;
-            transform: translateY(-50%);
-            margin-left: 2px;
-            font-size: 6pt;
-            font-weight: bold;
-            color: blue;
-            line-height: 1;
-            pointer-events: none;
-        }
-        @media print {
-            #top-summary-bar {
-                display: none;
-            }
-            html, body, #print-stage, #full-print-map {
-                width: 100%;
-                height: 100%;
-            }
-        }
-    </style>
-    ${sdkTag}
-</head>
-<body>
-    <div id="print-stage">
-        <div id="top-summary-bar">
-            <span class="summary-title" id="win-title"></span>
-            <span class="summary-stats" id="win-stats"></span>
-            <div class="summary-actions">
-                <button type="button" class="win-btn" onclick="window.print()">인쇄/저장</button>
-                <button type="button" class="win-btn close" onclick="window.close()">닫기</button>
-            </div>
-        </div>
-        <div id="full-print-map"></div>
-    </div>
-    <script>
-        const EXPORT_DATA = ${serializedPayload};
-
-        function getSpeciesColor(species) {
-            const sp = String(species || "").trim();
-            if (sp === "조형수") return "#008080";
-            if (sp === "반송") return "#6a1b9a";
-            return "#d9480f";
-        }
-
-        function isInsidePolygon(lat, lng, polyPts) {
-            if (!Array.isArray(polyPts) || polyPts.length < 3) return true;
-            let inside = false;
-            for (let i = 0, j = polyPts.length - 1; i < polyPts.length; j = i++) {
-                const xi = polyPts[i].lng, yi = polyPts[i].lat;
-                const xj = polyPts[j].lng, yj = polyPts[j].lat;
-                const intersect = ((yi > lat) !== (yj > lat)) &&
-                    (lng < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi);
-                if (intersect) inside = !inside;
-            }
-            return inside;
-        }
-
-        kakao.maps.load(function() {
-            const fb = EXPORT_DATA.frameBounds;
-            const sw = new kakao.maps.LatLng(fb.minLat, fb.minLng);
-            const ne = new kakao.maps.LatLng(fb.maxLat, fb.maxLng);
-            const bounds = new kakao.maps.LatLngBounds(sw, ne);
-            const center = new kakao.maps.LatLng(fb.centerLat, fb.centerLng);
-
-            const mapEl = document.getElementById("full-print-map");
-            const printMap = new kakao.maps.Map(mapEl, {
-                center: center,
-                level: 1
-            });
-
-            function fitMinimumRectangleFullScreen() {
-                printMap.relayout();
-                printMap.setBounds(bounds, 4, 4, 4, 4);
-                printMap.setCenter(center);
-
-                const cw = mapEl.clientWidth || 1;
-                const ch = mapEl.clientHeight || 1;
-
-                function getRect() {
-                    const proj = printMap.getProjection();
-                    if (!proj) return null;
-                    const pSW = proj.containerPointFromCoords(sw);
-                    const pNE = proj.containerPointFromCoords(ne);
-                    const left = Math.min(pSW.x, pNE.x);
-                    const right = Math.max(pSW.x, pNE.x);
-                    const top = Math.min(pSW.y, pNE.y);
-                    const bottom = Math.max(pSW.y, pNE.y);
-                    return {
-                        width: Math.max(1, right - left),
-                        height: Math.max(1, bottom - top)
-                    };
-                }
-
-                let guard = 0;
-                let rect = getRect();
-                while (rect && (rect.width > cw * 0.98 || rect.height > ch * 0.96) && printMap.getLevel() < 14 && guard < 12) {
-                    printMap.setLevel(printMap.getLevel() + 1, { anchor: center });
-                    printMap.setCenter(center);
-                    rect = getRect();
-                    guard += 1;
-                }
+                map.relayout();
+                map.setBounds(bounds, 12, 12, 12, 12);
+                map.setCenter(center);
             }
 
-            const insideItems = (EXPORT_DATA.items || []).filter(it =>
-                typeof it.lat === "number" && !isNaN(it.lat) &&
-                typeof it.lng === "number" && !isNaN(it.lng) &&
-                isInsidePolygon(it.lat, it.lng, EXPORT_DATA.polygonVertices)
-            );
-
-            let totalQty = 0;
-            insideItems.forEach(it => {
-                const qty = parseInt(it.quantity, 10) || 1;
-                totalQty += qty;
-
-                const wrap = document.createElement("div");
-                wrap.className = "number-badge-wrap";
-
-                const circle = document.createElement("div");
-                circle.className = "number-badge";
-                circle.style.backgroundColor = getSpeciesColor(it.species);
-                circle.innerText = it.tree_id;
-
-                const qtyLabel = document.createElement("span");
-                qtyLabel.className = "tree-qty-label";
-                qtyLabel.innerText = "(" + qty + ")";
-
-                wrap.appendChild(circle);
-                wrap.appendChild(qtyLabel);
-
-                new kakao.maps.CustomOverlay({
-                    position: new kakao.maps.LatLng(it.lat, it.lng),
-                    content: wrap,
-                    xAnchor: 0,
-                    yAnchor: 0.5,
-                    zIndex: 4,
-                    map: printMap
-                });
-            });
-
-            if (EXPORT_DATA.isRouteVisible && insideItems.length >= 2) {
-                const linePath = insideItems.map(it => new kakao.maps.LatLng(it.lat, it.lng));
-                new kakao.maps.Polyline({
-                    path: linePath,
-                    strokeWeight: 3,
-                    strokeColor: "#d9480f",
-                    strokeOpacity: 0.88,
-                    strokeStyle: "solid",
-                    zIndex: 2,
-                    map: printMap
-                });
-            }
-
-            new kakao.maps.Rectangle({
-                bounds: bounds,
-                strokeWeight: 3,
-                strokeColor: "#1864ab",
-                strokeOpacity: 0.95,
-                strokeStyle: "dash",
-                fillColor: "#339af0",
-                fillOpacity: 0.04,
-                zIndex: 1,
-                map: printMap
-            });
-
-            document.getElementById("win-title").textContent = EXPORT_DATA.title;
-            document.getElementById("win-stats").textContent =
-                insideItems.length.toLocaleString() + "개소 · 총 " + totalQty.toLocaleString() + "주";
-
-            setTimeout(fitMinimumRectangleFullScreen, 120);
-            window.addEventListener("resize", fitMinimumRectangleFullScreen);
-        });
-    ${closeScriptTag}
-</body>
-</html>`;
-            }
-
-            // 출력 버튼 클릭 시 새 창을 띄우고 최소사각형 영역을 화면에 꽉 차도록 표시
-            window.openMinimumRectanglePrintWindow = function() {
+            // 팝업 없이 현재 창에서 최소사각형에 맞춰 뷰를 넓히고 인쇄/저장 대화상자를 호출
+            window.fitMinimumRectangleAndPrint = function() {
                 if (!hasActivePrintPolygon() || !printFrameBoundsData) {
                     alert("먼저 [다각형 완료]를 눌러 최소 사각형 출력범위를 설정해 주세요.");
                     return;
                 }
 
-                sortOfflineStackInPlace();
-
-                const exportPayload = {
-                    title: getWorkMapTitle(),
-                    frameBounds: { ...printFrameBoundsData },
-                    polygonVertices: polygonVertices.map(p => ({ lat: p.lat, lng: p.lng })),
-                    isRouteVisible: Boolean(isRouteVisible),
-                    items: offlineStack.map(it => ({
-                        tree_id: it.tree_id,
-                        species: it.species || "",
-                        quantity: parseInt(it.quantity, 10) || 1,
-                        lat: it.lat,
-                        lng: it.lng
-                    }))
-                };
-
-                const printWin = window.open("", "_blank", "noopener,noreferrer");
-                if (!printWin) {
-                    alert("새 창 열기가 차단되었습니다. 브라우저 팝업 차단을 해제한 뒤 다시 눌러 주세요.");
-                    return;
+                if (!savedMapStateBeforePrint) {
+                    savedMapStateBeforePrint = {
+                        center: map.getCenter(),
+                        level: map.getLevel()
+                    };
                 }
 
-                printWin.document.open();
-                printWin.document.write(buildPrintWindowHtml(exportPayload));
-                printWin.document.close();
+                document.body.classList.add("print-view-active");
+                applyPolygonScopeFilter();
+
+                setTimeout(function() {
+                    fitMapToMinimumRectangle(printFrameBoundsData);
+                    setTimeout(function() {
+                        window.print();
+                    }, 220);
+                }, 80);
+            };
+
+            window.exitPrintFitView = function() {
+                document.body.classList.remove("print-view-active");
+                map.relayout();
+                if (savedMapStateBeforePrint) {
+                    map.setLevel(savedMapStateBeforePrint.level);
+                    map.setCenter(savedMapStateBeforePrint.center);
+                    savedMapStateBeforePrint = null;
+                }
             };
 
             // 번호 자동 생성 상태 관리 (기존 최대 tree_id + 1)
