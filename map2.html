@@ -729,15 +729,16 @@
         // 1. URL 파라미터 파싱(centerLat, centerLng, title) 및 지도 초기화
         // -------------------------------------------------------------
         const params = new URLSearchParams(window.location.search);
+        const masterId = (params.get("master_id") || "").trim();
         const rawTitle = (params.get("title") || "").trim();
         if (rawTitle) {
             document.title = `${rawTitle} 나무주사위치도`;
         }
 
-        const rawCenterLat = params.get("centerLat");
-        const rawCenterLng = params.get("centerLng");
+        const rawCenterLat = params.get("centerLat") ?? params.get("lat");
+        const rawCenterLng = params.get("centerLng") ?? params.get("lng");
         const hasExplicitCenter = rawCenterLat !== null && rawCenterLng !== null &&
-            rawCenterLat.trim() !== "" && rawCenterLng.trim() !== "" &&
+            String(rawCenterLat).trim() !== "" && String(rawCenterLng).trim() !== "" &&
             !Number.isNaN(parseFloat(rawCenterLat)) && !Number.isNaN(parseFloat(rawCenterLng));
 
         const centerLat = hasExplicitCenter ? parseFloat(rawCenterLat) : 37.5665;
@@ -756,6 +757,7 @@
         const MANUAL_JSON_KEY = "tree_work_manual_json";
         const FORM_HIDDEN_KEY = "tree_work_form_hidden";
         const STACK_STORAGE_KEY = "tree_work_send_stack";
+        const LEGACY_STACK_PREFIX = "tree_injection_offline_stack_";
 
         function parseCoord(val) {
             if (typeof val === "number") {
@@ -1133,25 +1135,60 @@
         // -------------------------------------------------------------
         // 스택 관리 및 원번호 연동
         // -------------------------------------------------------------
+        function collectFallbackStackLookupMap() {
+            const lookup = new Map();
+            try {
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (!key || !key.startsWith(LEGACY_STACK_PREFIX)) continue;
+                    const raw = localStorage.getItem(key);
+                    const arr = raw ? JSON.parse(raw) : [];
+                    if (!Array.isArray(arr)) continue;
+                    arr.forEach(item => {
+                        const idKey = normalizeTreeNoKey(item && (item.tree_id ?? item.no));
+                        const lat = parseCoord(item && item.lat);
+                        const lng = parseCoord(item && item.lng);
+                        if (idKey && !lookup.has(idKey)) {
+                            lookup.set(idKey, {
+                                no: idKey,
+                                species: (item && item.species) || "-",
+                                quantity: parseInt(item && item.quantity, 10) || 1,
+                                finished: Boolean(item && item.finished),
+                                lat: Number.isFinite(lat) ? lat : null,
+                                lng: Number.isFinite(lng) ? lng : null
+                            });
+                        }
+                    });
+                }
+            } catch (e) {}
+            return lookup;
+        }
+
         function loadSendStack() {
             try {
                 const raw = localStorage.getItem(STACK_STORAGE_KEY);
-                const parsed = raw ? JSON.parse(raw) : [];
-                sendStack = Array.isArray(parsed)
-                    ? parsed.map(item => {
-                        const latVal = parseCoord(item.lat);
-                        const lngVal = parseCoord(item.lng);
-                        return {
-                            tree_id: normalizeTreeNoKey(item.tree_id),
-                            species: item.species || "-",
-                            quantity: parseInt(item.quantity, 10) || 1,
-                            finished: Boolean(item.finished),
-                            lat: Number.isFinite(latVal) ? latVal : null,
-                            lng: Number.isFinite(lngVal) ? lngVal : null,
-                            saved_at: item.saved_at || ""
-                        };
-                    })
-                    : [];
+                let parsed = raw ? JSON.parse(raw) : null;
+
+                if (!Array.isArray(parsed)) {
+                    const preferredLegacyKey = LEGACY_STACK_PREFIX + (masterId || "default");
+                    const legacyRaw = localStorage.getItem(preferredLegacyKey);
+                    const legacyParsed = legacyRaw ? JSON.parse(legacyRaw) : [];
+                    parsed = Array.isArray(legacyParsed) ? legacyParsed : [];
+                }
+
+                sendStack = parsed.map(item => {
+                    const latVal = parseCoord(item.lat);
+                    const lngVal = parseCoord(item.lng);
+                    return {
+                        tree_id: normalizeTreeNoKey(item.tree_id ?? item.no),
+                        species: item.species || "-",
+                        quantity: parseInt(item.quantity, 10) || 1,
+                        finished: Boolean(item.finished),
+                        lat: Number.isFinite(latVal) ? latVal : null,
+                        lng: Number.isFinite(lngVal) ? lngVal : null,
+                        saved_at: item.saved_at || ""
+                    };
+                }).filter(item => item.tree_id !== "");
             } catch (e) {
                 sendStack = [];
             }
@@ -1845,8 +1882,8 @@
                 throw new Error("JSON 최상위 구조가 배열([ ... ]) 형태여야 합니다.");
             }
 
-            return parsed.map(r => ({
-                no: r.no,
+            return parsed.map((r, idx) => ({
+                no: r.no !== undefined ? r.no : (r.tree_id !== undefined ? r.tree_id : (idx + 1)),
                 species: r.species || "-",
                 quantity: parseInt(r.quantity, 10) || 1,
                 finished: r.finished === true || r.finished === "true" || r.finished === 1 || r.finished === "1",
@@ -1928,44 +1965,59 @@
                 }
             }
 
-            const jsonByNo = new Map();
+            const fallbackByNo = new Map();
+            collectFallbackStackLookupMap().forEach((val, key) => {
+                if (Number.isFinite(val.lat) && Number.isFinite(val.lng)) {
+                    fallbackByNo.set(key, val);
+                }
+            });
             jsonRows.forEach(r => {
                 const key = normalizeTreeNoKey(r.no);
                 if (key && Number.isFinite(r.lat) && Number.isFinite(r.lng)) {
-                    jsonByNo.set(key, r);
+                    fallbackByNo.set(key, r);
                 }
             });
 
             const stackRows = [];
             const seenKeys = new Set();
+            let hydratedAny = false;
 
             [...sendStack]
                 .sort((a, b) => compareTreeNoAsc(a.tree_id, b.tree_id))
                 .forEach(st => {
                     const key = normalizeTreeNoKey(st.tree_id);
                     if (!key || seenKeys.has(key)) return;
-                    const fallbackJson = jsonByNo.get(key);
+                    const fallback = fallbackByNo.get(key);
                     const stLat = parseCoord(st.lat);
                     const stLng = parseCoord(st.lng);
                     const lat = Number.isFinite(stLat)
                         ? stLat
-                        : (fallbackJson ? fallbackJson.lat : NaN);
+                        : (fallback ? fallback.lat : NaN);
                     const lng = Number.isFinite(stLng)
                         ? stLng
-                        : (fallbackJson ? fallbackJson.lng : NaN);
+                        : (fallback ? fallback.lng : NaN);
 
                     if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                        if (!Number.isFinite(stLat) || !Number.isFinite(stLng)) {
+                            st.lat = lat;
+                            st.lng = lng;
+                            hydratedAny = true;
+                        }
                         seenKeys.add(key);
                         stackRows.push({
                             no: st.tree_id,
-                            species: st.species || (fallbackJson ? fallbackJson.species : "-"),
-                            quantity: parseInt(st.quantity, 10) || (fallbackJson ? fallbackJson.quantity : 1),
+                            species: st.species || (fallback ? fallback.species : "-"),
+                            quantity: parseInt(st.quantity, 10) || (fallback ? fallback.quantity : 1),
                             finished: Boolean(st.finished),
                             lat: lat,
                             lng: lng
                         });
                     }
                 });
+
+            if (hydratedAny) {
+                persistSendStack();
+            }
 
             return { stackRows, jsonRows };
         }
@@ -2602,25 +2654,28 @@
                 }
             });
 
-            function renderInitialData() {
+            function renderInitialData(shouldCenter = true) {
+                if (!map) return;
                 map.relayout();
 
                 const { stackRows, jsonRows } = buildInitialRowsFromStackAndJson(savedJsonText);
 
                 if (stackRows.length > 0) {
-                    renderMarkersFromRows(stackRows, { addAllToStack: false, centerMap: true });
+                    renderMarkersFromRows(stackRows, { addAllToStack: false, centerMap: shouldCenter });
                     setStatusBanner(
                         `스택 ${stackRows.length}건 기준 원번호 마커 및 동선선 표시 완료`,
                         "normal"
                     );
                 } else if (jsonRows.length > 0) {
-                    renderMarkersFromRows(jsonRows, { addAllToStack: true, centerMap: true });
+                    renderMarkersFromRows(jsonRows, { addAllToStack: true, centerMap: shouldCenter });
                     setStatusBanner(
                         `저장된 JSON ${jsonRows.length}건 기준 원번호 마커·동선선 및 스택 반영 완료`,
                         "normal"
                     );
                 } else {
-                    map.setCenter(initialCenter);
+                    if (shouldCenter) {
+                        map.setCenter(initialCenter);
+                    }
                     if (sendStack.length > 0) {
                         setStatusBanner(
                             `스택 ${sendStack.length}건이 있으나 좌표(lat/lng)가 없어 마커·동선선을 그릴 수 없습니다.`,
@@ -2634,10 +2689,16 @@
                 renderNumberRouteLine();
             }
 
-            renderInitialData();
+            renderInitialData(true);
+            requestAnimationFrame(() => {
+                renderInitialData(true);
+            });
             setTimeout(() => {
-                renderInitialData();
-            }, 250);
+                renderInitialData(true);
+            }, 200);
+            setTimeout(() => {
+                renderInitialData(false);
+            }, 500);
         }
 
         if (window.kakao && window.kakao.maps) {
