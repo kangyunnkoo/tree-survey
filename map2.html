@@ -734,9 +734,6 @@
     </div>
 
     <script>
-        // -------------------------------------------------------------
-        // 1. URL 파라미터 파싱(master_id, centerLat, centerLng, title, csv) 및 지도 초기화
-        // -------------------------------------------------------------
         const params = new URLSearchParams(window.location.search);
         const masterId = (params.get("master_id") || "").trim();
         const csvParam = (params.get("csv") || "").trim();
@@ -780,9 +777,7 @@
         const LEGACY_OFFLINE_STACK_PREFIX = "tree_injection_offline_stack_";
 
         function parseCoord(val) {
-            if (typeof val === "number") {
-                return Number.isFinite(val) ? val : NaN;
-            }
+            if (typeof val === "number") return Number.isFinite(val) ? val : NaN;
             if (typeof val === "string" && val.trim() !== "") {
                 const n = parseFloat(val.trim());
                 return Number.isFinite(n) ? n : NaN;
@@ -803,23 +798,15 @@
 
         function normalizeSpeciesCategory(species) {
             const sp = String(species || "").trim();
-            if (sp === "조형수" || sp === "조경수") {
-                return "조형수";
-            }
-            if (sp === "반송") {
-                return "반송";
-            }
+            if (sp === "조형수" || sp === "조경수") return "조형수";
+            if (sp === "반송") return "반송";
             return "장송";
         }
 
         function getSpeciesBaseColor(species, isFinished) {
             const category = normalizeSpeciesCategory(species);
-            if (category === "조형수") {
-                return "#059669";
-            }
-            if (category === "반송") {
-                return "#d97706";
-            }
+            if (category === "조형수") return "#059669";
+            if (category === "반송") return "#d97706";
             return isFinished ? "#d32f2f" : "#0d47a1";
         }
 
@@ -834,20 +821,15 @@
             return aStr.localeCompare(bStr, "ko", { numeric: true });
         }
 
-        // -------------------------------------------------------------
-        // CSV 파싱 (첫 행 헤더: master_id, no, species, quantity, lat, lng, finished)
-        // -------------------------------------------------------------
         function parseCsvRowsToObjects(csvText) {
             if (!csvText || typeof csvText !== "string") {
                 throw new Error("CSV 내용이 비어 있습니다.");
             }
-
             const cleanText = csvText.replace(/^\uFEFF/, "").trim();
             if (!cleanText) {
                 throw new Error("CSV 데이터가 비어 있습니다.");
             }
 
-            // 따옴표로 감싼 줄바꿈/쉼표까지 고려한 RFC-4180 스타일 파서
             const matrix = [];
             let currentRow = [];
             let currentCell = "";
@@ -856,7 +838,6 @@
             for (let i = 0; i < cleanText.length; i++) {
                 const ch = cleanText[i];
                 const nextCh = cleanText[i + 1];
-
                 if (inQuotes) {
                     if (ch === '"' && nextCh === '"') {
                         currentCell += '"';
@@ -942,7 +923,6 @@
             if (parsedItems.length === 0) {
                 throw new Error("유효한 수목 행(no)이 CSV에 없습니다.");
             }
-
             return parsedItems;
         }
 
@@ -950,7 +930,6 @@
             if (!options.overwriteExisting && sendStack.length > 0) {
                 return false;
             }
-
             stopBlinking();
             exitEditModeOnly(true);
 
@@ -992,9 +971,7 @@
         }
 
         async function loadCsvFromParamIfStackEmpty() {
-            if (!csvParam || sendStack.length > 0) {
-                return;
-            }
+            if (!csvParam || sendStack.length > 0) return;
 
             let csvText = csvParam;
             if (/^https?:\/\//i.test(csvParam)) {
@@ -1025,7 +1002,6 @@
             }
         }
 
-        // 파일로부터 가져오기 (기존 스택이 있어도 지우고 파일 데이터로 새 스택 생성)
         window.triggerCsvFileImport = function() {
             const fileInput = document.getElementById("csv-file-input");
             if (!fileInput) return;
@@ -1076,15 +1052,11 @@
 
         function renderNumberRouteLine() {
             if (!map) return;
-
             if (routePolyline) {
                 routePolyline.setMap(null);
                 routePolyline = null;
             }
-
-            if (!isRouteLineVisible || markerList.length < 2) {
-                return;
-            }
+            if (!isRouteLineVisible || markerList.length < 2) return;
 
             const sortedItems = [...markerList]
                 .filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lng))
@@ -1093,7 +1065,6 @@
             if (sortedItems.length < 2) return;
 
             const path = sortedItems.map(item => new kakao.maps.LatLng(item.lat, item.lng));
-
             routePolyline = new kakao.maps.Polyline({
                 path: path,
                 strokeWeight: 3,
@@ -1115,9 +1086,6 @@
             );
         };
 
-        // -------------------------------------------------------------
-        // JSON 직접 입력 영역 보이기 / 숨기기 (기본값: 숨김)
-        // -------------------------------------------------------------
         function applyJsonInputVisibility(isVisible, shouldRelayout = true) {
             const box = document.getElementById("json-input-box");
             const btn = document.getElementById("json-toggle-btn");
@@ -1138,21 +1106,15 @@
         window.toggleJsonInputVisibility = function(forceVisible = null) {
             const box = document.getElementById("json-input-box");
             if (!box) return;
-
             const nextVisible = (typeof forceVisible === "boolean")
                 ? forceVisible
                 : !box.classList.contains("visible");
-
             if (nextVisible) {
                 applyFormVisibility(false, false);
             }
-
             applyJsonInputVisibility(nextVisible, true);
         };
 
-        // -------------------------------------------------------------
-        // 작업 스택 관리 폼 숨기기 / 펼치기
-        // -------------------------------------------------------------
         function applyFormVisibility(isHidden, shouldRelayout = true) {
             const panel = document.getElementById("panel");
             const toggleBtn = document.getElementById("form-toggle-btn");
@@ -1172,15 +1134,12 @@
         window.toggleStackFormVisibility = function(forceHidden = null) {
             const panel = document.getElementById("panel");
             if (!panel) return;
-
             const nextHidden = (typeof forceHidden === "boolean")
                 ? forceHidden
                 : !panel.classList.contains("form-hidden");
-
             try {
                 localStorage.setItem(FORM_HIDDEN_KEY, nextHidden ? "true" : "false");
             } catch (e) {}
-
             applyFormVisibility(nextHidden, true);
         };
 
@@ -1208,9 +1167,7 @@
             editingTreeId = null;
             const cancelBtn = document.getElementById("cancelEditBtn");
             if (cancelBtn) cancelBtn.style.display = "none";
-            if (resetForm) {
-                clearFormFields();
-            }
+            if (resetForm) clearFormFields();
             renderStackDrawer();
         }
 
@@ -1226,16 +1183,12 @@
                 "조형수": { total: 0, done: 0 },
                 "반송": { total: 0, done: 0 }
             };
-
             items.forEach(item => {
                 const qty = parseInt(item.quantity, 10) || 0;
                 const category = normalizeSpeciesCategory(item.species);
                 stats[category].total += qty;
-                if (item.finished) {
-                    stats[category].done += qty;
-                }
+                if (item.finished) stats[category].done += qty;
             });
-
             return stats;
         }
 
@@ -1255,15 +1208,11 @@
 
             if (qtyProgEl) qtyProgEl.textContent = `${doneQty.toLocaleString()} / ${totalQty.toLocaleString()}주`;
             if (remainEl) remainEl.textContent = `${remainingQty.toLocaleString()}주`;
-
             if (jangsongEl) jangsongEl.textContent = formatSpeciesStatText(speciesStats["장송"]);
             if (johyeongsuEl) johyeongsuEl.textContent = formatSpeciesStatText(speciesStats["조형수"]);
             if (bansongEl) bansongEl.textContent = formatSpeciesStatText(speciesStats["반송"]);
         }
 
-        // -------------------------------------------------------------
-        // 원번호 찾기 및 스택 연동
-        // -------------------------------------------------------------
         function syncMarkerWithStackItem(stackItem) {
             if (!stackItem) return;
             const key = normalizeTreeNoKey(stackItem.tree_id);
@@ -1274,9 +1223,7 @@
             if (stackItem.quantity !== undefined && stackItem.quantity !== null && stackItem.quantity !== "") {
                 markerItem.quantity = parseInt(stackItem.quantity, 10) || markerItem.quantity;
             }
-            if (stackItem.species) {
-                markerItem.species = stackItem.species;
-            }
+            if (stackItem.species) markerItem.species = stackItem.species;
 
             if (normalizeTreeNoKey(document.getElementById("treeId").value) === key) {
                 document.getElementById("species").value = markerItem.species;
@@ -1321,9 +1268,6 @@
             locateTreeByNumber(val, "원번호 찾기");
         };
 
-        // -------------------------------------------------------------
-        // 스택 CSV 내보내기(복사)
-        // -------------------------------------------------------------
         function escapeCSVCell(val) {
             if (val === null || val === undefined) return "";
             const str = String(val);
@@ -1380,17 +1324,12 @@
                         playBeep("info");
                         alert(`스택 데이터 ${sendStack.length}건이 CSV 형식으로 클립보드에 복사되었습니다.`);
                     })
-                    .catch(() => {
-                        fallbackCopyCSVText(csvText, sendStack.length);
-                    });
+                    .catch(() => fallbackCopyCSVText(csvText, sendStack.length));
             } else {
                 fallbackCopyCSVText(csvText, sendStack.length);
             }
         };
 
-        // -------------------------------------------------------------
-        // master_id 기준 스택 로드 및 저장
-        // -------------------------------------------------------------
         function itemMatchesMasterId(item) {
             if (!masterId) return true;
             const itemMaster = item && item.master_id !== undefined && item.master_id !== null
@@ -1474,9 +1413,7 @@
                     const globalSendRaw = localStorage.getItem(LEGACY_SEND_STACK_KEY);
                     if (globalSendRaw !== null) {
                         const filtered = normalizeStackArray(JSON.parse(globalSendRaw)).filter(itemMatchesMasterId);
-                        if (filtered.length > 0) {
-                            loaded = filtered;
-                        }
+                        if (filtered.length > 0) loaded = filtered;
                     }
                 }
 
@@ -1504,9 +1441,7 @@
 
         function updateStackUI() {
             const countEl = document.getElementById("stack-count");
-            if (countEl) {
-                countEl.textContent = String(sendStack.length);
-            }
+            if (countEl) countEl.textContent = String(sendStack.length);
         }
 
         function upsertSendStackItem(payload) {
@@ -1696,8 +1631,7 @@
         window.editStackItem = function(index) {
             sortSendStackByTreeId();
             if (index < 0 || index >= sendStack.length) return;
-            const item = sendStack[index];
-            enterStackEditMode(item, true);
+            enterStackEditMode(sendStack[index], true);
         };
 
         window.clearSendStack = function() {
@@ -1787,12 +1721,9 @@
             playBeep("cancel");
         };
 
-        let activeBlinkItem = null; 
-        let blinkTimer = null;      
+        let activeBlinkItem = null;
+        let blinkTimer = null;
 
-        // -------------------------------------------------------------
-        // 실시간 현재위치 추적 옵션 제어
-        // -------------------------------------------------------------
         let isWatchingLocation = false;
         let geoWatchId = null;
         let currentLocationMarker = null;
@@ -1871,7 +1802,6 @@
                 stopCurrentLocationTracking(true);
                 return;
             }
-
             if (!navigator.geolocation) {
                 setStatusBanner("이 브라우저는 현재위치(GPS) 기능을 지원하지 않습니다.", "error");
                 return;
@@ -1932,31 +1862,20 @@
                 },
                 (err) => {
                     let reason = "위치 정보를 가져올 수 없습니다.";
-                    if (err.code === 1) {
-                        reason = "위치 권한이 차단되었습니다. 브라우저에서 위치 접근을 허용해 주세요.";
-                    } else if (err.code === 2) {
-                        reason = "현재 위치 신호를 잡을 수 없습니다.";
-                    } else if (err.code === 3) {
-                        reason = "위치 조회 시간이 초과되었습니다.";
-                    }
+                    if (err.code === 1) reason = "위치 권한이 차단되었습니다. 브라우저에서 위치 접근을 허용해 주세요.";
+                    else if (err.code === 2) reason = "현재 위치 신호를 잡을 수 없습니다.";
+                    else if (err.code === 3) reason = "위치 조회 시간이 초과되었습니다.";
                     stopCurrentLocationTracking(false);
                     setStatusBanner(`현재위치 오류: ${reason}`, "error");
                 },
-                {
-                    enableHighAccuracy: true,
-                    maximumAge: 1000,
-                    timeout: 10000
-                }
+                { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
             );
         };
 
-        // -------------------------------------------------------------
-        // 확대/축소(Zoom) 시 화면 중심 고정 보정 및 2배 확대
-        // -------------------------------------------------------------
         let zoomStartCenter = null;
-        let isZoomed2X = false; 
+        let isZoomed2X = false;
 
-        function toggleZoom() {
+        window.toggleZoom = function() {
             if (!map) return;
             const visualCenter = (isWatchingLocation && lastKnownLatLng && !activeBlinkItem)
                 ? lastKnownLatLng
@@ -1983,18 +1902,15 @@
                 map.setCenter(visualCenter);
                 renderNumberRouteLine();
             }, 300);
-        }
+        };
 
-        // -------------------------------------------------------------
-        // 원숫자 사이즈 변경 및 마커 이미지 생성
-        // -------------------------------------------------------------
-        let targetScreenSize = 20; 
+        let targetScreenSize = 20;
 
-        function changeMarkerSize() {
+        window.changeMarkerSize = function() {
             const selectEl = document.getElementById("marker-size-select");
             targetScreenSize = parseInt(selectEl.value, 10);
             updateMarkersDisplay(isZoomed2X);
-        }
+        };
 
         function updateMarkersDisplay(zoomed2X) {
             markerList.forEach(item => {
@@ -2008,7 +1924,7 @@
 
         function createNumberMarker(num, quantity, bgColor, zoomed2X = false) {
             const circleSize = zoomed2X ? targetScreenSize / 2 : targetScreenSize;
-            const scale = 2; 
+            const scale = 2;
 
             const canvas = document.createElement("canvas");
             const ctx = canvas.getContext("2d");
@@ -2029,7 +1945,7 @@
             ctx.translate(circleSize / 2, totalHeight / 2);
 
             const circleRadius = circleSize / 2;
-            
+
             ctx.fillStyle = bgColor;
             ctx.beginPath();
             ctx.arc(0, 0, circleRadius, 0, Math.PI * 2);
@@ -2078,7 +1994,7 @@
         }
 
         function startBlinking(item) {
-            stopBlinking(); 
+            stopBlinking();
             activeBlinkItem = item;
             activeBlinkItem._blinkState = false;
 
@@ -2155,27 +2071,19 @@
             items.forEach(item => {
                 const qty = parseInt(item.quantity, 10) || 0;
                 totalQty += qty;
-                if (item.finished) {
-                    doneQty += qty;
-                }
+                if (item.finished) doneQty += qty;
             });
 
             const remainingQty = Math.max(0, totalQty - doneQty);
             return { totalQty, doneQty, remainingQty };
         }
 
-        // -------------------------------------------------------------
-        // JSON 직접 입력 데이터 파싱 및 마커·스택 반영
-        // -------------------------------------------------------------
         function normalizeRawTreeRows(rawData) {
             let parsed = rawData;
-            if (typeof parsed === "string") {
-                parsed = JSON.parse(parsed);
-            }
+            if (typeof parsed === "string") parsed = JSON.parse(parsed);
             if (!Array.isArray(parsed)) {
                 throw new Error("JSON 최상위 구조가 배열([ ... ]) 형태여야 합니다.");
             }
-
             return parsed.map((r, idx) => ({
                 no: r.no !== undefined ? r.no : (r.tree_id !== undefined ? r.tree_id : (idx + 1)),
                 species: r.species || "-",
@@ -2209,7 +2117,7 @@
                 const resolvedFinished = stackedForNo ? Boolean(stackedForNo.finished) : row.finished;
                 const resolvedQty = stackedForNo && stackedForNo.quantity ? stackedForNo.quantity : row.quantity;
                 const resolvedSpecies = stackedForNo && stackedForNo.species ? stackedForNo.species : row.species;
-                
+
                 const defaultBg = getSpeciesBaseColor(resolvedSpecies, resolvedFinished);
                 const markerImage = createNumberMarker(row.no, resolvedQty, defaultBg, isZoomed2X);
                 const marker = new kakao.maps.Marker({
@@ -2300,12 +2208,8 @@
                     const fallback = fallbackByNo.get(key);
                     const stLat = parseCoord(st.lat);
                     const stLng = parseCoord(st.lng);
-                    const lat = Number.isFinite(stLat)
-                        ? stLat
-                        : (fallback ? fallback.lat : NaN);
-                    const lng = Number.isFinite(stLng)
-                        ? stLng
-                        : (fallback ? fallback.lng : NaN);
+                    const lat = Number.isFinite(stLat) ? stLat : (fallback ? fallback.lat : NaN);
+                    const lng = Number.isFinite(stLng) ? stLng : (fallback ? fallback.lng : NaN);
 
                     if (Number.isFinite(lat) && Number.isFinite(lng)) {
                         if (!Number.isFinite(stLat) || !Number.isFinite(stLng)) {
@@ -2329,10 +2233,7 @@
                     }
                 });
 
-            if (hydratedAny) {
-                persistSendStack();
-            }
-
+            if (hydratedAny) persistSendStack();
             return { stackRows, jsonRows };
         }
 
@@ -2355,9 +2256,7 @@
                 return { mode: "json", count: jsonRows.length };
             }
 
-            if (shouldCenter) {
-                map.setCenter(initialCenter);
-            }
+            if (shouldCenter) map.setCenter(initialCenter);
             renderNumberRouteLine();
             updateWorkStatusBoard();
             renderStackDrawer();
@@ -2371,9 +2270,7 @@
                 : (textarea ? textarea.value.trim() : "");
 
             if (!rawText) {
-                if (!silent) {
-                    alert("JSON 형식의 텍스트를 입력해 주세요.");
-                }
+                if (!silent) alert("JSON 형식의 텍스트를 입력해 주세요.");
                 return false;
             }
 
@@ -2383,7 +2280,6 @@
                 if (!validRows.length) {
                     throw new Error("유효한 위도(lat), 경도(lng)가 포함된 항목이 없습니다.");
                 }
-
                 try {
                     localStorage.setItem(MANUAL_JSON_KEY, rawText);
                 } catch (e) {}
@@ -2495,9 +2391,6 @@
             applyPostStackState(lastStackRecord, isEditingTarget);
         };
 
-        // -------------------------------------------------------------
-        // Web Audio 비프음, 전체 완료 안내 및 STT 음성 명령 제어
-        // -------------------------------------------------------------
         let audioCtx = null;
         let isMuted = false;
         let statusHighlightTimer = null;
@@ -2505,12 +2398,8 @@
         function ensureAudioContext() {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
             if (!AudioContextClass) return null;
-            if (!audioCtx) {
-                audioCtx = new AudioContextClass();
-            }
-            if (audioCtx.state === 'suspended') {
-                audioCtx.resume().catch(() => {});
-            }
+            if (!audioCtx) audioCtx = new AudioContextClass();
+            if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
             return audioCtx;
         }
 
@@ -2558,7 +2447,6 @@
 
         function playAllDoneNotification() {
             if (isMuted) return;
-
             try {
                 playTone(523.25, 0.00, 0.12, 'triangle', 0.3);
                 playTone(659.25, 0.13, 0.12, 'triangle', 0.3);
@@ -2583,15 +2471,11 @@
 
                     utter.onend = () => {
                         isSpeakingNow = false;
-                        if (recognition && isVoiceEnabled) {
-                            scheduleRecognitionRestart(200);
-                        }
+                        if (recognition && isVoiceEnabled) scheduleRecognitionRestart(200);
                     };
                     utter.onerror = () => {
                         isSpeakingNow = false;
-                        if (recognition && isVoiceEnabled) {
-                            scheduleRecognitionRestart(200);
-                        }
+                        if (recognition && isVoiceEnabled) scheduleRecognitionRestart(200);
                     };
 
                     setTimeout(() => {
@@ -2639,17 +2523,11 @@
             textEl.textContent = msg;
 
             bar.classList.remove('alert-success', 'alert-all-done', 'alert-error');
-            if (styleType === 'success') {
-                bar.classList.add('alert-success');
-            } else if (styleType === 'all-done') {
-                bar.classList.add('alert-all-done');
-            } else if (styleType === 'error') {
-                bar.classList.add('alert-error');
-            }
+            if (styleType === 'success') bar.classList.add('alert-success');
+            else if (styleType === 'all-done') bar.classList.add('alert-all-done');
+            else if (styleType === 'error') bar.classList.add('alert-error');
 
-            if (statusHighlightTimer) {
-                clearTimeout(statusHighlightTimer);
-            }
+            if (statusHighlightTimer) clearTimeout(statusHighlightTimer);
             if (styleType !== 'normal') {
                 statusHighlightTimer = setTimeout(() => {
                     bar.classList.remove('alert-success', 'alert-all-done', 'alert-error');
@@ -2959,7 +2837,6 @@
             }
         };
 
-        // 초기 설정: master_id 기준 스택 목록 로드 및 카카오맵 준비 후 원번호·동선선 표시
         loadSendStack();
         updateRouteButtonUI();
         applyJsonInputVisibility(false, false);
@@ -3044,6 +2921,6 @@
                 }
             });
         }
-    });
+    </script>
 </body>
 </html>
