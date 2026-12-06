@@ -1,21 +1,18 @@
 <!DOCTYPE html>
-<html>
+<html lang="ko">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>수목 위치도 및 작업 스택</title>
+    <title>나무주사위치도 - 작업 스택 관리</title>
     <style>
-        html, body { 
-            margin: 0; 
-            padding: 0; 
-            width: 100vw; 
-            height: 100vh; 
-            overflow: hidden; 
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
             background-color: #ffffff;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
-        }
-        
-        body {
             display: flex;
             flex-direction: column;
         }
@@ -23,196 +20,171 @@
         #map-wrapper {
             width: 100%;
             flex: 1;
-            min-height: 180px;
-            position: relative;
             overflow: hidden;
+            position: relative;
         }
 
-        /* 100% 크기에서 scale(줌 배율) 적용 */
         #map {
+            --map-scale: 1;
             width: 100%;
             height: 100%;
-            transform: scale(var(--map-scale, 1));
             transform-origin: center center;
-            transition: transform 0.3s ease;
+            transform: scale(var(--map-scale));
+            transition: transform 0.25s ease-in-out;
         }
 
-        /* 우측 상단 제어 버튼 및 옵션 그룹 스타일 */
-        .control-group {
+        /* 상단 좌측 컨트롤 영역 */
+        #top-left-controls {
             position: absolute;
-            top: 10px;
-            right: 10px;
-            z-index: 10;
+            top: 12px;
+            left: 12px;
+            z-index: 12;
             display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            gap: 4px;
-            width: 96px;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            max-width: calc(100vw - 180px);
         }
 
-        .map-btn, .map-select, .map-find-input {
+        .ctrl-btn {
             background: #ffffff;
-            color: #333333;
-            border: 1px solid #cccccc;
-            padding: 4px 5px;
-            border-radius: 4px;
-            font-size: 9.5px;
-            font-weight: bold;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+            color: #1f2937;
+            border: 1px solid #cbd5e1;
+            padding: 7px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
             user-select: none;
-            outline: none;
-            height: 22px;
-            box-sizing: border-box;
-            text-align: center;
-            line-height: 1.2;
+        }
+        .ctrl-btn.active,
+        .ctrl-btn.route-active,
+        .ctrl-btn.gps-active {
+            background: #0d47a1;
+            color: #ffffff;
+            border-color: #0d47a1;
+        }
+        .ctrl-btn.gps-active {
+            background: #0f766e;
+            border-color: #0f766e;
         }
 
-        .control-group > .map-btn,
-        .control-group > .map-select {
-            width: 100%;
-        }
-
-        .map-btn, .map-select {
+        #marker-size-select {
+            height: 30px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #1f2937;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 0 6px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
             cursor: pointer;
         }
 
-        .map-find-row {
-            display: flex;
-            align-items: stretch;
-            gap: 4px;
-            width: 100%;
-        }
-
-        .map-find-input {
-            flex: 1 1 0;
-            min-width: 0;
-            padding: 4px 4px;
-            cursor: text;
-            font-weight: 600;
-            color: #0f172a;
-        }
-
-        .map-find-input::-webkit-outer-spin-button,
-        .map-find-input::-webkit-inner-spin-button {
-            -webkit-appearance: none;
-            margin: 0;
-        }
-        .map-find-input[type=number] {
-            -moz-appearance: textfield;
-        }
-
-        .map-find-btn {
-            flex: 0 0 36px;
-            padding: 4px 4px;
-            background-color: #0f766e;
-            color: #ffffff;
-            border-color: #0f766e;
-        }
-
-        .map-find-btn:hover {
-            background-color: #115e59;
-        }
-
-        .map-select {
-            text-align-last: center;
-            appearance: none;
-            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23333' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
-            background-repeat: no-repeat;
-            background-position: right 3px center;
-            background-size: 8px;
-            padding-right: 12px;
-        }
-
-        .map-btn:hover, .map-select:hover {
-            background: #f0f0f0;
-        }
-
-        .map-btn.active {
-            background-color: #0d47a1;
-            color: white;
-            border-color: #0d47a1;
-        }
-
-        .map-btn.route-active {
-            background-color: #4f46e5;
-            color: #ffffff;
-            border-color: #4f46e5;
-        }
-
-        .map-btn.gps-active {
-            background-color: #0f766e;
-            color: #ffffff;
-            border-color: #0f766e;
-        }
-
-        /* 콤팩트 작업진행판 및 수종별 작업주수 집계 (좌측 하단) */
-        #work-status-board {
-            display: inline-block;
+        /* 우측 상단 원번호 찾기 박스 */
+        #find-tree-box {
             position: absolute;
-            left: 10px;
-            bottom: 10px;
-            z-index: 16;
-            width: auto;
-            min-width: 168px;
-            max-width: calc(100vw - 118px);
-            background: rgba(255, 255, 255, 0.97);
-            border: 1.5px solid #0d47a1;
-            border-radius: 7px;
-            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+            top: 12px;
+            right: 12px;
+            z-index: 12;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
             padding: 6px 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        #findTreeNo {
+            width: 68px;
+            height: 28px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            padding: 0 6px;
+            font-size: 12px;
             box-sizing: border-box;
-            color: #0f172a;
+        }
+        .btn-find {
+            height: 28px;
+            padding: 0 9px;
+            border: none;
+            border-radius: 5px;
+            background: #0d47a1;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        /* 좌측 하단 작업진행판 */
+        #work-status-board {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            z-index: 12;
+            min-width: 175px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid #cbd5e1;
+            border-left: 4px solid #0d47a1;
+            border-radius: 8px;
+            padding: 8px 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+            font-size: 11px;
+            color: #1f2937;
+            user-select: none;
         }
         .detail-grid {
             display: grid;
             grid-template-columns: auto auto;
-            gap: 2px 8px;
-            font-size: 11px;
-            line-height: 1.25;
+            gap: 4px 12px;
+            align-items: center;
         }
         .detail-label {
-            color: #64748b;
-            font-weight: 700;
-            white-space: nowrap;
+            color: #4b5563;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 5px;
         }
         .detail-val {
-            color: #0f172a;
+            text-align: right;
             font-weight: 700;
-            white-space: nowrap;
-        }
-        .species-summary-divider {
-            border-top: 1px solid #e2e8f0;
-            margin: 4px 0;
-        }
-        .species-summary-title {
-            font-size: 10px;
-            font-weight: 800;
-            color: #334155;
-            margin-bottom: 2px;
+            color: #111827;
         }
         .species-dot {
-            display: inline-block;
-            width: 7px;
-            height: 7px;
+            width: 8px;
+            height: 8px;
             border-radius: 50%;
-            margin-right: 4px;
-            vertical-align: middle;
+            display: inline-block;
+        }
+        .species-summary-divider {
+            height: 1px;
+            background: #e5e7eb;
+            margin: 6px 0;
+        }
+        .species-summary-title {
+            font-weight: 700;
+            color: #374151;
+            margin-bottom: 4px;
         }
 
         /* 스택 목록 팝오버 */
         #stack-list-drawer {
             display: none;
             position: absolute;
-            left: 10px;
-            bottom: 116px;
-            z-index: 18;
-            width: 375px;
-            max-width: calc(100vw - 115px);
-            max-height: 245px;
+            top: 56px;
+            right: 12px;
+            z-index: 20;
+            width: 340px;
+            max-width: calc(100vw - 24px);
+            max-height: 260px;
             background: #ffffff;
             border: 1px solid #94a3b8;
             border-radius: 8px;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
             padding: 8px;
             box-sizing: border-box;
             overflow-y: auto;
@@ -223,65 +195,41 @@
             align-items: center;
             gap: 6px;
             font-size: 12px;
-            font-weight: bold;
-            color: #1e293b;
+            font-weight: 700;
+            color: #111827;
             padding-bottom: 6px;
             margin-bottom: 6px;
-            border-bottom: 1px solid #e2e8f0;
+            border-bottom: 1px solid #e5e7eb;
         }
         .stack-drawer-actions {
             display: flex;
             gap: 4px;
-            flex-shrink: 0;
+            align-items: center;
         }
-        .btn-copy-csv {
-            background: #eff6ff;
-            color: #1d4ed8;
-            border: 1px solid #93c5fd;
-            border-radius: 4px;
-            padding: 2px 6px;
-            font-size: 10px;
-            font-weight: bold;
-            cursor: pointer;
-        }
-        .btn-clear-all {
-            background: #fef2f2;
-            color: #b91c1c;
-            border: 1px solid #fca5a5;
-            border-radius: 4px;
-            padding: 2px 6px;
-            font-size: 10px;
-            font-weight: bold;
-            cursor: pointer;
-        }
-        .btn-row-del {
-            background: #fee2e2;
-            color: #b91c1c;
-            border: 1px solid #fca5a5;
-            border-radius: 4px;
-            padding: 2px 6px;
-            font-size: 10px;
-            font-weight: bold;
-            cursor: pointer;
+        .stack-empty-text {
+            font-size: 12px;
+            color: #6b7280;
+            text-align: center;
+            padding: 14px 0;
         }
         .stack-item-row {
             display: flex;
-            justify-content: space-between;
             align-items: center;
+            justify-content: space-between;
             gap: 6px;
-            padding: 6px 7px;
+            padding: 6px;
             background: #f8fafc;
             border: 1px solid #e2e8f0;
             border-radius: 6px;
-            margin-bottom: 5px;
+            margin-bottom: 6px;
             font-size: 11px;
-        }
-        .stack-item-row.editing-row {
-            background: #eff6ff;
-            border-color: #2563eb;
         }
         .stack-item-row:last-child {
             margin-bottom: 0;
+        }
+        .stack-item-row.editing-row {
+            background: #eff6ff;
+            border-color: #60a5fa;
         }
         .stack-item-text {
             flex: 1;
@@ -290,11 +238,7 @@
             text-overflow: ellipsis;
             white-space: nowrap;
             cursor: pointer;
-            color: #0f172a;
-        }
-        .stack-item-text:hover {
-            color: #0d47a1;
-            text-decoration: underline;
+            color: #1f2937;
         }
         .stack-origin-no {
             font-weight: 800;
@@ -305,31 +249,20 @@
             display: inline-flex;
             align-items: center;
             gap: 3px;
-            padding: 2px 6px;
-            border-radius: 999px;
+            padding: 2px 5px;
+            border-radius: 4px;
             font-size: 10px;
             font-weight: 700;
             cursor: pointer;
-            user-select: none;
             flex-shrink: 0;
-            border: 1px solid transparent;
         }
         .stack-done-toggle.done {
             background: #dcfce7;
             color: #166534;
-            border-color: #86efac;
         }
         .stack-done-toggle.undone {
-            background: #f1f5f9;
-            color: #475569;
-            border-color: #cbd5e1;
-        }
-        .stack-done-toggle input[type="checkbox"] {
-            margin: 0;
-            width: 12px;
-            height: 12px;
-            cursor: pointer;
-            accent-color: #16a34a;
+            background: #fee2e2;
+            color: #991b1b;
         }
         .stack-item-actions {
             display: flex;
@@ -337,2590 +270,2217 @@
             flex-shrink: 0;
         }
         .btn-row-edit {
-            background: #dbeafe;
-            color: #1d4ed8;
-            border: 1px solid #93c5fd;
+            background: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #bae6fd;
             border-radius: 4px;
             padding: 2px 6px;
             font-size: 10px;
-            font-weight: bold;
+            font-weight: 700;
             cursor: pointer;
         }
-        .stack-empty-text {
-            font-size: 11px;
-            color: #64748b;
-            text-align: center;
-            padding: 12px 0;
+        .btn-row-del,
+        .btn-clear-all {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
         }
 
-        /* 하단 작업 스택 관리 폼 패널 */
+        /* 하단 작업 스택 관리 패널 */
         #panel {
             width: 100%;
-            max-height: 54vh;
-            flex-shrink: 0;
             background: #ffffff;
-            border-top: 1px solid #ccc;
+            border-top: 1px solid #cbd5e1;
             box-sizing: border-box;
             position: relative;
-            z-index: 10;
+            z-index: 15;
             display: flex;
             flex-direction: column;
+            flex-shrink: 0;
         }
         #panel.form-hidden #panel-body {
             display: none;
         }
 
         #panel-header-bar {
-            height: 36px;
-            flex-shrink: 0;
-            background: #f1f3f5;
+            min-height: 38px;
+            background: #f1f5f9;
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            padding: 0 8px;
-            gap: 5px;
-            font-size: 12px;
-            font-weight: bold;
-            color: #495057;
-            border-bottom: 1px solid #dee2e6;
-            user-select: none;
-            overflow-x: auto;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 5px 10px;
+            border-bottom: 1px solid #e2e8f0;
+            box-sizing: border-box;
         }
         .header-title-text {
-            flex: 1;
-            min-width: 80px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            font-size: 13px;
+            font-weight: 800;
+            color: #0f172a;
+            margin-right: auto;
         }
         .bar-btn {
+            height: 28px;
+            padding: 0 9px;
+            border-radius: 5px;
+            border: 1px solid #cbd5e1;
             background: #ffffff;
             color: #1e293b;
-            border: 1px solid #94a3b8;
-            border-radius: 5px;
-            padding: 4px 7px;
             font-size: 11px;
-            font-weight: bold;
+            font-weight: 700;
             cursor: pointer;
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
-        .bar-btn.import-btn {
-            background: #eef2ff;
-            color: #3730a3;
-            border-color: #a5b4fc;
-        }
-        .bar-btn.stack-btn {
-            background: #e0f2fe;
-            color: #0369a1;
-            border-color: #7dd3fc;
-        }
-        .bar-btn.json-toggle-btn {
-            background: #f0fdfa;
-            color: #0f766e;
-            border-color: #99f6e4;
         }
         .bar-btn.json-toggle-btn.active {
-            background: #0f766e;
+            background: #0d47a1;
             color: #ffffff;
-            border-color: #0f766e;
+            border-color: #0d47a1;
         }
-        .bar-btn.form-toggle-btn {
-            background: #ffffff;
-            color: #0f172a;
-            border-color: #94a3b8;
+        .bar-btn.stack-btn {
+            background: #eff6ff;
+            color: #0d47a1;
+            border-color: #93c5fd;
+        }
+        .bar-btn.muted {
+            background: #f1f5f9;
+            color: #64748b;
         }
         .bar-btn.listening {
             background: #dc2626;
             color: #ffffff;
             border-color: #dc2626;
-            animation: pulseMic 1.2s infinite;
-        }
-        .bar-btn.muted {
-            background: #e2e8f0;
-            color: #475569;
-            border-color: #cbd5e1;
-        }
-        @keyframes pulseMic {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.7; }
         }
 
-        /* JSON 직접 입력 영역 (시작 시 숨김, 토글로 표시) */
+        #panel-body {
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            box-sizing: border-box;
+        }
+
+        /* JSON 직접 입력 박스 */
         .json-input-box {
             display: none;
+            flex-direction: column;
+            gap: 6px;
             background: #f8fafc;
             border: 1px solid #cbd5e1;
-            border-radius: 6px;
-            padding: 6px 8px;
-            flex-direction: column;
-            gap: 5px;
+            border-radius: 7px;
+            padding: 8px;
         }
         .json-input-box.visible {
             display: flex;
         }
         .json-input-header {
             display: flex;
-            align-items: center;
             justify-content: space-between;
-            gap: 6px;
-            font-size: 11.5px;
+            align-items: center;
+            font-size: 12px;
             font-weight: 700;
             color: #1e293b;
         }
         .btn-hide-json-inline {
+            border: 1px solid #cbd5e1;
             background: #ffffff;
             color: #475569;
-            border: 1px solid #cbd5e1;
             border-radius: 4px;
-            padding: 2px 6px;
-            font-size: 10px;
+            padding: 2px 7px;
+            font-size: 11px;
             font-weight: 700;
             cursor: pointer;
         }
         #json-source-input {
             width: 100%;
-            min-height: 56px;
-            max-height: 115px;
+            height: 76px;
             resize: vertical;
+            border: 1px solid #cbd5e1;
             border-radius: 6px;
-            border: 1px solid #94a3b8;
             padding: 6px 8px;
             font-size: 11px;
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
             box-sizing: border-box;
-            color: #0f172a;
-            background: #ffffff;
         }
         .manual-json-actions {
             display: flex;
             gap: 6px;
-            align-items: center;
         }
         .btn-apply-json {
+            flex: 1;
             height: 30px;
-            padding: 0 10px;
-            border-radius: 5px;
             border: none;
-            background: #0f766e;
+            border-radius: 5px;
+            background: #0d47a1;
             color: #ffffff;
-            font-size: 11.5px;
+            font-size: 12px;
             font-weight: 700;
             cursor: pointer;
-        }
-        .btn-apply-json:hover {
-            background: #115e59;
         }
         .btn-clear-json {
             height: 30px;
-            padding: 0 8px;
-            border-radius: 5px;
+            padding: 0 10px;
             border: 1px solid #cbd5e1;
+            border-radius: 5px;
             background: #ffffff;
-            color: #475569;
-            font-size: 11px;
+            color: #334155;
+            font-size: 12px;
             font-weight: 700;
             cursor: pointer;
         }
 
+        /* 음성/상태 표시줄 */
         #voice-status-bar {
-            display: none;
-            background: #eff6ff;
-            border: 1px solid #93c5fd;
-            color: #1e3a8a;
+            display: block;
+            padding: 5px 8px;
             border-radius: 6px;
-            padding: 7px 10px;
-            font-size: 12px;
-            line-height: 1.35;
-            transition: all 0.2s ease;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            font-size: 11px;
+            color: #1e293b;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         #voice-status-bar.alert-success {
             background: #dcfce7;
-            border: 2px solid #16a34a;
+            border-color: #86efac;
             color: #14532d;
-            font-weight: bold;
         }
         #voice-status-bar.alert-all-done {
-            background: #fef3c7;
-            border: 2px solid #d97706;
-            color: #78350f;
-            font-weight: bold;
+            background: #fef9c3;
+            border-color: #fde047;
+            color: #713f12;
+            font-weight: 700;
         }
         #voice-status-bar.alert-error {
             background: #fee2e2;
-            border: 2px solid #dc2626;
+            border-color: #fca5a5;
             color: #7f1d1d;
-            font-weight: bold;
         }
 
-        #panel-body {
-            padding: 8px 10px 10px;
-            display: flex;
-            flex-direction: column;
-            gap: 7px;
-            overflow-y: auto;
-            box-sizing: border-box;
-        }
-
-        /* 입력/스택 저장 영역 */
+        /* 입력 행 */
         .input-row-inline {
             display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            align-items: stretch;
+            gap: 6px;
+            align-items: center;
         }
-
-        #panel-body input { 
-            height: 38px; 
-            font-size: 13px; 
-            border-radius: 6px; 
-            border: 1px solid #ddd; 
-            box-sizing: border-box; 
-            padding: 0 10px;
-        }
-        #panel-body input[readonly] { 
-            background-color: #f5f5f5; 
-            color: #555; 
-        }
-
         .field-no {
-            flex: 1 1 65px;
-            min-width: 60px;
+            width: 66px;
+            height: 36px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 0 8px;
+            font-size: 12px;
+            background: #f8fafc;
+            box-sizing: border-box;
         }
         .field-species {
-            flex: 2 1 115px;
-            min-width: 105px;
+            width: 82px;
+            height: 36px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 0 8px;
+            font-size: 12px;
+            background: #f8fafc;
+            box-sizing: border-box;
         }
         .field-qty {
-            flex: 1 1 75px;
-            min-width: 70px;
+            width: 72px;
+            height: 36px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 0 8px;
+            font-size: 12px;
+            box-sizing: border-box;
         }
-
-        .btn-send { 
-            height: 38px; 
-            flex: 1.3 1 95px;
-            min-width: 90px;
-            font-size: 13px;
-            background-color: #0d47a1; 
-            color: white; 
-            font-weight: bold; 
-            border: none; 
-            border-radius: 6px; 
-            cursor: pointer;
-            white-space: nowrap;
-            padding: 0 12px;
-            transition: background-color 0.2s ease;
-        }
-        .btn-send:disabled { background-color: #90caf9 !important; cursor: not-allowed; }
-
-        .btn-cancel-edit {
-            display: none;
-            height: 38px;
-            flex: 1 1 82px;
-            min-width: 78px;
-            font-size: 13px;
-            background-color: #64748b;
-            color: #ffffff;
-            font-weight: bold;
+        .btn-send {
+            flex: 1;
+            height: 36px;
             border: none;
             border-radius: 6px;
+            background: #0d47a1;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 700;
             cursor: pointer;
-            white-space: nowrap;
-            padding: 0 10px;
         }
-        .btn-cancel-edit:hover {
-            background-color: #475569;
+        .btn-cancel-edit {
+            display: none;
+            height: 36px;
+            padding: 0 10px;
+            border: 1px solid #94a3b8;
+            border-radius: 6px;
+            background: #e2e8f0;
+            color: #1e293b;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
         }
     </style>
-    <!-- 카카오맵 JS SDK -->
-    <script type="text/javascript" src="//dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6&autoload=false"></script>
+    <!-- 카카오맵 JS SDK (필요 시 appkey를 본인 키로 교체하세요) -->
+    <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6&autoload=false"></script>
 </head>
 <body>
-    <div id="map-wrapper">
-        <!-- 우측 상단 제어 버튼 및 옵션 그룹 -->
-        <div class="control-group">
-            <button id="gps-btn" class="map-btn" type="button" onclick="toggleCurrentLocation()">현재위치 (OFF)</button>
-            <button id="zoom-btn" class="map-btn" type="button" onclick="toggleZoom()">2배 확대 (OFF)</button>
-            <button id="route-btn" class="map-btn route-active" type="button" onclick="toggleRouteLine()">동선선 (ON)</button>
-            <select id="marker-size-select" class="map-select" onchange="changeMarkerSize()">
-                <option value="16">원크기: 작게</option>
-                <option value="20" selected>원크기: 보통</option>
-                <option value="26">원크기: 크게</option>
-                <option value="32">원크기: 아주 크게</option>
-            </select>
-            <div class="map-find-row">
-                <input type="number" id="findTreeNo" class="map-find-input" placeholder="원번호" onkeydown="if(event.key==='Enter') findTreeByNumber()">
-                <button type="button" id="findBtn" class="map-btn map-find-btn" onclick="findTreeByNumber()">찾기</button>
-            </div>
-        </div>
-
-        <!-- 콤팩트 작업진행판 및 수종별 작업주수 집계 (좌측 하단) -->
-        <div id="work-status-board">
-            <div class="detail-grid">
-                <span class="detail-label">진행주수</span>
-                <span id="board-qty-progress" class="detail-val">0 / 0주</span>
-                <span class="detail-label">잔여주수</span>
-                <span id="board-remain-qty" class="detail-val">0주</span>
-            </div>
-            <div class="species-summary-divider"></div>
-            <div class="species-summary-title">수종별 작업주수</div>
-            <div class="detail-grid">
-                <span class="detail-label"><span class="species-dot" style="background:#0d47a1;"></span>장송</span>
-                <span id="board-species-jangsong" class="detail-val">0 / 0주</span>
-                <span class="detail-label"><span class="species-dot" style="background:#059669;"></span>조형수</span>
-                <span id="board-species-johyeongsu" class="detail-val">0 / 0주</span>
-                <span class="detail-label"><span class="species-dot" style="background:#d97706;"></span>반송</span>
-                <span id="board-species-bansong" class="detail-val">0 / 0주</span>
-            </div>
-        </div>
-
-        <!-- 스택 목록 확인 및 수정/삭제/CSV복사/비우기 창 -->
-        <div id="stack-list-drawer">
-            <div class="stack-drawer-header">
-                <span>스택 데이터 목록 (원번호순)</span>
-                <div class="stack-drawer-actions">
-                    <button type="button" class="btn-copy-csv" onclick="copyStackAsCSV()">CSV 복사</button>
-                    <button type="button" class="btn-clear-all" onclick="clearSendStack()">스택 비우기</button>
-                    <button type="button" class="btn-row-del" onclick="toggleStackDrawer(false)">닫기</button>
-                </div>
-            </div>
-            <div id="stack-list-items"></div>
-        </div>
-
-        <div id="map"></div>
+<div id="map-wrapper">
+    <div id="top-left-controls">
+        <button id="zoom-btn" class="ctrl-btn" type="button" onclick="toggleZoom()">2배 확대 (OFF)</button>
+        <select id="marker-size-select" onchange="changeMarkerSize()" title="원번호 크기">
+            <option value="16">원 16px</option>
+            <option value="20" selected>원 20px</option>
+            <option value="26">원 26px</option>
+            <option value="32">원 32px</option>
+        </select>
+        <button id="route-btn" class="ctrl-btn route-active" type="button" onclick="toggleRouteLine()">동선선 (ON)</button>
+        <button id="gps-btn" class="ctrl-btn" type="button" onclick="toggleCurrentLocation()">현재위치 (OFF)</button>
     </div>
 
-    <!-- 하단 작업 스택 관리 폼 패널 -->
-    <div id="panel">
-        <div id="panel-header-bar">
-            <span id="panel-header-title" class="header-title-text">🌳 작업 스택 관리</span>
-            <input type="file" id="csv-file-input" accept=".csv,text/csv" style="display:none;" onchange="handleCsvFileSelected(event)">
-            <button id="import-csv-btn" class="bar-btn import-btn" type="button" onclick="triggerCsvFileImport()">📂 파일 가져오기</button>
-            <button id="json-toggle-btn" class="bar-btn json-toggle-btn" type="button" onclick="toggleJsonInputVisibility()">📥 JSON 입력</button>
-            <button id="stack-list-btn" class="bar-btn stack-btn" type="button" onclick="toggleStackDrawer()">📋 스택 (<span id="stack-count">0</span>)</button>
-            <button id="mute-btn" class="bar-btn" type="button" onclick="toggleMuteAlert()">🔊 알림 ON</button>
-            <button id="voice-btn" class="bar-btn" type="button" onclick="toggleVoiceRecognition()">🎙️ 음성 OFF</button>
-            <button id="form-toggle-btn" class="bar-btn form-toggle-btn" type="button" onclick="toggleStackFormVisibility()">▲ 폼 숨기기</button>
+    <div id="find-tree-box">
+        <input type="text" id="findTreeNo" placeholder="원번호" onkeydown="if(event.key==='Enter') findTreeByNumber()">
+        <button type="button" class="btn-find" onclick="findTreeByNumber()">찾기</button>
+    </div>
+
+    <!-- 콤팩트 작업진행판 및 수종별 작업주수 집계 (좌측 하단) -->
+    <div id="work-status-board">
+        <div class="detail-grid">
+            <span class="detail-label">진행주수</span>
+            <span id="board-qty-progress" class="detail-val">0 / 0주</span>
+            <span class="detail-label">잔여주수</span>
+            <span id="board-remain-qty" class="detail-val">0주</span>
         </div>
-
-        <div id="panel-body">
-            <!-- JSON 직접 입력 영역 (시작 시 숨김, 토글로 표시) -->
-            <div id="json-input-box" class="json-input-box">
-                <div class="json-input-header">
-                    <span>JSON 직접 입력 (배열 형태)</span>
-                    <button type="button" class="btn-hide-json-inline" onclick="toggleJsonInputVisibility(false)">숨기기</button>
-                </div>
-                <textarea id="json-source-input" placeholder='[{"no":1,"species":"장송","quantity":1,"lat":37.385142785130675,"lng":126.63602716064719,"finished":false},{"no":2,"species":"장송","quantity":2,"lat":37.384988379805165,"lng":126.63562705500433,"finished":false}]'></textarea>
-                <div class="manual-json-actions">
-                    <button type="button" class="btn-apply-json" onclick="applyManualJsonData()">📥 JSON으로 마커·스택 생성</button>
-                    <button type="button" class="btn-clear-json" onclick="clearManualJsonInput()">입력 지우기</button>
-                </div>
-            </div>
-
-            <div id="voice-status-bar">
-                <strong>🎙️ 상태:</strong> <span id="voice-status-text">대기 중 ("3번 찾기", "15번 시작", "완료", "14번 완료", "14번 취소")</span>
-            </div>
-
-            <!-- 수목 정보 및 스택 저장/수정/취소 행 -->
-            <div class="input-row-inline">
-                <input type="text" id="treeId" class="field-no" readonly placeholder="원번호">
-                <input type="text" id="species" class="field-species" readonly placeholder="수종">
-                <input type="number" id="quantity" class="field-qty" placeholder="주수">
-                <input type="hidden" id="finished" value="false">
-                <button id="sendBtn" class="btn-send" onclick="pushToStack()">스택 저장</button>
-                <button type="button" id="cancelEditBtn" class="btn-cancel-edit" onclick="cancelEditMode()">수정 취소</button>
-            </div>
+        <div class="species-summary-divider"></div>
+        <div class="species-summary-title">수종별 작업주수</div>
+        <div class="detail-grid">
+            <span class="detail-label"><span class="species-dot" style="background:#0d47a1;"></span>장송</span>
+            <span id="board-species-jangsong" class="detail-val">0 / 0주</span>
+            <span class="detail-label"><span class="species-dot" style="background:#059669;"></span>조형수</span>
+            <span id="board-species-johyeongsu" class="detail-val">0 / 0주</span>
+            <span class="detail-label"><span class="species-dot" style="background:#d97706;"></span>반송</span>
+            <span id="board-species-bansong" class="detail-val">0 / 0주</span>
         </div>
     </div>
 
-    <script>
-        const params = new URLSearchParams(window.location.search);
-        const masterId = (params.get("master_id") || "").trim();
-        const csvParam = (params.get("csv") || "").trim();
-        const scopeKey = masterId || "default";
-        const rawTitle = (params.get("title") || "").trim();
-        if (rawTitle) {
-            document.title = `${rawTitle} 나무주사위치도`;
-        } else if (masterId) {
-            document.title = `나무주사위치도 (${masterId})`;
+    <!-- 스택 목록 확인 및 수정/삭제/비우기 창 -->
+    <div id="stack-list-drawer">
+        <div class="stack-drawer-header">
+            <span>스택 데이터 목록 (원번호순)</span>
+            <div class="stack-drawer-actions">
+                <button type="button" class="btn-clear-all" onclick="clearSendStack()">스택 비우기</button>
+                <button type="button" class="btn-row-del" onclick="toggleStackDrawer(false)">닫기</button>
+            </div>
+        </div>
+        <div id="stack-list-items"></div>
+    </div>
+
+    <div id="map"></div>
+</div>
+
+<!-- 하단 작업 스택 관리 폼 패널 -->
+<div id="panel">
+    <div id="panel-header-bar">
+        <span class="header-title-text">🌳 작업 스택 관리</span>
+        <button id="json-toggle-btn" class="bar-btn json-toggle-btn" type="button" onclick="toggleJsonInputVisibility()">📥 JSON 입력</button>
+        <button id="stack-list-btn" class="bar-btn stack-btn" type="button" onclick="toggleStackDrawer()">📋 스택 (<span id="stack-count">0</span>)</button>
+        <button id="mute-btn" class="bar-btn" type="button" onclick="toggleMuteAlert()">🔊 알림 ON</button>
+        <button id="voice-btn" class="bar-btn" type="button" onclick="toggleVoiceRecognition()">🎙️ 음성 OFF</button>
+        <button id="form-toggle-btn" class="bar-btn form-toggle-btn" type="button" onclick="toggleStackFormVisibility()">▲ 폼 숨기기</button>
+    </div>
+
+    <div id="panel-body">
+        <!-- JSON 직접 입력 영역 (시작 시 숨김, 토글로 표시) -->
+        <div id="json-input-box" class="json-input-box">
+            <div class="json-input-header">
+                <span>JSON 직접 입력 (배열 형태)</span>
+                <button type="button" class="btn-hide-json-inline" onclick="toggleJsonInputVisibility(false)">숨기기</button>
+            </div>
+            <textarea id="json-source-input" placeholder='[{"no":1,"species":"장송","quantity":1,"lat":37.385142785130675,"lng":126.63602716064719,"finished":false},{"no":2,"species":"장송","quantity":2,"lat":37.384988379805165,"lng":126.63562705500433,"finished":false}]'></textarea>
+            <div class="manual-json-actions">
+                <button type="button" class="btn-apply-json" onclick="applyManualJsonData()">📥 JSON으로 마커·스택 생성</button>
+                <button type="button" class="btn-clear-json" onclick="clearManualJsonInput()">입력 지우기</button>
+            </div>
+        </div>
+
+        <div id="voice-status-bar">
+            <strong>🎙️ 상태:</strong> <span id="voice-status-text">대기 중 ("3번 찾기", "15번 시작", "완료", "14번 완료", "14번 취소")</span>
+        </div>
+
+        <!-- 수목 정보 및 스택 저장/수정/취소 행 -->
+        <div class="input-row-inline">
+            <input type="text" id="treeId" class="field-no" readonly placeholder="원번호">
+            <input type="text" id="species" class="field-species" readonly placeholder="수종">
+            <input type="number" id="quantity" class="field-qty" placeholder="주수">
+            <input type="hidden" id="finished" value="false">
+            <button id="sendBtn" class="btn-send" onclick="pushToStack()">스택 저장</button>
+            <button type="button" id="cancelEditBtn" class="btn-cancel-edit" onclick="cancelEditMode()">수정 취소</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // -------------------------------------------------------------
+    // 1. URL 파라미터 파싱(centerLat, centerLng, title) 및 지도 초기화
+    // -------------------------------------------------------------
+    const params = new URLSearchParams(window.location.search);
+    const rawTitle = (params.get("title") || "").trim();
+    if (rawTitle) {
+        document.title = `${rawTitle} 나무주사위치도`;
+    }
+
+    const rawCenterLat = params.get("centerLat");
+    const rawCenterLng = params.get("centerLng");
+    const hasExplicitCenter = rawCenterLat !== null && rawCenterLng !== null &&
+        rawCenterLat.trim() !== "" && rawCenterLng.trim() !== "" &&
+        !Number.isNaN(parseFloat(rawCenterLat)) && !Number.isNaN(parseFloat(rawCenterLng));
+
+    const centerLat = hasExplicitCenter ? parseFloat(rawCenterLat) : 37.5665;
+    const centerLng = hasExplicitCenter ? parseFloat(rawCenterLng) : 126.9780;
+
+    let initialCenter = null;
+    let map = null;
+
+    const markerList = [];
+    let routePolyline = null;
+    let isRouteLineVisible = true;
+    let lastStackRecord = null;
+    let isStackDrawerOpen = false;
+    let editingTreeId = null;
+
+    const MANUAL_JSON_KEY = "tree_work_manual_json";
+    const FORM_HIDDEN_KEY = "tree_work_form_hidden";
+    const STACK_STORAGE_KEY = "tree_work_send_stack";
+
+    function parseCoord(val) {
+        if (typeof val === "number") {
+            return Number.isFinite(val) ? val : NaN;
+        }
+        if (typeof val === "string" && val.trim() !== "") {
+            const n = parseFloat(val.trim());
+            return Number.isFinite(n) ? n : NaN;
+        }
+        return NaN;
+    }
+
+    function normalizeTreeNoKey(no) {
+        return String(no ?? "").trim();
+    }
+
+    function normalizeSpeciesCategory(species) {
+        const sp = String(species || "").trim();
+        if (sp === "조형수" || sp === "조경수") {
+            return "조형수";
+        }
+        if (sp === "반송") {
+            return "반송";
+        }
+        return "장송";
+    }
+
+    function getSpeciesBaseColor(species, isFinished) {
+        const category = normalizeSpeciesCategory(species);
+        if (category === "조형수") {
+            return "#059669";
+        }
+        if (category === "반송") {
+            return "#d97706";
+        }
+        return isFinished ? "#d32f2f" : "#0d47a1";
+    }
+
+    function compareTreeNoAsc(aNo, bNo) {
+        const aStr = String(aNo ?? "").trim();
+        const bStr = String(bNo ?? "").trim();
+        const aNum = Number(aStr);
+        const bNum = Number(bStr);
+        if (!Number.isNaN(aNum) && !Number.isNaN(bNum) && aStr !== "" && bStr !== "") {
+            return aNum - bNum;
+        }
+        return aStr.localeCompare(bStr, "ko", { numeric: true });
+    }
+
+    function updateRouteButtonUI() {
+        const btn = document.getElementById("route-btn");
+        if (!btn) return;
+        if (isRouteLineVisible) {
+            btn.textContent = "동선선 (ON)";
+            btn.classList.add("route-active");
+        } else {
+            btn.textContent = "동선선 (OFF)";
+            btn.classList.remove("route-active");
+        }
+    }
+
+    function renderNumberRouteLine() {
+        if (!map) return;
+
+        if (routePolyline) {
+            routePolyline.setMap(null);
+            routePolyline = null;
         }
 
-        const headerTitleEl = document.getElementById("panel-header-title");
-        if (headerTitleEl && masterId) {
-            headerTitleEl.textContent = `🌳 작업 스택 (${masterId})`;
+        if (!isRouteLineVisible || markerList.length < 2) {
+            return;
         }
 
-        const rawCenterLat = params.get("centerLat") ?? params.get("lat");
-        const rawCenterLng = params.get("centerLng") ?? params.get("lng");
-        const hasExplicitCenter = rawCenterLat !== null && rawCenterLng !== null &&
-            String(rawCenterLat).trim() !== "" && String(rawCenterLng).trim() !== "" &&
-            !Number.isNaN(parseFloat(rawCenterLat)) && !Number.isNaN(parseFloat(rawCenterLng));
+        const sortedItems = [...markerList]
+            .filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lng))
+            .sort((a, b) => compareTreeNoAsc(a.no, b.no));
 
-        const centerLat = hasExplicitCenter ? parseFloat(rawCenterLat) : 37.5665;
-        const centerLng = hasExplicitCenter ? parseFloat(rawCenterLng) : 126.9780;
+        if (sortedItems.length < 2) return;
 
-        let initialCenter = null;
-        let map = null;
+        const path = sortedItems.map(item => new kakao.maps.LatLng(item.lat, item.lng));
 
-        const markerList = [];
-        let routePolyline = null;
-        let isRouteLineVisible = true;
-        let lastStackRecord = null;
-        let isStackDrawerOpen = false;
-        let editingTreeId = null;
+        routePolyline = new kakao.maps.Polyline({
+            path: path,
+            strokeWeight: 3,
+            strokeColor: "#4f46e5",
+            strokeOpacity: 0.85,
+            strokeStyle: "solid",
+            zIndex: 5,
+            map: map
+        });
+    }
 
-        const MANUAL_JSON_KEY = `tree_work_manual_json_${scopeKey}`;
-        const LEGACY_MANUAL_JSON_KEY = "tree_work_manual_json";
-        const FORM_HIDDEN_KEY = "tree_work_form_hidden";
-        const STACK_STORAGE_KEY = `tree_work_send_stack_${scopeKey}`;
-        const LEGACY_SEND_STACK_KEY = "tree_work_send_stack";
-        const LEGACY_OFFLINE_STACK_PREFIX = "tree_injection_offline_stack_";
+    window.toggleRouteLine = function() {
+        isRouteLineVisible = !isRouteLineVisible;
+        updateRouteButtonUI();
+        renderNumberRouteLine();
+        setStatusBanner(
+            isRouteLineVisible ? "원번호 순서 동선선이 표시됩니다." : "원번호 순서 동선선이 숨겨졌습니다.",
+            "normal"
+        );
+    };
 
-        function parseCoord(val) {
-            if (typeof val === "number") return Number.isFinite(val) ? val : NaN;
-            if (typeof val === "string" && val.trim() !== "") {
-                const n = parseFloat(val.trim());
-                return Number.isFinite(n) ? n : NaN;
-            }
-            return NaN;
+    // -------------------------------------------------------------
+    // JSON 직접 입력 영역 보이기 / 숨기기 (기본값: 숨김)
+    // -------------------------------------------------------------
+    function applyJsonInputVisibility(isVisible, shouldRelayout = true) {
+        const box = document.getElementById("json-input-box");
+        const btn = document.getElementById("json-toggle-btn");
+        if (!box || !btn) return;
+
+        box.classList.toggle("visible", Boolean(isVisible));
+        btn.classList.toggle("active", Boolean(isVisible));
+        btn.textContent = isVisible ? "📥 JSON 숨기기" : "📥 JSON 입력";
+
+        if (shouldRelayout && map) {
+            setTimeout(() => {
+                map.relayout();
+                renderNumberRouteLine();
+            }, 120);
+        }
+    }
+
+    window.toggleJsonInputVisibility = function(forceVisible = null) {
+        const box = document.getElementById("json-input-box");
+        if (!box) return;
+
+        const nextVisible = (typeof forceVisible === "boolean")
+            ? forceVisible
+            : !box.classList.contains("visible");
+
+        if (nextVisible) {
+            applyFormVisibility(false, false);
         }
 
-        function parseBooleanLoose(val) {
-            if (typeof val === "boolean") return val;
-            if (typeof val === "number") return val === 1;
-            const s = String(val ?? "").trim().toLowerCase();
-            return s === "true" || s === "1" || s === "yes" || s === "y" || s === "완료";
+        applyJsonInputVisibility(nextVisible, true);
+    };
+
+    // -------------------------------------------------------------
+    // 작업 스택 관리 폼 숨기기 / 펼치기
+    // -------------------------------------------------------------
+    function applyFormVisibility(isHidden, shouldRelayout = true) {
+        const panel = document.getElementById("panel");
+        const toggleBtn = document.getElementById("form-toggle-btn");
+        if (!panel || !toggleBtn) return;
+
+        panel.classList.toggle("form-hidden", Boolean(isHidden));
+        toggleBtn.textContent = isHidden ? "▼ 폼 펼치기" : "▲ 폼 숨기기";
+
+        if (shouldRelayout && map) {
+            setTimeout(() => {
+                map.relayout();
+                renderNumberRouteLine();
+            }, 120);
         }
+    }
 
-        function normalizeTreeNoKey(no) {
-            return String(no ?? "").trim();
+    window.toggleStackFormVisibility = function(forceHidden = null) {
+        const panel = document.getElementById("panel");
+        if (!panel) return;
+
+        const nextHidden = (typeof forceHidden === "boolean")
+            ? forceHidden
+            : !panel.classList.contains("form-hidden");
+
+        try {
+            localStorage.setItem(FORM_HIDDEN_KEY, nextHidden ? "true" : "false");
+        } catch (e) {}
+
+        applyFormVisibility(nextHidden, true);
+    };
+
+    let sendStack = [];
+
+    function sortSendStackByTreeId() {
+        sendStack.sort((a, b) => compareTreeNoAsc(a.tree_id, b.tree_id));
+    }
+
+    function clearFormFields() {
+        document.getElementById("treeId").value = "";
+        document.getElementById("species").value = "";
+        document.getElementById("quantity").value = "";
+        document.getElementById("finished").value = "false";
+
+        const sendBtn = document.getElementById("sendBtn");
+        sendBtn.innerText = "스택 저장";
+        sendBtn.style.backgroundColor = "#0d47a1";
+
+        const cancelBtn = document.getElementById("cancelEditBtn");
+        if (cancelBtn) cancelBtn.style.display = "none";
+    }
+
+    function exitEditModeOnly(resetForm = false) {
+        editingTreeId = null;
+        const cancelBtn = document.getElementById("cancelEditBtn");
+        if (cancelBtn) cancelBtn.style.display = "none";
+        if (resetForm) {
+            clearFormFields();
         }
+        renderStackDrawer();
+    }
 
-        function normalizeSpeciesCategory(species) {
-            const sp = String(species || "").trim();
-            if (sp === "조형수" || sp === "조경수") return "조형수";
-            if (sp === "반송") return "반송";
-            return "장송";
-        }
+    window.cancelEditMode = function() {
+        stopBlinking();
+        exitEditModeOnly(true);
+        setStatusBanner("수정이 취소되었습니다. 기존 스택 데이터는 변경되지 않았습니다.", "normal");
+    };
 
-        function getSpeciesBaseColor(species, isFinished) {
-            const category = normalizeSpeciesCategory(species);
-            if (category === "조형수") return "#059669";
-            if (category === "반송") return "#d97706";
-            return isFinished ? "#d32f2f" : "#0d47a1";
-        }
-
-        function compareTreeNoAsc(aNo, bNo) {
-            const aStr = String(aNo ?? "").trim();
-            const bStr = String(bNo ?? "").trim();
-            const aNum = Number(aStr);
-            const bNum = Number(bStr);
-            if (!Number.isNaN(aNum) && !Number.isNaN(bNum) && aStr !== "" && bStr !== "") {
-                return aNum - bNum;
-            }
-            return aStr.localeCompare(bStr, "ko", { numeric: true });
-        }
-
-        function parseCsvRowsToObjects(csvText) {
-            if (!csvText || typeof csvText !== "string") {
-                throw new Error("CSV 내용이 비어 있습니다.");
-            }
-            const cleanText = csvText.replace(/^\uFEFF/, "").trim();
-            if (!cleanText) {
-                throw new Error("CSV 데이터가 비어 있습니다.");
-            }
-
-            const matrix = [];
-            let currentRow = [];
-            let currentCell = "";
-            let inQuotes = false;
-
-            for (let i = 0; i < cleanText.length; i++) {
-                const ch = cleanText[i];
-                const nextCh = cleanText[i + 1];
-                if (inQuotes) {
-                    if (ch === '"' && nextCh === '"') {
-                        currentCell += '"';
-                        i++;
-                    } else if (ch === '"') {
-                        inQuotes = false;
-                    } else {
-                        currentCell += ch;
-                    }
-                } else {
-                    if (ch === '"') {
-                        inQuotes = true;
-                    } else if (ch === ",") {
-                        currentRow.push(currentCell.trim());
-                        currentCell = "";
-                    } else if (ch === "\r" && nextCh === "\n") {
-                        currentRow.push(currentCell.trim());
-                        matrix.push(currentRow);
-                        currentRow = [];
-                        currentCell = "";
-                        i++;
-                    } else if (ch === "\n" || ch === "\r") {
-                        currentRow.push(currentCell.trim());
-                        matrix.push(currentRow);
-                        currentRow = [];
-                        currentCell = "";
-                    } else {
-                        currentCell += ch;
-                    }
-                }
-            }
-            if (currentCell.length > 0 || currentRow.length > 0) {
-                currentRow.push(currentCell.trim());
-                matrix.push(currentRow);
-            }
-
-            const nonEmptyRows = matrix.filter(r => r.some(cell => cell !== ""));
-            if (nonEmptyRows.length < 2) {
-                throw new Error("CSV 헤더 및 데이터 행이 필요합니다.");
-            }
-
-            const headers = nonEmptyRows[0].map(h => String(h || "").trim().toLowerCase());
-            const colIndex = (name, fallbackIdx) => {
-                const idx = headers.indexOf(name);
-                return idx !== -1 ? idx : fallbackIdx;
-            };
-
-            const idxMaster = colIndex("master_id", 0);
-            const idxNo = colIndex("no", 1);
-            const idxSpecies = colIndex("species", 2);
-            const idxQty = colIndex("quantity", 3);
-            const idxLat = colIndex("lat", 4);
-            const idxLng = colIndex("lng", 5);
-            const idxFinished = colIndex("finished", 6);
-
-            const parsedItems = [];
-            for (let r = 1; r < nonEmptyRows.length; r++) {
-                const cells = nonEmptyRows[r];
-                const rowMasterId = (cells[idxMaster] || "").trim() || masterId;
-                const noVal = normalizeTreeNoKey(cells[idxNo] ?? "");
-                if (!noVal) continue;
-
-                const speciesVal = (cells[idxSpecies] || "").trim() || "-";
-                const qtyParsed = parseInt(cells[idxQty], 10);
-                const quantityVal = Number.isFinite(qtyParsed) && qtyParsed > 0 ? qtyParsed : 1;
-                const latVal = parseCoord(cells[idxLat]);
-                const lngVal = parseCoord(cells[idxLng]);
-                const finishedVal = parseBooleanLoose(cells[idxFinished]);
-
-                parsedItems.push({
-                    master_id: rowMasterId,
-                    tree_id: noVal,
-                    no: noVal,
-                    species: speciesVal,
-                    quantity: quantityVal,
-                    lat: Number.isFinite(latVal) ? latVal : null,
-                    lng: Number.isFinite(lngVal) ? lngVal : null,
-                    finished: finishedVal,
-                    saved_at: new Date().toISOString()
-                });
-            }
-
-            if (parsedItems.length === 0) {
-                throw new Error("유효한 수목 행(no)이 CSV에 없습니다.");
-            }
-            return parsedItems;
-        }
-
-        function applyParsedCsvToStack(parsedItems, options = { overwriteExisting: false, sourceLabel: "CSV" }) {
-            if (!options.overwriteExisting && sendStack.length > 0) {
-                return false;
-            }
-            stopBlinking();
-            exitEditModeOnly(true);
-
-            sendStack = parsedItems.map(item => ({
-                master_id: item.master_id || masterId,
-                tree_id: normalizeTreeNoKey(item.tree_id ?? item.no),
-                species: item.species || "-",
-                quantity: parseInt(item.quantity, 10) || 1,
-                finished: Boolean(item.finished),
-                lat: Number.isFinite(parseCoord(item.lat)) ? parseCoord(item.lat) : null,
-                lng: Number.isFinite(parseCoord(item.lng)) ? parseCoord(item.lng) : null,
-                saved_at: item.saved_at || new Date().toISOString()
-            }));
-
-            persistSendStack();
-
-            if (map) {
-                const validRows = sendStack
-                    .filter(st => Number.isFinite(st.lat) && Number.isFinite(st.lng))
-                    .map(st => ({
-                        no: st.tree_id,
-                        species: st.species,
-                        quantity: st.quantity,
-                        finished: st.finished,
-                        lat: st.lat,
-                        lng: st.lng
-                    }));
-                renderMarkersFromRows(validRows, { addAllToStack: false, centerMap: true });
-            } else {
-                updateWorkStatusBoard();
-            }
-
-            const { remainingQty } = getQuantityStats();
-            setStatusBanner(
-                `${options.sourceLabel} 기준 스택 ${sendStack.length}건 생성 완료 · 잔여 ${remainingQty.toLocaleString()}주`,
-                "success"
-            );
-            return true;
-        }
-
-        async function loadCsvFromParamIfStackEmpty() {
-            if (!csvParam || sendStack.length > 0) return;
-
-            let csvText = csvParam;
-            if (/^https?:\/\//i.test(csvParam)) {
-                try {
-                    const res = await fetch(csvParam);
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                    csvText = await res.text();
-                } catch (err) {
-                    setStatusBanner(`CSV URL 불러오기 실패: ${err.message}`, "error");
-                    return;
-                }
-            } else {
-                try {
-                    csvText = decodeURIComponent(csvParam);
-                } catch (e) {
-                    csvText = csvParam;
-                }
-            }
-
-            try {
-                const parsedItems = parseCsvRowsToObjects(csvText);
-                applyParsedCsvToStack(parsedItems, {
-                    overwriteExisting: false,
-                    sourceLabel: "파라미터 CSV"
-                });
-            } catch (err) {
-                setStatusBanner(`파라미터 CSV 파싱 오류: ${err.message}`, "error");
-            }
-        }
-
-        window.triggerCsvFileImport = function() {
-            const fileInput = document.getElementById("csv-file-input");
-            if (!fileInput) return;
-            fileInput.value = "";
-            fileInput.click();
+    function getSpeciesStats(items = markerList) {
+        const stats = {
+            "장송": { total: 0, done: 0 },
+            "조형수": { total: 0, done: 0 },
+            "반송": { total: 0, done: 0 }
         };
 
-        window.handleCsvFileSelected = function(event) {
-            const file = event && event.target && event.target.files && event.target.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const text = String(e.target.result || "");
-                    const parsedItems = parseCsvRowsToObjects(text);
-                    applyParsedCsvToStack(parsedItems, {
-                        overwriteExisting: true,
-                        sourceLabel: `파일(${file.name})`
-                    });
-                    playBeep("info");
-                    alert(`기존 스택을 비우고 "${file.name}"에서 ${parsedItems.length}건의 스택을 생성했습니다.`);
-                } catch (err) {
-                    setStatusBanner(`CSV 파일 가져오기 오류: ${err.message}`, "error");
-                    playBeep("error");
-                    alert(`CSV 파일을 불러올 수 없습니다.\n${err.message}`);
-                }
-            };
-            reader.onerror = function() {
-                setStatusBanner("CSV 파일을 읽는 중 오류가 발생했습니다.", "error");
-                playBeep("error");
-                alert("CSV 파일을 읽는 중 오류가 발생했습니다.");
-            };
-            reader.readAsText(file, "UTF-8");
-        };
-
-        function updateRouteButtonUI() {
-            const btn = document.getElementById("route-btn");
-            if (!btn) return;
-            if (isRouteLineVisible) {
-                btn.textContent = "동선선 (ON)";
-                btn.classList.add("route-active");
-            } else {
-                btn.textContent = "동선선 (OFF)";
-                btn.classList.remove("route-active");
+        items.forEach(item => {
+            const qty = parseInt(item.quantity, 10) || 0;
+            const category = normalizeSpeciesCategory(item.species);
+            stats[category].total += qty;
+            if (item.finished) {
+                stats[category].done += qty;
             }
+        });
+
+        return stats;
+    }
+
+    function formatSpeciesStatText(stat) {
+        return `${stat.done.toLocaleString()} / ${stat.total.toLocaleString()}주`;
+    }
+
+    function updateWorkStatusBoard() {
+        const { totalQty, doneQty, remainingQty } = getQuantityStats(markerList);
+        const speciesStats = getSpeciesStats(markerList);
+
+        const qtyProgEl = document.getElementById("board-qty-progress");
+        const remainEl = document.getElementById("board-remain-qty");
+        const jangsongEl = document.getElementById("board-species-jangsong");
+        const johyeongsuEl = document.getElementById("board-species-johyeongsu");
+        const bansongEl = document.getElementById("board-species-bansong");
+
+        if (qtyProgEl) qtyProgEl.textContent = `${doneQty.toLocaleString()} / ${totalQty.toLocaleString()}주`;
+        if (remainEl) remainEl.textContent = `${remainingQty.toLocaleString()}주`;
+
+        if (jangsongEl) jangsongEl.textContent = formatSpeciesStatText(speciesStats["장송"]);
+        if (johyeongsuEl) johyeongsuEl.textContent = formatSpeciesStatText(speciesStats["조형수"]);
+        if (bansongEl) bansongEl.textContent = formatSpeciesStatText(speciesStats["반송"]);
+    }
+
+    // -------------------------------------------------------------
+    // 원번호 찾기 및 동기화 기능
+    // -------------------------------------------------------------
+    function syncMarkerWithStackItem(stackItem) {
+        if (!stackItem) return;
+        const key = normalizeTreeNoKey(stackItem.tree_id);
+        const markerItem = markerList.find(m => normalizeTreeNoKey(m.no) === key);
+        if (!markerItem) return;
+
+        markerItem.finished = Boolean(stackItem.finished);
+        if (stackItem.quantity !== undefined && stackItem.quantity !== null && stackItem.quantity !== "") {
+            markerItem.quantity = parseInt(stackItem.quantity, 10) || markerItem.quantity;
+        }
+        if (stackItem.species) {
+            markerItem.species = stackItem.species;
         }
 
-        function renderNumberRouteLine() {
-            if (!map) return;
-            if (routePolyline) {
-                routePolyline.setMap(null);
-                routePolyline = null;
+        if (normalizeTreeNoKey(document.getElementById("treeId").value) === key) {
+            document.getElementById("species").value = markerItem.species;
+            document.getElementById("quantity").value = markerItem.quantity;
+            syncFormByFinishedState(markerItem.finished);
+        }
+    }
+
+    function locateTreeByNumber(rawNo, sourceLabel = "원번호 찾기") {
+        const cleaned = String(rawNo || "").replace(/[^0-9]/g, "");
+        if (!cleaned) {
+            setStatusBanner("찾을 원번호를 입력해 주세요.", "error");
+            playBeep("error");
+            return false;
+        }
+
+        const targetNo = String(parseInt(cleaned, 10));
+        const found = markerList.find(item => normalizeTreeNoKey(item.no) === targetNo);
+
+        if (!found) {
+            setStatusBanner(`${sourceLabel}: 원번호 ${targetNo}번을 찾을 수 없습니다.`, "error");
+            playBeep("error");
+            return false;
+        }
+
+        const workInput = document.getElementById("findTreeNo");
+        if (workInput) workInput.value = targetNo;
+
+        selectMarkerByItem(found);
+        const stackedItem = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === targetNo);
+        const statusText = stackedItem
+            ? (stackedItem.finished ? "스택 등록(작업완료)" : "스택 등록(미완료)")
+            : (found.finished ? "작업완료" : "미완료");
+        setStatusBanner(`${sourceLabel}: 원번호 ${found.no}번 이동 (${statusText})`, "success");
+        playBeep("info");
+        return true;
+    }
+
+    window.findTreeByNumber = function() {
+        const inputEl = document.getElementById("findTreeNo");
+        const val = inputEl ? inputEl.value : "";
+        locateTreeByNumber(val, "원번호 찾기");
+    };
+
+    // -------------------------------------------------------------
+    // 스택 관리 및 원번호 연동
+    // -------------------------------------------------------------
+    function loadSendStack() {
+        try {
+            const raw = localStorage.getItem(STACK_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            sendStack = Array.isArray(parsed)
+                ? parsed.map(item => {
+                    const latVal = parseCoord(item.lat);
+                    const lngVal = parseCoord(item.lng);
+                    return {
+                        tree_id: normalizeTreeNoKey(item.tree_id),
+                        species: item.species || "-",
+                        quantity: parseInt(item.quantity, 10) || 1,
+                        finished: Boolean(item.finished),
+                        lat: Number.isFinite(latVal) ? latVal : null,
+                        lng: Number.isFinite(lngVal) ? lngVal : null,
+                        saved_at: item.saved_at || ""
+                    };
+                })
+                : [];
+        } catch (e) {
+            sendStack = [];
+        }
+        sortSendStackByTreeId();
+        updateStackUI();
+        renderStackDrawer();
+        updateWorkStatusBoard();
+    }
+
+    function persistSendStack() {
+        sortSendStackByTreeId();
+        try {
+            localStorage.setItem(STACK_STORAGE_KEY, JSON.stringify(sendStack));
+        } catch (e) {
+            console.error("스택 저장 실패:", e);
+        }
+        updateStackUI();
+        renderStackDrawer();
+        updateWorkStatusBoard();
+    }
+
+    function updateStackUI() {
+        const countEl = document.getElementById("stack-count");
+        if (countEl) {
+            countEl.textContent = String(sendStack.length);
+        }
+    }
+
+    function upsertSendStackItem(payload) {
+        const targetKey = normalizeTreeNoKey(payload.tree_id);
+        const existingIdx = sendStack.findIndex(
+            item => normalizeTreeNoKey(item.tree_id) === targetKey
+        );
+        const existing = existingIdx !== -1 ? sendStack[existingIdx] : null;
+        const latVal = parseCoord(payload.lat);
+        const lngVal = parseCoord(payload.lng);
+
+        const entry = {
+            tree_id: targetKey,
+            species: payload.species || (existing ? existing.species : "-"),
+            quantity: parseInt(payload.quantity, 10) || 1,
+            finished: Boolean(payload.finished),
+            lat: Number.isFinite(latVal) ? latVal : (existing ? existing.lat : null),
+            lng: Number.isFinite(lngVal) ? lngVal : (existing ? existing.lng : null),
+            saved_at: new Date().toISOString()
+        };
+        if (existingIdx !== -1) {
+            sendStack[existingIdx] = entry;
+        } else {
+            sendStack.push(entry);
+        }
+        persistSendStack();
+        return entry;
+    }
+
+    function populateStackFromRows(rows) {
+        sendStack = rows.map(r => {
+            const key = normalizeTreeNoKey(r.no);
+            const existing = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === key);
+            const resolvedFinished = (r.finished !== undefined && r.finished !== null)
+                ? Boolean(r.finished)
+                : (existing ? Boolean(existing.finished) : false);
+            const resolvedQty = parseInt(r.quantity, 10) || (existing ? existing.quantity : 1);
+            const rLat = parseCoord(r.lat);
+            const rLng = parseCoord(r.lng);
+            return {
+                tree_id: key,
+                species: r.species || (existing ? existing.species : "-"),
+                quantity: resolvedQty,
+                finished: resolvedFinished,
+                lat: Number.isFinite(rLat) ? rLat : (existing ? existing.lat : null),
+                lng: Number.isFinite(rLng) ? rLng : (existing ? existing.lng : null),
+                saved_at: new Date().toISOString()
+            };
+        });
+        persistSendStack();
+    }
+
+    window.toggleStackRowFinished = function(index, isFinished) {
+        sortSendStackByTreeId();
+        if (index < 0 || index >= sendStack.length) return;
+        const item = sendStack[index];
+        item.finished = Boolean(isFinished);
+        item.saved_at = new Date().toISOString();
+
+        persistSendStack();
+        syncMarkerWithStackItem(item);
+        updateMarkersDisplay(isZoomed2X);
+        updateWorkStatusBoard();
+
+        const { remainingQty } = getQuantityStats();
+        const statusLabel = item.finished ? "작업완료" : "미완료";
+        setStatusBanner(
+            `원번호 ${item.tree_id}번 스택 작업완료여부 → ${statusLabel} · 잔여 ${remainingQty.toLocaleString()}주`,
+            item.finished ? "success" : "normal"
+        );
+        playBeep(item.finished ? "success" : "cancel");
+    };
+
+    function renderStackDrawer() {
+        const listEl = document.getElementById("stack-list-items");
+        if (!listEl) return;
+
+        sortSendStackByTreeId();
+
+        if (!sendStack.length) {
+            listEl.innerHTML = '<div class="stack-empty-text">스택에 쌓인 데이터가 없습니다.</div>';
+            return;
+        }
+
+        listEl.innerHTML = "";
+        sendStack.forEach((item, index) => {
+            const row = document.createElement("div");
+            row.className = "stack-item-row";
+            if (editingTreeId !== null && normalizeTreeNoKey(editingTreeId) === normalizeTreeNoKey(item.tree_id)) {
+                row.classList.add("editing-row");
             }
-            if (!isRouteLineVisible || markerList.length < 2) return;
 
-            const sortedItems = [...markerList]
-                .filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lng))
-                .sort((a, b) => compareTreeNoAsc(a.no, b.no));
+            const textEl = document.createElement("div");
+            textEl.className = "stack-item-text";
+            textEl.innerHTML = `<span class="stack-origin-no">원번호 ${item.tree_id}</span>· ${item.species || "-"} · ${item.quantity}주`;
+            textEl.title = "눌러서 지도 원번호 이동 및 폼 수정";
+            textEl.addEventListener("click", () => editStackItem(index));
 
-            if (sortedItems.length < 2) return;
+            const doneLabel = document.createElement("label");
+            doneLabel.className = `stack-done-toggle ${item.finished ? "done" : "undone"}`;
+            doneLabel.title = "스택 행 작업완료여부 변경";
+            doneLabel.addEventListener("click", (e) => e.stopPropagation());
 
-            const path = sortedItems.map(item => new kakao.maps.LatLng(item.lat, item.lng));
-            routePolyline = new kakao.maps.Polyline({
-                path: path,
-                strokeWeight: 3,
-                strokeColor: "#4f46e5",
-                strokeOpacity: 0.85,
-                strokeStyle: "solid",
-                zIndex: 5,
-                map: map
+            const doneCheckbox = document.createElement("input");
+            doneCheckbox.type = "checkbox";
+            doneCheckbox.checked = Boolean(item.finished);
+            doneCheckbox.addEventListener("change", (e) => {
+                e.stopPropagation();
+                window.toggleStackRowFinished(index, e.target.checked);
             });
-        }
 
-        window.toggleRouteLine = function() {
-            isRouteLineVisible = !isRouteLineVisible;
-            updateRouteButtonUI();
-            renderNumberRouteLine();
-            setStatusBanner(
-                isRouteLineVisible ? "원번호 순서 동선선이 표시됩니다." : "원번호 순서 동선선이 숨겨졌습니다.",
-                "normal"
-            );
-        };
+            const doneText = document.createElement("span");
+            doneText.textContent = item.finished ? "작업완료여부: 완료" : "작업완료여부: 미완료";
 
-        function applyJsonInputVisibility(isVisible, shouldRelayout = true) {
-            const box = document.getElementById("json-input-box");
-            const btn = document.getElementById("json-toggle-btn");
-            if (!box || !btn) return;
+            doneLabel.appendChild(doneCheckbox);
+            doneLabel.appendChild(doneText);
 
-            box.classList.toggle("visible", Boolean(isVisible));
-            btn.classList.toggle("active", Boolean(isVisible));
-            btn.textContent = isVisible ? "📥 JSON 숨기기" : "📥 JSON 입력";
+            const actionsEl = document.createElement("div");
+            actionsEl.className = "stack-item-actions";
 
-            if (shouldRelayout && map) {
-                setTimeout(() => {
-                    map.relayout();
-                    renderNumberRouteLine();
-                }, 120);
+            const editBtn = document.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "btn-row-edit";
+            editBtn.textContent = "수정";
+            editBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                editStackItem(index);
+            });
+
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn-row-del";
+            delBtn.textContent = "삭제";
+            delBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                deleteStackItem(index);
+            });
+
+            actionsEl.appendChild(editBtn);
+            actionsEl.appendChild(delBtn);
+
+            row.appendChild(textEl);
+            row.appendChild(doneLabel);
+            row.appendChild(actionsEl);
+            listEl.appendChild(row);
+        });
+    }
+
+    function enterStackEditMode(stackItem, centerOnMap = false) {
+        if (!stackItem) return;
+        const key = normalizeTreeNoKey(stackItem.tree_id);
+        editingTreeId = key;
+
+        applyFormVisibility(false, true);
+
+        const targetMarkerItem = markerList.find(m => normalizeTreeNoKey(m.no) === key);
+        if (targetMarkerItem) {
+            if (centerOnMap && map) {
+                map.setCenter(new kakao.maps.LatLng(targetMarkerItem.lat, targetMarkerItem.lng));
+                setTimeout(() => { map.relayout(); }, 100);
             }
+            startBlinking(targetMarkerItem);
         }
 
-        window.toggleJsonInputVisibility = function(forceVisible = null) {
-            const box = document.getElementById("json-input-box");
-            if (!box) return;
-            const nextVisible = (typeof forceVisible === "boolean")
-                ? forceVisible
-                : !box.classList.contains("visible");
-            if (nextVisible) {
-                applyFormVisibility(false, false);
+        document.getElementById("treeId").value = stackItem.tree_id;
+        document.getElementById("species").value = stackItem.species || "-";
+        document.getElementById("quantity").value = stackItem.quantity;
+        const findInput = document.getElementById("findTreeNo");
+        if (findInput) findInput.value = stackItem.tree_id;
+        document.getElementById("finished").value = stackItem.finished ? "true" : "false";
+
+        const sendBtn = document.getElementById("sendBtn");
+        sendBtn.innerText = "수정 저장";
+        sendBtn.style.backgroundColor = "#0d47a1";
+
+        const cancelBtn = document.getElementById("cancelEditBtn");
+        if (cancelBtn) cancelBtn.style.display = "inline-block";
+
+        renderStackDrawer();
+        setStatusBanner(
+            `원번호 ${stackItem.tree_id}번 수정 중 (작업완료여부: ${stackItem.finished ? "완료" : "미완료"})`,
+            "normal"
+        );
+    }
+
+    window.editStackItem = function(index) {
+        sortSendStackByTreeId();
+        if (index < 0 || index >= sendStack.length) return;
+        const item = sendStack[index];
+        enterStackEditMode(item, true);
+    };
+
+    window.clearSendStack = function() {
+        if (!sendStack.length) {
+            alert("스택에 쌓인 데이터가 없습니다.");
+            return;
+        }
+        if (!confirm(`스택에 쌓인 ${sendStack.length}건을 모두 비우시겠습니까?`)) {
+            return;
+        }
+
+        const clearedIds = new Set(sendStack.map(item => normalizeTreeNoKey(item.tree_id)));
+        sendStack = [];
+        lastStackRecord = null;
+        exitEditModeOnly(true);
+        persistSendStack();
+
+        markerList.forEach(item => {
+            if (clearedIds.has(normalizeTreeNoKey(item.no))) {
+                item.finished = false;
+                if (typeof item.baseQuantity === "number") {
+                    item.quantity = item.baseQuantity;
+                }
             }
-            applyJsonInputVisibility(nextVisible, true);
-        };
+        });
 
-        function applyFormVisibility(isHidden, shouldRelayout = true) {
-            const panel = document.getElementById("panel");
-            const toggleBtn = document.getElementById("form-toggle-btn");
-            if (!panel || !toggleBtn) return;
+        stopBlinking();
+        updateMarkersDisplay(isZoomed2X);
+        renderNumberRouteLine();
+        updateWorkStatusBoard();
 
-            panel.classList.toggle("form-hidden", Boolean(isHidden));
-            toggleBtn.textContent = isHidden ? "▼ 폼 펼치기" : "▲ 폼 숨기기";
+        const { remainingQty } = getQuantityStats();
+        setStatusBanner(`스택 전체 비우기 완료 · 잔여 ${remainingQty.toLocaleString()}주`, "normal");
+        playBeep("cancel");
+    };
 
-            if (shouldRelayout && map) {
-                setTimeout(() => {
-                    map.relayout();
-                    renderNumberRouteLine();
-                }, 120);
-            }
+    window.toggleStackDrawer = function(forceOpen) {
+        if (typeof forceOpen === "boolean") {
+            isStackDrawerOpen = forceOpen;
+        } else {
+            isStackDrawerOpen = !isStackDrawerOpen;
         }
-
-        window.toggleStackFormVisibility = function(forceHidden = null) {
-            const panel = document.getElementById("panel");
-            if (!panel) return;
-            const nextHidden = (typeof forceHidden === "boolean")
-                ? forceHidden
-                : !panel.classList.contains("form-hidden");
-            try {
-                localStorage.setItem(FORM_HIDDEN_KEY, nextHidden ? "true" : "false");
-            } catch (e) {}
-            applyFormVisibility(nextHidden, true);
-        };
-
-        let sendStack = [];
-
-        function sortSendStackByTreeId() {
-            sendStack.sort((a, b) => compareTreeNoAsc(a.tree_id, b.tree_id));
+        const drawer = document.getElementById("stack-list-drawer");
+        if (drawer) {
+            drawer.style.display = isStackDrawerOpen ? "block" : "none";
         }
-
-        function clearFormFields() {
-            document.getElementById("treeId").value = "";
-            document.getElementById("species").value = "";
-            document.getElementById("quantity").value = "";
-            document.getElementById("finished").value = "false";
-
-            const sendBtn = document.getElementById("sendBtn");
-            sendBtn.innerText = "스택 저장";
-            sendBtn.style.backgroundColor = "#0d47a1";
-
-            const cancelBtn = document.getElementById("cancelEditBtn");
-            if (cancelBtn) cancelBtn.style.display = "none";
-        }
-
-        function exitEditModeOnly(resetForm = false) {
-            editingTreeId = null;
-            const cancelBtn = document.getElementById("cancelEditBtn");
-            if (cancelBtn) cancelBtn.style.display = "none";
-            if (resetForm) clearFormFields();
+        if (isStackDrawerOpen) {
             renderStackDrawer();
         }
+    };
 
-        window.cancelEditMode = function() {
-            stopBlinking();
+    window.deleteStackItem = function(index) {
+        sortSendStackByTreeId();
+        if (index < 0 || index >= sendStack.length) return;
+        const removed = sendStack.splice(index, 1)[0];
+
+        if (editingTreeId !== null && normalizeTreeNoKey(editingTreeId) === normalizeTreeNoKey(removed.tree_id)) {
             exitEditModeOnly(true);
-            setStatusBanner("수정이 취소되었습니다. 기존 스택 데이터는 변경되지 않았습니다.", "normal");
-        };
-
-        function getSpeciesStats(items = markerList) {
-            const stats = {
-                "장송": { total: 0, done: 0 },
-                "조형수": { total: 0, done: 0 },
-                "반송": { total: 0, done: 0 }
-            };
-            items.forEach(item => {
-                const qty = parseInt(item.quantity, 10) || 0;
-                const category = normalizeSpeciesCategory(item.species);
-                stats[category].total += qty;
-                if (item.finished) stats[category].done += qty;
-            });
-            return stats;
         }
 
-        function formatSpeciesStatText(stat) {
-            return `${stat.done.toLocaleString()} / ${stat.total.toLocaleString()}주`;
-        }
+        persistSendStack();
 
-        function updateWorkStatusBoard() {
-            const { totalQty, doneQty, remainingQty } = getQuantityStats(markerList);
-            const speciesStats = getSpeciesStats(markerList);
-
-            const qtyProgEl = document.getElementById("board-qty-progress");
-            const remainEl = document.getElementById("board-remain-qty");
-            const jangsongEl = document.getElementById("board-species-jangsong");
-            const johyeongsuEl = document.getElementById("board-species-johyeongsu");
-            const bansongEl = document.getElementById("board-species-bansong");
-
-            if (qtyProgEl) qtyProgEl.textContent = `${doneQty.toLocaleString()} / ${totalQty.toLocaleString()}주`;
-            if (remainEl) remainEl.textContent = `${remainingQty.toLocaleString()}주`;
-            if (jangsongEl) jangsongEl.textContent = formatSpeciesStatText(speciesStats["장송"]);
-            if (johyeongsuEl) johyeongsuEl.textContent = formatSpeciesStatText(speciesStats["조형수"]);
-            if (bansongEl) bansongEl.textContent = formatSpeciesStatText(speciesStats["반송"]);
-        }
-
-        function syncMarkerWithStackItem(stackItem) {
-            if (!stackItem) return;
-            const key = normalizeTreeNoKey(stackItem.tree_id);
-            const markerItem = markerList.find(m => normalizeTreeNoKey(m.no) === key);
-            if (!markerItem) return;
-
-            markerItem.finished = Boolean(stackItem.finished);
-            if (stackItem.quantity !== undefined && stackItem.quantity !== null && stackItem.quantity !== "") {
-                markerItem.quantity = parseInt(stackItem.quantity, 10) || markerItem.quantity;
+        const remainingSame = [...sendStack].reverse().find(
+            it => normalizeTreeNoKey(it.tree_id) === normalizeTreeNoKey(removed.tree_id)
+        );
+        const markerItem = markerList.find(m => normalizeTreeNoKey(m.no) === normalizeTreeNoKey(removed.tree_id));
+        if (markerItem) {
+            markerItem.finished = remainingSame ? Boolean(remainingSame.finished) : false;
+            if (remainingSame && remainingSame.quantity) {
+                markerItem.quantity = remainingSame.quantity;
+            } else if (typeof markerItem.baseQuantity === "number") {
+                markerItem.quantity = markerItem.baseQuantity;
             }
-            if (stackItem.species) markerItem.species = stackItem.species;
-
-            if (normalizeTreeNoKey(document.getElementById("treeId").value) === key) {
-                document.getElementById("species").value = markerItem.species;
+            if (normalizeTreeNoKey(document.getElementById("treeId").value) === normalizeTreeNoKey(markerItem.no)) {
                 document.getElementById("quantity").value = markerItem.quantity;
                 syncFormByFinishedState(markerItem.finished);
             }
         }
 
-        function locateTreeByNumber(rawNo, sourceLabel = "원번호 찾기") {
-            const cleaned = String(rawNo || "").replace(/[^0-9]/g, "");
-            if (!cleaned) {
-                setStatusBanner("찾을 원번호를 입력해 주세요.", "error");
-                playBeep("error");
-                return false;
-            }
+        stopBlinking();
+        updateMarkersDisplay(isZoomed2X);
+        renderNumberRouteLine();
+        updateWorkStatusBoard();
 
-            const targetNo = String(parseInt(cleaned, 10));
-            const found = markerList.find(item => normalizeTreeNoKey(item.no) === targetNo);
+        const { remainingQty } = getQuantityStats();
+        setStatusBanner(`원번호 ${removed.tree_id}번 스택 항목 삭제 · 잔여 ${remainingQty.toLocaleString()}주`, "normal");
+        playBeep("cancel");
+    };
 
-            if (!found) {
-                setStatusBanner(`${sourceLabel}: 원번호 ${targetNo}번을 찾을 수 없습니다.`, "error");
-                playBeep("error");
-                return false;
-            }
+    let activeBlinkItem = null;
+    let blinkTimer = null;
 
-            const workInput = document.getElementById("findTreeNo");
-            if (workInput) workInput.value = targetNo;
+    // -------------------------------------------------------------
+    // 실시간 현재위치 추적 옵션 제어
+    // -------------------------------------------------------------
+    let isWatchingLocation = false;
+    let geoWatchId = null;
+    let currentLocationMarker = null;
+    let currentAccuracyCircle = null;
+    let lastKnownLatLng = null;
 
-            selectMarkerByItem(found);
-            const stackedItem = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === targetNo);
-            const statusText = stackedItem
-                ? (stackedItem.finished ? "스택 등록(작업완료)" : "스택 등록(미완료)")
-                : (found.finished ? "작업완료" : "미완료");
-            setStatusBanner(`${sourceLabel}: 원번호 ${found.no}번 이동 (${statusText})`, "success");
-            playBeep("info");
-            return true;
+    function createCurrentLocationMarkerImage() {
+        const size = 22;
+        const scale = 2;
+        const canvas = document.createElement("canvas");
+        canvas.width = size * scale;
+        canvas.height = size * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.scale(scale, scale);
+
+        const r = size / 2;
+        ctx.fillStyle = "#0f766e";
+        ctx.beginPath();
+        ctx.arc(r, r, r - 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(r, r, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        return new kakao.maps.MarkerImage(
+            canvas.toDataURL("image/png"),
+            new kakao.maps.Size(size, size),
+            { offset: new kakao.maps.Point(r, r) }
+        );
+    }
+
+    function clearCurrentLocationOverlay() {
+        if (currentLocationMarker) {
+            currentLocationMarker.setMap(null);
+            currentLocationMarker = null;
+        }
+        if (currentAccuracyCircle) {
+            currentAccuracyCircle.setMap(null);
+            currentAccuracyCircle = null;
+        }
+    }
+
+    function updateGpsButtonUI() {
+        const btn = document.getElementById("gps-btn");
+        if (!btn) return;
+        if (isWatchingLocation) {
+            btn.textContent = "현재위치 (ON)";
+            btn.classList.add("gps-active");
+        } else {
+            btn.textContent = "현재위치 (OFF)";
+            btn.classList.remove("gps-active");
+        }
+    }
+
+    function stopCurrentLocationTracking(updateStatus = false) {
+        isWatchingLocation = false;
+        if (geoWatchId !== null && navigator.geolocation) {
+            navigator.geolocation.clearWatch(geoWatchId);
+            geoWatchId = null;
+        }
+        clearCurrentLocationOverlay();
+        updateGpsButtonUI();
+        if (updateStatus) {
+            setStatusBanner("실시간 현재위치 표시가 꺼졌습니다.", "normal");
+        }
+    }
+
+    window.toggleCurrentLocation = function() {
+        if (isWatchingLocation) {
+            stopCurrentLocationTracking(true);
+            return;
         }
 
-        window.findTreeByNumber = function() {
-            const inputEl = document.getElementById("findTreeNo");
-            const val = inputEl ? inputEl.value : "";
-            locateTreeByNumber(val, "원번호 찾기");
-        };
-
-        function escapeCSVCell(val) {
-            if (val === null || val === undefined) return "";
-            const str = String(val);
-            if (str.includes('"') || str.includes(",") || str.includes("\n") || str.includes("\r")) {
-                return '"' + str.replace(/"/g, '""') + '"';
-            }
-            return str;
+        if (!navigator.geolocation) {
+            setStatusBanner("이 브라우저는 현재위치(GPS) 기능을 지원하지 않습니다.", "error");
+            return;
         }
 
-        function fallbackCopyCSVText(csvText, count) {
-            const textarea = document.createElement("textarea");
-            textarea.value = csvText;
-            textarea.style.position = "fixed";
-            textarea.style.opacity = "0";
-            document.body.appendChild(textarea);
-            textarea.focus();
-            textarea.select();
-            try {
-                document.execCommand("copy");
-                setStatusBanner(`스택 ${count}건 CSV 복사 완료`, "success");
-                alert(`스택 데이터 ${count}건이 CSV 형식으로 복사되었습니다.`);
-            } catch (err) {
-                setStatusBanner("CSV 클립보드 복사에 실패했습니다.", "error");
-                alert("클립보드 복사에 실패했습니다.");
-            }
-            document.body.removeChild(textarea);
-        }
+        isWatchingLocation = true;
+        updateGpsButtonUI();
+        setStatusBanner("실시간 현재위치를 찾는 중...", "normal");
 
-        window.copyStackAsCSV = function() {
-            if (!sendStack.length) {
-                alert("복사할 스택 데이터가 없습니다.");
-                return;
-            }
+        geoWatchId = navigator.geolocation.watchPosition(
+            (position) => {
+                if (!isWatchingLocation || !map) return;
+                const lat = position.coords.latitude;
+                const lng = position.coords.longitude;
+                const accuracy = Math.max(5, Math.min(position.coords.accuracy || 15, 200));
+                const pos = new kakao.maps.LatLng(lat, lng);
+                lastKnownLatLng = pos;
 
-            sortSendStackByTreeId();
-            const headers = ["master_id", "tree_id", "species", "quantity", "finished", "lat", "lng", "saved_at"];
-            const rows = sendStack.map(item => [
-                escapeCSVCell(item.master_id || masterId),
-                escapeCSVCell(item.tree_id),
-                escapeCSVCell(item.species),
-                escapeCSVCell(item.quantity),
-                escapeCSVCell(Boolean(item.finished)),
-                escapeCSVCell(item.lat ?? ""),
-                escapeCSVCell(item.lng ?? ""),
-                escapeCSVCell(item.saved_at || "")
-            ].join(","));
-
-            const csvText = [headers.join(","), ...rows].join("\n");
-
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(csvText)
-                    .then(() => {
-                        setStatusBanner(`스택 ${sendStack.length}건 CSV 복사 완료`, "success");
-                        playBeep("info");
-                        alert(`스택 데이터 ${sendStack.length}건이 CSV 형식으로 클립보드에 복사되었습니다.`);
-                    })
-                    .catch(() => fallbackCopyCSVText(csvText, sendStack.length));
-            } else {
-                fallbackCopyCSVText(csvText, sendStack.length);
-            }
-        };
-
-        function itemMatchesMasterId(item) {
-            if (!masterId) return true;
-            const itemMaster = item && item.master_id !== undefined && item.master_id !== null
-                ? String(item.master_id).trim()
-                : "";
-            return itemMaster === masterId;
-        }
-
-        function normalizeStackArray(list) {
-            if (!Array.isArray(list)) return [];
-            return list
-                .map(item => {
-                    const latVal = parseCoord(item && item.lat);
-                    const lngVal = parseCoord(item && item.lng);
-                    return {
-                        master_id: (item && item.master_id ? String(item.master_id).trim() : masterId),
-                        tree_id: normalizeTreeNoKey(item && (item.tree_id ?? item.no)),
-                        species: (item && item.species) || "-",
-                        quantity: parseInt(item && item.quantity, 10) || 1,
-                        finished: Boolean(item && item.finished),
-                        lat: Number.isFinite(latVal) ? latVal : null,
-                        lng: Number.isFinite(lngVal) ? lngVal : null,
-                        saved_at: (item && item.saved_at) || ""
-                    };
-                })
-                .filter(item => item.tree_id !== "");
-        }
-
-        function collectMasterFallbackLookupMap() {
-            const lookup = new Map();
-            const candidateKeys = [
-                `${LEGACY_OFFLINE_STACK_PREFIX}${scopeKey}`,
-                LEGACY_SEND_STACK_KEY
-            ];
-            if (!masterId) {
-                candidateKeys.push(`${LEGACY_OFFLINE_STACK_PREFIX}default`);
-            }
-
-            candidateKeys.forEach(k => {
-                try {
-                    const raw = localStorage.getItem(k);
-                    const parsed = raw ? JSON.parse(raw) : [];
-                    if (!Array.isArray(parsed)) return;
-                    parsed.forEach(item => {
-                        if (k === LEGACY_SEND_STACK_KEY && masterId && !itemMatchesMasterId(item)) return;
-                        const idKey = normalizeTreeNoKey(item && (item.tree_id ?? item.no));
-                        const lat = parseCoord(item && item.lat);
-                        const lng = parseCoord(item && item.lng);
-                        if (idKey && !lookup.has(idKey)) {
-                            lookup.set(idKey, {
-                                no: idKey,
-                                species: (item && item.species) || "-",
-                                quantity: parseInt(item && item.quantity, 10) || 1,
-                                finished: Boolean(item && item.finished),
-                                lat: Number.isFinite(lat) ? lat : null,
-                                lng: Number.isFinite(lng) ? lng : null
-                            });
-                        }
+                if (!currentLocationMarker) {
+                    currentLocationMarker = new kakao.maps.Marker({
+                        position: pos,
+                        image: createCurrentLocationMarkerImage(),
+                        zIndex: 20,
+                        map: map
                     });
-                } catch (e) {}
-            });
-            return lookup;
-        }
-
-        function loadSendStack() {
-            try {
-                let loaded = [];
-                const scopedRaw = localStorage.getItem(STACK_STORAGE_KEY);
-                if (scopedRaw !== null) {
-                    loaded = normalizeStackArray(JSON.parse(scopedRaw));
+                } else {
+                    currentLocationMarker.setPosition(pos);
+                    currentLocationMarker.setMap(map);
                 }
 
-                if (loaded.length === 0) {
-                    const legacyOfflineRaw = localStorage.getItem(`${LEGACY_OFFLINE_STACK_PREFIX}${scopeKey}`);
-                    if (legacyOfflineRaw !== null) {
-                        loaded = normalizeStackArray(JSON.parse(legacyOfflineRaw));
-                    }
+                if (!currentAccuracyCircle) {
+                    currentAccuracyCircle = new kakao.maps.Circle({
+                        center: pos,
+                        radius: accuracy,
+                        strokeWeight: 1.5,
+                        strokeColor: "#0f766e",
+                        strokeOpacity: 0.7,
+                        strokeStyle: "solid",
+                        fillColor: "#14b8a6",
+                        fillOpacity: 0.16,
+                        zIndex: 15,
+                        map: map
+                    });
+                } else {
+                    currentAccuracyCircle.setPosition(pos);
+                    currentAccuracyCircle.setRadius(accuracy);
+                    currentAccuracyCircle.setMap(map);
                 }
 
-                if (loaded.length === 0 && masterId) {
-                    const globalSendRaw = localStorage.getItem(LEGACY_SEND_STACK_KEY);
-                    if (globalSendRaw !== null) {
-                        const filtered = normalizeStackArray(JSON.parse(globalSendRaw)).filter(itemMatchesMasterId);
-                        if (filtered.length > 0) loaded = filtered;
-                    }
+                if (!activeBlinkItem) {
+                    map.setCenter(pos);
                 }
 
-                sendStack = loaded;
-            } catch (e) {
-                sendStack = [];
+                setStatusBanner(
+                    `현재위치 추적 중 · 위도 ${lat.toFixed(5)}, 경도 ${lng.toFixed(5)} (±${Math.round(accuracy)}m)`,
+                    "normal"
+                );
+            },
+            (err) => {
+                let reason = "위치 정보를 가져올 수 없습니다.";
+                if (err.code === 1) {
+                    reason = "위치 권한이 차단되었습니다. 브라우저에서 위치 접근을 허용해 주세요.";
+                } else if (err.code === 2) {
+                    reason = "현재 위치 신호를 잡을 수 없습니다.";
+                } else if (err.code === 3) {
+                    reason = "위치 조회 시간이 초과되었습니다.";
+                }
+                stopCurrentLocationTracking(false);
+                setStatusBanner(`현재위치 오류: ${reason}`, "error");
+            },
+            {
+                enableHighAccuracy: true,
+                maximumAge: 1000,
+                timeout: 10000
             }
-            sortSendStackByTreeId();
-            updateStackUI();
-            renderStackDrawer();
-            updateWorkStatusBoard();
+        );
+    };
+
+    // -------------------------------------------------------------
+    // 확대/축소(Zoom) 시 화면 중심 고정 보정 및 2배 확대
+    // -------------------------------------------------------------
+    let zoomStartCenter = null;
+    let isZoomed2X = false;
+
+    function toggleZoom() {
+        if (!map) return;
+        const visualCenter = (isWatchingLocation && lastKnownLatLng && !activeBlinkItem)
+            ? lastKnownLatLng
+            : map.getCenter();
+        const mapEl = document.getElementById("map");
+        const zoomBtn = document.getElementById("zoom-btn");
+
+        isZoomed2X = !isZoomed2X;
+
+        if (isZoomed2X) {
+            mapEl.style.setProperty("--map-scale", "2");
+            zoomBtn.textContent = "2배 확대 (ON)";
+            zoomBtn.classList.add("active");
+        } else {
+            mapEl.style.setProperty("--map-scale", "1");
+            zoomBtn.textContent = "2배 확대 (OFF)";
+            zoomBtn.classList.remove("active");
         }
 
-        function persistSendStack() {
-            sortSendStackByTreeId();
-            try {
-                localStorage.setItem(STACK_STORAGE_KEY, JSON.stringify(sendStack));
-            } catch (e) {
-                console.error("스택 저장 실패:", e);
-            }
-            updateStackUI();
-            renderStackDrawer();
-            updateWorkStatusBoard();
+        updateMarkersDisplay(isZoomed2X);
+
+        setTimeout(() => {
+            map.relayout();
+            map.setCenter(visualCenter);
+            renderNumberRouteLine();
+        }, 300);
+    }
+
+    // -------------------------------------------------------------
+    // 원숫자 사이즈 변경 및 마커 이미지 생성
+    // -------------------------------------------------------------
+    let targetScreenSize = 20;
+
+    function changeMarkerSize() {
+        const selectEl = document.getElementById("marker-size-select");
+        targetScreenSize = parseInt(selectEl.value, 10);
+        updateMarkersDisplay(isZoomed2X);
+    }
+
+    function updateMarkersDisplay(zoomed2X) {
+        markerList.forEach(item => {
+            const isBlinkingTarget = (activeBlinkItem && normalizeTreeNoKey(activeBlinkItem.no) === normalizeTreeNoKey(item.no));
+            const baseColor = getSpeciesBaseColor(item.species, item.finished);
+            const customBg = (isBlinkingTarget && item._blinkState) ? "#ff9800" : baseColor;
+            const newImage = createNumberMarker(item.no, item.quantity, customBg, zoomed2X);
+            item.marker.setImage(newImage);
+        });
+    }
+
+    function createNumberMarker(num, quantity, bgColor, zoomed2X = false) {
+        const circleSize = zoomed2X ? targetScreenSize / 2 : targetScreenSize;
+        const scale = 2;
+
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+
+        const subText = quantity ? ` (${quantity})` : "";
+        const subFontSize = circleSize * 0.45;
+        ctx.font = `bold ${subFontSize}px 'Malgun Gothic', Arial, sans-serif`;
+        const subTextMetrics = ctx.measureText(subText);
+        const subTextWidth = subText ? subTextMetrics.width + 2 : 0;
+
+        const totalWidth = circleSize + subTextWidth;
+        const totalHeight = circleSize;
+
+        canvas.width = totalWidth * scale;
+        canvas.height = totalHeight * scale;
+
+        ctx.scale(scale, scale);
+        ctx.translate(circleSize / 2, totalHeight / 2);
+
+        const circleRadius = circleSize / 2;
+
+        ctx.fillStyle = bgColor;
+        ctx.beginPath();
+        ctx.arc(0, 0, circleRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        const fontSize = circleSize * 0.52;
+        ctx.font = `bold ${fontSize}px 'Malgun Gothic', Arial, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(num), 0, 0.2);
+
+        if (subText) {
+            ctx.font = `bold ${subFontSize}px 'Malgun Gothic', Arial, sans-serif`;
+            ctx.fillStyle = "blue";
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            const textStartX = circleRadius + 2;
+            ctx.fillText(subText, textStartX, 0.2);
         }
 
-        function updateStackUI() {
-            const countEl = document.getElementById("stack-count");
-            if (countEl) countEl.textContent = String(sendStack.length);
-        }
-
-        function upsertSendStackItem(payload) {
-            const targetKey = normalizeTreeNoKey(payload.tree_id);
-            const existingIdx = sendStack.findIndex(
-                item => normalizeTreeNoKey(item.tree_id) === targetKey
-            );
-            const existing = existingIdx !== -1 ? sendStack[existingIdx] : null;
-            const latVal = parseCoord(payload.lat);
-            const lngVal = parseCoord(payload.lng);
-
-            const entry = {
-                master_id: payload.master_id || masterId || (existing ? existing.master_id : ""),
-                tree_id: targetKey,
-                species: payload.species || (existing ? existing.species : "-"),
-                quantity: parseInt(payload.quantity, 10) || 1,
-                finished: Boolean(payload.finished),
-                lat: Number.isFinite(latVal) ? latVal : (existing ? existing.lat : null),
-                lng: Number.isFinite(lngVal) ? lngVal : (existing ? existing.lng : null),
-                saved_at: new Date().toISOString()
-            };
-            if (existingIdx !== -1) {
-                sendStack[existingIdx] = entry;
-            } else {
-                sendStack.push(entry);
-            }
-            persistSendStack();
-            return entry;
-        }
-
-        function populateStackFromRows(rows) {
-            sendStack = rows.map(r => {
-                const key = normalizeTreeNoKey(r.no);
-                const existing = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === key);
-                const resolvedFinished = (r.finished !== undefined && r.finished !== null)
-                    ? Boolean(r.finished)
-                    : (existing ? Boolean(existing.finished) : false);
-                const resolvedQty = parseInt(r.quantity, 10) || (existing ? existing.quantity : 1);
-                const rLat = parseCoord(r.lat);
-                const rLng = parseCoord(r.lng);
-                return {
-                    master_id: masterId || (existing ? existing.master_id : ""),
-                    tree_id: key,
-                    species: r.species || (existing ? existing.species : "-"),
-                    quantity: resolvedQty,
-                    finished: resolvedFinished,
-                    lat: Number.isFinite(rLat) ? rLat : (existing ? existing.lat : null),
-                    lng: Number.isFinite(rLng) ? rLng : (existing ? existing.lng : null),
-                    saved_at: new Date().toISOString()
-                };
-            });
-            persistSendStack();
-        }
-
-        window.toggleStackRowFinished = function(index, isFinished) {
-            sortSendStackByTreeId();
-            if (index < 0 || index >= sendStack.length) return;
-            const item = sendStack[index];
-            item.finished = Boolean(isFinished);
-            item.saved_at = new Date().toISOString();
-
-            persistSendStack();
-            syncMarkerWithStackItem(item);
-            updateMarkersDisplay(isZoomed2X);
-            updateWorkStatusBoard();
-
-            const { remainingQty } = getQuantityStats();
-            const statusLabel = item.finished ? "작업완료" : "미완료";
-            setStatusBanner(
-                `원번호 ${item.tree_id}번 스택 작업완료여부 → ${statusLabel} · 잔여 ${remainingQty.toLocaleString()}주`,
-                item.finished ? "success" : "normal"
-            );
-            playBeep(item.finished ? "success" : "cancel");
+        const imageSize = new kakao.maps.Size(totalWidth, totalHeight);
+        const imageOption = {
+            offset: new kakao.maps.Point(circleSize / 2, totalHeight / 2)
         };
 
-        function renderStackDrawer() {
-            const listEl = document.getElementById("stack-list-items");
-            if (!listEl) return;
+        return new kakao.maps.MarkerImage(canvas.toDataURL("image/png"), imageSize, imageOption);
+    }
 
-            sortSendStackByTreeId();
+    function stopBlinking() {
+        if (blinkTimer) {
+            clearInterval(blinkTimer);
+            blinkTimer = null;
+        }
+        if (activeBlinkItem) {
+            activeBlinkItem._blinkState = false;
+            const normalBg = getSpeciesBaseColor(activeBlinkItem.species, activeBlinkItem.finished);
+            const normalImage = createNumberMarker(activeBlinkItem.no, activeBlinkItem.quantity, normalBg, isZoomed2X);
+            activeBlinkItem.marker.setImage(normalImage);
+            activeBlinkItem = null;
+        }
+    }
 
-            if (!sendStack.length) {
-                listEl.innerHTML = '<div class="stack-empty-text">스택에 쌓인 데이터가 없습니다.</div>';
+    function startBlinking(item) {
+        stopBlinking();
+        activeBlinkItem = item;
+        activeBlinkItem._blinkState = false;
+
+        blinkTimer = setInterval(() => {
+            if (!activeBlinkItem) {
+                stopBlinking();
                 return;
             }
+            activeBlinkItem._blinkState = !activeBlinkItem._blinkState;
+            const baseBg = getSpeciesBaseColor(activeBlinkItem.species, activeBlinkItem.finished);
+            const color = activeBlinkItem._blinkState ? "#ff9800" : baseBg;
+            const blinkImage = createNumberMarker(activeBlinkItem.no, activeBlinkItem.quantity, color, isZoomed2X);
+            activeBlinkItem.marker.setImage(blinkImage);
+        }, 400);
+    }
 
-            listEl.innerHTML = "";
-            sendStack.forEach((item, index) => {
-                const row = document.createElement("div");
-                row.className = "stack-item-row";
-                if (editingTreeId !== null && normalizeTreeNoKey(editingTreeId) === normalizeTreeNoKey(item.tree_id)) {
-                    row.classList.add("editing-row");
-                }
+    function populateFormOnly(item) {
+        if (!item) return;
+        const key = normalizeTreeNoKey(item.no);
+        const existingStack = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === key);
 
-                const textEl = document.createElement("div");
-                textEl.className = "stack-item-text";
-                textEl.innerHTML = `<span class="stack-origin-no">원번호 ${item.tree_id}</span>· ${item.species || "-"} · ${item.quantity}주`;
-                textEl.title = "눌러서 지도 원번호 이동 및 폼 수정";
-                textEl.addEventListener("click", () => editStackItem(index));
-
-                const doneLabel = document.createElement("label");
-                doneLabel.className = `stack-done-toggle ${item.finished ? "done" : "undone"}`;
-                doneLabel.title = "스택 행 작업완료여부 변경";
-                doneLabel.addEventListener("click", (e) => e.stopPropagation());
-
-                const doneCheckbox = document.createElement("input");
-                doneCheckbox.type = "checkbox";
-                doneCheckbox.checked = Boolean(item.finished);
-                doneCheckbox.addEventListener("change", (e) => {
-                    e.stopPropagation();
-                    window.toggleStackRowFinished(index, e.target.checked);
-                });
-
-                const doneText = document.createElement("span");
-                doneText.textContent = item.finished ? "작업완료여부: 완료" : "작업완료여부: 미완료";
-
-                doneLabel.appendChild(doneCheckbox);
-                doneLabel.appendChild(doneText);
-
-                const actionsEl = document.createElement("div");
-                actionsEl.className = "stack-item-actions";
-
-                const editBtn = document.createElement("button");
-                editBtn.type = "button";
-                editBtn.className = "btn-row-edit";
-                editBtn.textContent = "수정";
-                editBtn.addEventListener("click", (e) => {
-                    e.stopPropagation();
-                    editStackItem(index);
-                });
-
-                const delBtn = document.createElement("button");
-                delBtn.type = "button";
-                delBtn.className = "btn-row-del";
-                delBtn.textContent = "삭제";
-                delBtn.addEventListener("click", (e) => {
-                    e.stopPropagation();
-                    deleteStackItem(index);
-                });
-
-                actionsEl.appendChild(editBtn);
-                actionsEl.appendChild(delBtn);
-
-                row.appendChild(textEl);
-                row.appendChild(doneLabel);
-                row.appendChild(actionsEl);
-                listEl.appendChild(row);
-            });
+        if (existingStack) {
+            enterStackEditMode(existingStack, false);
+            return;
         }
 
-        function enterStackEditMode(stackItem, centerOnMap = false) {
-            if (!stackItem) return;
-            const key = normalizeTreeNoKey(stackItem.tree_id);
-            editingTreeId = key;
+        exitEditModeOnly(false);
+        document.getElementById('treeId').value = item.no;
+        document.getElementById('species').value = item.species;
+        document.getElementById('quantity').value = item.quantity;
+        const findInput = document.getElementById('findTreeNo');
+        if (findInput) findInput.value = item.no;
+        syncFormByFinishedState(item.finished);
+    }
 
-            applyFormVisibility(false, true);
+    function selectMarkerByItem(item) {
+        if (!item || !map) return;
+        map.setCenter(new kakao.maps.LatLng(item.lat, item.lng));
+        setTimeout(() => { map.relayout(); }, 100);
 
-            const targetMarkerItem = markerList.find(m => normalizeTreeNoKey(m.no) === key);
-            if (targetMarkerItem) {
-                if (centerOnMap && map) {
-                    map.setCenter(new kakao.maps.LatLng(targetMarkerItem.lat, targetMarkerItem.lng));
-                    setTimeout(() => { map.relayout(); }, 100);
-                }
-                startBlinking(targetMarkerItem);
-            }
+        populateFormOnly(item);
+        startBlinking(item);
+    }
 
-            document.getElementById("treeId").value = stackItem.tree_id;
-            document.getElementById("species").value = stackItem.species || "-";
-            document.getElementById("quantity").value = stackItem.quantity;
-            document.getElementById("findTreeNo").value = stackItem.tree_id;
-            document.getElementById("finished").value = stackItem.finished ? "true" : "false";
+    function syncFormByFinishedState(isFinished) {
+        const sendBtn = document.getElementById('sendBtn');
+        const finishedInput = document.getElementById('finished');
+        const cancelBtn = document.getElementById('cancelEditBtn');
 
-            const sendBtn = document.getElementById("sendBtn");
+        if (editingTreeId !== null) {
             sendBtn.innerText = "수정 저장";
             sendBtn.style.backgroundColor = "#0d47a1";
-
-            const cancelBtn = document.getElementById("cancelEditBtn");
+            finishedInput.value = isFinished ? "true" : "false";
             if (cancelBtn) cancelBtn.style.display = "inline-block";
-
-            renderStackDrawer();
-            setStatusBanner(
-                `원번호 ${stackItem.tree_id}번 수정 중 (작업완료여부: ${stackItem.finished ? "완료" : "미완료"})`,
-                "normal"
-            );
+            return;
         }
 
-        window.editStackItem = function(index) {
-            sortSendStackByTreeId();
-            if (index < 0 || index >= sendStack.length) return;
-            enterStackEditMode(sendStack[index], true);
-        };
+        if (cancelBtn) cancelBtn.style.display = "none";
 
-        window.clearSendStack = function() {
-            if (!sendStack.length) {
-                alert("스택에 쌓인 데이터가 없습니다.");
-                return;
+        if (isFinished) {
+            sendBtn.innerText = "미완료로 변경";
+            sendBtn.style.backgroundColor = "#d32f2f";
+            finishedInput.value = "false";
+        } else {
+            sendBtn.innerText = "스택 저장";
+            sendBtn.style.backgroundColor = "#0d47a1";
+            finishedInput.value = "true";
+        }
+    }
+
+    function getQuantityStats(items = markerList) {
+        let totalQty = 0;
+        let doneQty = 0;
+
+        items.forEach(item => {
+            const qty = parseInt(item.quantity, 10) || 0;
+            totalQty += qty;
+            if (item.finished) {
+                doneQty += qty;
             }
-            if (!confirm(`스택에 쌓인 ${sendStack.length}건을 모두 비우시겠습니까?`)) {
-                return;
-            }
+        });
 
-            const clearedIds = new Set(sendStack.map(item => normalizeTreeNoKey(item.tree_id)));
-            sendStack = [];
-            lastStackRecord = null;
-            exitEditModeOnly(true);
-            persistSendStack();
+        const remainingQty = Math.max(0, totalQty - doneQty);
+        return { totalQty, doneQty, remainingQty };
+    }
 
-            markerList.forEach(item => {
-                if (clearedIds.has(normalizeTreeNoKey(item.no))) {
-                    item.finished = false;
-                    if (typeof item.baseQuantity === "number") {
-                        item.quantity = item.baseQuantity;
-                    }
-                }
+    // -------------------------------------------------------------
+    // JSON 직접 입력 데이터 파싱 및 마커·스택 반영
+    // -------------------------------------------------------------
+    function normalizeRawTreeRows(rawData) {
+        let parsed = rawData;
+        if (typeof parsed === "string") {
+            parsed = JSON.parse(parsed);
+        }
+        if (!Array.isArray(parsed)) {
+            throw new Error("JSON 최상위 구조가 배열([ ... ]) 형태여야 합니다.");
+        }
+
+        return parsed.map(r => ({
+            no: r.no,
+            species: r.species || "-",
+            quantity: parseInt(r.quantity, 10) || 1,
+            finished: r.finished === true || r.finished === "true" || r.finished === 1 || r.finished === "1",
+            lat: parseCoord(r.lat),
+            lng: parseCoord(r.lng)
+        }));
+    }
+
+    function renderMarkersFromRows(rows, options = { addAllToStack: true, centerMap: true }) {
+        if (!map) return;
+
+        stopBlinking();
+        markerList.forEach(m => m.marker.setMap(null));
+        markerList.length = 0;
+
+        const validRows = rows.filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng));
+
+        if (options.addAllToStack) {
+            populateStackFromRows(validRows);
+        }
+
+        const sortedValidRows = [...validRows].sort((a, b) => compareTreeNoAsc(a.no, b.no));
+
+        sortedValidRows.forEach((row) => {
+            const key = normalizeTreeNoKey(row.no);
+            const stackedForNo = [...sendStack].reverse().find(
+                st => normalizeTreeNoKey(st.tree_id) === key
+            );
+            const resolvedFinished = stackedForNo ? Boolean(stackedForNo.finished) : row.finished;
+            const resolvedQty = stackedForNo && stackedForNo.quantity ? stackedForNo.quantity : row.quantity;
+            const resolvedSpecies = stackedForNo && stackedForNo.species ? stackedForNo.species : row.species;
+
+            const defaultBg = getSpeciesBaseColor(resolvedSpecies, resolvedFinished);
+            const markerImage = createNumberMarker(row.no, resolvedQty, defaultBg, isZoomed2X);
+            const marker = new kakao.maps.Marker({
+                position: new kakao.maps.LatLng(row.lat, row.lng),
+                image: markerImage,
+                map: map
             });
 
-            stopBlinking();
-            updateMarkersDisplay(isZoomed2X);
-            renderNumberRouteLine();
-            updateWorkStatusBoard();
-
-            const { remainingQty } = getQuantityStats();
-            setStatusBanner(`스택 전체 비우기 완료 · 잔여 ${remainingQty.toLocaleString()}주`, "normal");
-            playBeep("cancel");
-        };
-
-        window.toggleStackDrawer = function(forceOpen) {
-            if (typeof forceOpen === "boolean") {
-                isStackDrawerOpen = forceOpen;
-            } else {
-                isStackDrawerOpen = !isStackDrawerOpen;
-            }
-            const drawer = document.getElementById("stack-list-drawer");
-            if (drawer) {
-                drawer.style.display = isStackDrawerOpen ? "block" : "none";
-            }
-            if (isStackDrawerOpen) {
-                renderStackDrawer();
-            }
-        };
-
-        window.deleteStackItem = function(index) {
-            sortSendStackByTreeId();
-            if (index < 0 || index >= sendStack.length) return;
-            const removed = sendStack.splice(index, 1)[0];
-
-            if (editingTreeId !== null && normalizeTreeNoKey(editingTreeId) === normalizeTreeNoKey(removed.tree_id)) {
-                exitEditModeOnly(true);
-            }
-
-            persistSendStack();
-
-            const remainingSame = [...sendStack].reverse().find(
-                it => normalizeTreeNoKey(it.tree_id) === normalizeTreeNoKey(removed.tree_id)
-            );
-            const markerItem = markerList.find(m => normalizeTreeNoKey(m.no) === normalizeTreeNoKey(removed.tree_id));
-            if (markerItem) {
-                markerItem.finished = remainingSame ? Boolean(remainingSame.finished) : false;
-                if (remainingSame && remainingSame.quantity) {
-                    markerItem.quantity = remainingSame.quantity;
-                } else if (typeof markerItem.baseQuantity === "number") {
-                    markerItem.quantity = markerItem.baseQuantity;
-                }
-                if (normalizeTreeNoKey(document.getElementById("treeId").value) === normalizeTreeNoKey(markerItem.no)) {
-                    document.getElementById("quantity").value = markerItem.quantity;
-                    syncFormByFinishedState(markerItem.finished);
-                }
-            }
-
-            stopBlinking();
-            updateMarkersDisplay(isZoomed2X);
-            renderNumberRouteLine();
-            updateWorkStatusBoard();
-
-            const { remainingQty } = getQuantityStats();
-            setStatusBanner(`원번호 ${removed.tree_id}번 스택 항목 삭제 · 잔여 ${remainingQty.toLocaleString()}주`, "normal");
-            playBeep("cancel");
-        };
-
-        let activeBlinkItem = null;
-        let blinkTimer = null;
-
-        let isWatchingLocation = false;
-        let geoWatchId = null;
-        let currentLocationMarker = null;
-        let currentAccuracyCircle = null;
-        let lastKnownLatLng = null;
-
-        function createCurrentLocationMarkerImage() {
-            const size = 22;
-            const scale = 2;
-            const canvas = document.createElement("canvas");
-            canvas.width = size * scale;
-            canvas.height = size * scale;
-            const ctx = canvas.getContext("2d");
-            ctx.scale(scale, scale);
-
-            const r = size / 2;
-            ctx.fillStyle = "#0f766e";
-            ctx.beginPath();
-            ctx.arc(r, r, r - 2, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 2.5;
-            ctx.stroke();
-
-            ctx.fillStyle = "#ffffff";
-            ctx.beginPath();
-            ctx.arc(r, r, 3.5, 0, Math.PI * 2);
-            ctx.fill();
-
-            return new kakao.maps.MarkerImage(
-                canvas.toDataURL("image/png"),
-                new kakao.maps.Size(size, size),
-                { offset: new kakao.maps.Point(r, r) }
-            );
-        }
-
-        function clearCurrentLocationOverlay() {
-            if (currentLocationMarker) {
-                currentLocationMarker.setMap(null);
-                currentLocationMarker = null;
-            }
-            if (currentAccuracyCircle) {
-                currentAccuracyCircle.setMap(null);
-                currentAccuracyCircle = null;
-            }
-        }
-
-        function updateGpsButtonUI() {
-            const btn = document.getElementById("gps-btn");
-            if (!btn) return;
-            if (isWatchingLocation) {
-                btn.textContent = "현재위치 (ON)";
-                btn.classList.add("gps-active");
-            } else {
-                btn.textContent = "현재위치 (OFF)";
-                btn.classList.remove("gps-active");
-            }
-        }
-
-        function stopCurrentLocationTracking(updateStatus = false) {
-            isWatchingLocation = false;
-            if (geoWatchId !== null && navigator.geolocation) {
-                navigator.geolocation.clearWatch(geoWatchId);
-                geoWatchId = null;
-            }
-            clearCurrentLocationOverlay();
-            updateGpsButtonUI();
-            if (updateStatus) {
-                setStatusBanner("실시간 현재위치 표시가 꺼졌습니다.", "normal");
-            }
-        }
-
-        window.toggleCurrentLocation = function() {
-            if (isWatchingLocation) {
-                stopCurrentLocationTracking(true);
-                return;
-            }
-            if (!navigator.geolocation) {
-                setStatusBanner("이 브라우저는 현재위치(GPS) 기능을 지원하지 않습니다.", "error");
-                return;
-            }
-
-            isWatchingLocation = true;
-            updateGpsButtonUI();
-            setStatusBanner("실시간 현재위치를 찾는 중...", "normal");
-
-            geoWatchId = navigator.geolocation.watchPosition(
-                (position) => {
-                    if (!isWatchingLocation || !map) return;
-                    const lat = position.coords.latitude;
-                    const lng = position.coords.longitude;
-                    const accuracy = Math.max(5, Math.min(position.coords.accuracy || 15, 200));
-                    const pos = new kakao.maps.LatLng(lat, lng);
-                    lastKnownLatLng = pos;
-
-                    if (!currentLocationMarker) {
-                        currentLocationMarker = new kakao.maps.Marker({
-                            position: pos,
-                            image: createCurrentLocationMarkerImage(),
-                            zIndex: 20,
-                            map: map
-                        });
-                    } else {
-                        currentLocationMarker.setPosition(pos);
-                        currentLocationMarker.setMap(map);
-                    }
-
-                    if (!currentAccuracyCircle) {
-                        currentAccuracyCircle = new kakao.maps.Circle({
-                            center: pos,
-                            radius: accuracy,
-                            strokeWeight: 1.5,
-                            strokeColor: "#0f766e",
-                            strokeOpacity: 0.7,
-                            strokeStyle: "solid",
-                            fillColor: "#14b8a6",
-                            fillOpacity: 0.16,
-                            zIndex: 15,
-                            map: map
-                        });
-                    } else {
-                        currentAccuracyCircle.setPosition(pos);
-                        currentAccuracyCircle.setRadius(accuracy);
-                        currentAccuracyCircle.setMap(map);
-                    }
-
-                    if (!activeBlinkItem) {
-                        map.setCenter(pos);
-                    }
-
-                    setStatusBanner(
-                        `현재위치 추적 중 · 위도 ${lat.toFixed(5)}, 경도 ${lng.toFixed(5)} (±${Math.round(accuracy)}m)`,
-                        "normal"
-                    );
-                },
-                (err) => {
-                    let reason = "위치 정보를 가져올 수 없습니다.";
-                    if (err.code === 1) reason = "위치 권한이 차단되었습니다. 브라우저에서 위치 접근을 허용해 주세요.";
-                    else if (err.code === 2) reason = "현재 위치 신호를 잡을 수 없습니다.";
-                    else if (err.code === 3) reason = "위치 조회 시간이 초과되었습니다.";
-                    stopCurrentLocationTracking(false);
-                    setStatusBanner(`현재위치 오류: ${reason}`, "error");
-                },
-                { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
-            );
-        };
-
-        let zoomStartCenter = null;
-        let isZoomed2X = false;
-
-        window.toggleZoom = function() {
-            if (!map) return;
-            const visualCenter = (isWatchingLocation && lastKnownLatLng && !activeBlinkItem)
-                ? lastKnownLatLng
-                : map.getCenter();
-            const mapEl = document.getElementById("map");
-            const zoomBtn = document.getElementById("zoom-btn");
-
-            isZoomed2X = !isZoomed2X;
-
-            if (isZoomed2X) {
-                mapEl.style.setProperty("--map-scale", "2");
-                zoomBtn.textContent = "2배 확대 (ON)";
-                zoomBtn.classList.add("active");
-            } else {
-                mapEl.style.setProperty("--map-scale", "1");
-                zoomBtn.textContent = "2배 확대 (OFF)";
-                zoomBtn.classList.remove("active");
-            }
-
-            updateMarkersDisplay(isZoomed2X);
-
-            setTimeout(() => {
-                map.relayout();
-                map.setCenter(visualCenter);
-                renderNumberRouteLine();
-            }, 300);
-        };
-
-        let targetScreenSize = 20;
-
-        window.changeMarkerSize = function() {
-            const selectEl = document.getElementById("marker-size-select");
-            targetScreenSize = parseInt(selectEl.value, 10);
-            updateMarkersDisplay(isZoomed2X);
-        };
-
-        function updateMarkersDisplay(zoomed2X) {
-            markerList.forEach(item => {
-                const isBlinkingTarget = (activeBlinkItem && normalizeTreeNoKey(activeBlinkItem.no) === normalizeTreeNoKey(item.no));
-                const baseColor = getSpeciesBaseColor(item.species, item.finished);
-                const customBg = (isBlinkingTarget && item._blinkState) ? "#ff9800" : baseColor;
-                const newImage = createNumberMarker(item.no, item.quantity, customBg, zoomed2X);
-                item.marker.setImage(newImage);
-            });
-        }
-
-        function createNumberMarker(num, quantity, bgColor, zoomed2X = false) {
-            const circleSize = zoomed2X ? targetScreenSize / 2 : targetScreenSize;
-            const scale = 2;
-
-            const canvas = document.createElement("canvas");
-            const ctx = canvas.getContext("2d");
-
-            const subText = quantity ? ` (${quantity})` : "";
-            const subFontSize = circleSize * 0.45;
-            ctx.font = `bold ${subFontSize}px 'Malgun Gothic', Arial, sans-serif`;
-            const subTextMetrics = ctx.measureText(subText);
-            const subTextWidth = subText ? subTextMetrics.width + 2 : 0;
-
-            const totalWidth = circleSize + subTextWidth;
-            const totalHeight = circleSize;
-
-            canvas.width = totalWidth * scale;
-            canvas.height = totalHeight * scale;
-
-            ctx.scale(scale, scale);
-            ctx.translate(circleSize / 2, totalHeight / 2);
-
-            const circleRadius = circleSize / 2;
-
-            ctx.fillStyle = bgColor;
-            ctx.beginPath();
-            ctx.arc(0, 0, circleRadius, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 0.8;
-            ctx.stroke();
-
-            ctx.fillStyle = "#ffffff";
-            const fontSize = circleSize * 0.52;
-            ctx.font = `bold ${fontSize}px 'Malgun Gothic', Arial, sans-serif`;
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(String(num), 0, 0.2);
-
-            if (subText) {
-                ctx.font = `bold ${subFontSize}px 'Malgun Gothic', Arial, sans-serif`;
-                ctx.fillStyle = "blue";
-                ctx.textAlign = "left";
-                ctx.textBaseline = "middle";
-                const textStartX = circleRadius + 2;
-                ctx.fillText(subText, textStartX, 0.2);
-            }
-
-            const imageSize = new kakao.maps.Size(totalWidth, totalHeight);
-            const imageOption = {
-                offset: new kakao.maps.Point(circleSize / 2, totalHeight / 2)
+            const item = {
+                no: row.no,
+                quantity: resolvedQty,
+                baseQuantity: row.quantity,
+                species: resolvedSpecies,
+                finished: resolvedFinished,
+                lat: row.lat,
+                lng: row.lng,
+                marker: marker,
+                _blinkState: false
             };
+            markerList.push(item);
 
-            return new kakao.maps.MarkerImage(canvas.toDataURL("image/png"), imageSize, imageOption);
-        }
-
-        function stopBlinking() {
-            if (blinkTimer) {
-                clearInterval(blinkTimer);
-                blinkTimer = null;
-            }
-            if (activeBlinkItem) {
-                activeBlinkItem._blinkState = false;
-                const normalBg = getSpeciesBaseColor(activeBlinkItem.species, activeBlinkItem.finished);
-                const normalImage = createNumberMarker(activeBlinkItem.no, activeBlinkItem.quantity, normalBg, isZoomed2X);
-                activeBlinkItem.marker.setImage(normalImage);
-                activeBlinkItem = null;
-            }
-        }
-
-        function startBlinking(item) {
-            stopBlinking();
-            activeBlinkItem = item;
-            activeBlinkItem._blinkState = false;
-
-            blinkTimer = setInterval(() => {
-                if (!activeBlinkItem) {
-                    stopBlinking();
-                    return;
-                }
-                activeBlinkItem._blinkState = !activeBlinkItem._blinkState;
-                const baseBg = getSpeciesBaseColor(activeBlinkItem.species, activeBlinkItem.finished);
-                const color = activeBlinkItem._blinkState ? "#ff9800" : baseBg;
-                const blinkImage = createNumberMarker(activeBlinkItem.no, activeBlinkItem.quantity, color, isZoomed2X);
-                activeBlinkItem.marker.setImage(blinkImage);
-            }, 400);
-        }
-
-        function populateFormOnly(item) {
-            if (!item) return;
-            const key = normalizeTreeNoKey(item.no);
-            const existingStack = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === key);
-
-            if (existingStack) {
-                enterStackEditMode(existingStack, false);
-                return;
-            }
-
-            exitEditModeOnly(false);
-            document.getElementById('treeId').value = item.no;
-            document.getElementById('species').value = item.species;
-            document.getElementById('quantity').value = item.quantity;
-            document.getElementById('findTreeNo').value = item.no;
-            syncFormByFinishedState(item.finished);
-        }
-
-        function selectMarkerByItem(item) {
-            if (!item || !map) return;
-            map.setCenter(new kakao.maps.LatLng(item.lat, item.lng));
-            setTimeout(() => { map.relayout(); }, 100);
-
-            populateFormOnly(item);
-            startBlinking(item);
-        }
-
-        function syncFormByFinishedState(isFinished) {
-            const sendBtn = document.getElementById('sendBtn');
-            const finishedInput = document.getElementById('finished');
-            const cancelBtn = document.getElementById('cancelEditBtn');
-
-            if (editingTreeId !== null) {
-                sendBtn.innerText = "수정 저장";
-                sendBtn.style.backgroundColor = "#0d47a1";
-                finishedInput.value = isFinished ? "true" : "false";
-                if (cancelBtn) cancelBtn.style.display = "inline-block";
-                return;
-            }
-
-            if (cancelBtn) cancelBtn.style.display = "none";
-
-            if (isFinished) {
-                sendBtn.innerText = "미완료로 변경";
-                sendBtn.style.backgroundColor = "#d32f2f";
-                finishedInput.value = "false";
-            } else {
-                sendBtn.innerText = "스택 저장";
-                sendBtn.style.backgroundColor = "#0d47a1";
-                finishedInput.value = "true";
-            }
-        }
-
-        function getQuantityStats(items = markerList) {
-            let totalQty = 0;
-            let doneQty = 0;
-
-            items.forEach(item => {
-                const qty = parseInt(item.quantity, 10) || 0;
-                totalQty += qty;
-                if (item.finished) doneQty += qty;
+            kakao.maps.event.addListener(marker, "click", () => {
+                selectMarkerByItem(item);
             });
+        });
 
-            const remainingQty = Math.max(0, totalQty - doneQty);
-            return { totalQty, doneQty, remainingQty };
+        if (options.centerMap !== false) {
+            if (hasExplicitCenter && initialCenter) {
+                map.setCenter(initialCenter);
+            } else if (sortedValidRows.length > 0) {
+                map.setCenter(new kakao.maps.LatLng(sortedValidRows[0].lat, sortedValidRows[0].lng));
+            }
         }
 
-        function normalizeRawTreeRows(rawData) {
-            let parsed = rawData;
-            if (typeof parsed === "string") parsed = JSON.parse(parsed);
-            if (!Array.isArray(parsed)) {
-                throw new Error("JSON 최상위 구조가 배열([ ... ]) 형태여야 합니다.");
-            }
-            return parsed.map((r, idx) => ({
-                no: r.no !== undefined ? r.no : (r.tree_id !== undefined ? r.tree_id : (idx + 1)),
-                species: r.species || "-",
-                quantity: parseInt(r.quantity, 10) || 1,
-                finished: r.finished === true || r.finished === "true" || r.finished === 1 || r.finished === "1",
-                lat: parseCoord(r.lat),
-                lng: parseCoord(r.lng)
-            }));
-        }
+        renderNumberRouteLine();
+        updateWorkStatusBoard();
+        renderStackDrawer();
+    }
 
-        function renderMarkersFromRows(rows, options = { addAllToStack: true, centerMap: true }) {
-            if (!map) return;
-
-            stopBlinking();
-            markerList.forEach(m => m.marker.setMap(null));
-            markerList.length = 0;
-
-            const validRows = rows.filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng));
-
-            if (options.addAllToStack) {
-                populateStackFromRows(validRows);
-            }
-
-            const sortedValidRows = [...validRows].sort((a, b) => compareTreeNoAsc(a.no, b.no));
-
-            sortedValidRows.forEach((row) => {
-                const key = normalizeTreeNoKey(row.no);
-                const stackedForNo = [...sendStack].reverse().find(
-                    st => normalizeTreeNoKey(st.tree_id) === key
-                );
-                const resolvedFinished = stackedForNo ? Boolean(stackedForNo.finished) : row.finished;
-                const resolvedQty = stackedForNo && stackedForNo.quantity ? stackedForNo.quantity : row.quantity;
-                const resolvedSpecies = stackedForNo && stackedForNo.species ? stackedForNo.species : row.species;
-
-                const defaultBg = getSpeciesBaseColor(resolvedSpecies, resolvedFinished);
-                const markerImage = createNumberMarker(row.no, resolvedQty, defaultBg, isZoomed2X);
-                const marker = new kakao.maps.Marker({
-                    position: new kakao.maps.LatLng(row.lat, row.lng),
-                    image: markerImage,
-                    map: map
-                });
-
-                const item = {
-                    no: row.no,
-                    quantity: resolvedQty,
-                    baseQuantity: row.quantity,
-                    species: resolvedSpecies,
-                    finished: resolvedFinished,
-                    lat: row.lat,
-                    lng: row.lng,
-                    marker: marker,
-                    _blinkState: false
-                };
-                markerList.push(item);
-
-                kakao.maps.event.addListener(marker, "click", () => {
-                    selectMarkerByItem(item);
-                });
-            });
-
-            if (options.centerMap !== false) {
-                if (hasExplicitCenter && initialCenter) {
-                    map.setCenter(initialCenter);
-                } else if (sortedValidRows.length > 0) {
-                    map.setCenter(new kakao.maps.LatLng(sortedValidRows[0].lat, sortedValidRows[0].lng));
-                }
-            }
-
-            renderNumberRouteLine();
-            updateWorkStatusBoard();
-            renderStackDrawer();
-        }
-
-        function getSavedJsonForScope() {
-            const textarea = document.getElementById("json-source-input");
-            const fromBox = textarea ? textarea.value.trim() : "";
-            if (fromBox) return fromBox;
+    function buildInitialRowsFromStackAndJson(savedJsonText) {
+        let jsonRows = [];
+        if (savedJsonText && savedJsonText.trim()) {
             try {
-                const scoped = (localStorage.getItem(MANUAL_JSON_KEY) || "").trim();
-                if (scoped) return scoped;
-                if (!masterId) {
-                    return (localStorage.getItem(LEGACY_MANUAL_JSON_KEY) || "").trim();
-                }
-                return "";
+                jsonRows = normalizeRawTreeRows(savedJsonText.trim());
             } catch (e) {
-                return "";
+                jsonRows = [];
             }
         }
 
-        function buildInitialRowsFromStackAndJson(savedJsonText) {
-            let jsonRows = [];
-            if (savedJsonText && savedJsonText.trim()) {
-                try {
-                    jsonRows = normalizeRawTreeRows(savedJsonText.trim());
-                } catch (e) {
-                    jsonRows = [];
-                }
+        const jsonByNo = new Map();
+        jsonRows.forEach(r => {
+            const key = normalizeTreeNoKey(r.no);
+            if (key && Number.isFinite(r.lat) && Number.isFinite(r.lng)) {
+                jsonByNo.set(key, r);
             }
+        });
 
-            const fallbackByNo = new Map();
-            collectMasterFallbackLookupMap().forEach((val, key) => {
-                if (Number.isFinite(val.lat) && Number.isFinite(val.lng)) {
-                    fallbackByNo.set(key, val);
+        const stackRows = [];
+        const seenKeys = new Set();
+
+        [...sendStack]
+            .sort((a, b) => compareTreeNoAsc(a.tree_id, b.tree_id))
+            .forEach(st => {
+                const key = normalizeTreeNoKey(st.tree_id);
+                if (!key || seenKeys.has(key)) return;
+                const fallbackJson = jsonByNo.get(key);
+                const stLat = parseCoord(st.lat);
+                const stLng = parseCoord(st.lng);
+                const lat = Number.isFinite(stLat)
+                    ? stLat
+                    : (fallbackJson ? fallbackJson.lat : NaN);
+                const lng = Number.isFinite(stLng)
+                    ? stLng
+                    : (fallbackJson ? fallbackJson.lng : NaN);
+
+                if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                    seenKeys.add(key);
+                    stackRows.push({
+                        no: st.tree_id,
+                        species: st.species || (fallbackJson ? fallbackJson.species : "-"),
+                        quantity: parseInt(st.quantity, 10) || (fallbackJson ? fallbackJson.quantity : 1),
+                        finished: Boolean(st.finished),
+                        lat: lat,
+                        lng: lng
+                    });
                 }
             });
-            jsonRows.forEach(r => {
-                const key = normalizeTreeNoKey(r.no);
-                if (key && Number.isFinite(r.lat) && Number.isFinite(r.lng)) {
-                    fallbackByNo.set(key, r);
-                }
-            });
 
-            const stackRows = [];
-            const seenKeys = new Set();
-            let hydratedAny = false;
+        return { stackRows, jsonRows };
+    }
 
-            [...sendStack]
-                .sort((a, b) => compareTreeNoAsc(a.tree_id, b.tree_id))
-                .forEach(st => {
-                    const key = normalizeTreeNoKey(st.tree_id);
-                    if (!key || seenKeys.has(key)) return;
-                    const fallback = fallbackByNo.get(key);
-                    const stLat = parseCoord(st.lat);
-                    const stLng = parseCoord(st.lng);
-                    const lat = Number.isFinite(stLat) ? stLat : (fallback ? fallback.lat : NaN);
-                    const lng = Number.isFinite(stLng) ? stLng : (fallback ? fallback.lng : NaN);
+    window.applyManualJsonData = function(rawTextOverride = null, silent = false) {
+        const textarea = document.getElementById("json-source-input");
+        const rawText = (typeof rawTextOverride === "string")
+            ? rawTextOverride
+            : (textarea ? textarea.value.trim() : "");
 
-                    if (Number.isFinite(lat) && Number.isFinite(lng)) {
-                        if (!Number.isFinite(stLat) || !Number.isFinite(stLng)) {
-                            st.lat = lat;
-                            st.lng = lng;
-                            hydratedAny = true;
-                        }
-                        if (!st.master_id && masterId) {
-                            st.master_id = masterId;
-                            hydratedAny = true;
-                        }
-                        seenKeys.add(key);
-                        stackRows.push({
-                            no: st.tree_id,
-                            species: st.species || (fallback ? fallback.species : "-"),
-                            quantity: parseInt(st.quantity, 10) || (fallback ? fallback.quantity : 1),
-                            finished: Boolean(st.finished),
-                            lat: lat,
-                            lng: lng
-                        });
-                    }
-                });
-
-            if (hydratedAny) persistSendStack();
-            return { stackRows, jsonRows };
-        }
-
-        function renderStackAndMapNow(shouldCenter = true) {
-            if (!map) return false;
-            map.relayout();
-
-            const jsonText = getSavedJsonForScope();
-            const { stackRows, jsonRows } = buildInitialRowsFromStackAndJson(jsonText);
-
-            if (stackRows.length > 0) {
-                renderMarkersFromRows(stackRows, { addAllToStack: false, centerMap: shouldCenter });
-                renderNumberRouteLine();
-                return { mode: "stack", count: stackRows.length };
+        if (!rawText) {
+            if (!silent) {
+                alert("JSON 형식의 텍스트를 입력해 주세요.");
             }
-
-            if (jsonRows.length > 0) {
-                renderMarkersFromRows(jsonRows, { addAllToStack: true, centerMap: shouldCenter });
-                renderNumberRouteLine();
-                return { mode: "json", count: jsonRows.length };
-            }
-
-            if (shouldCenter) map.setCenter(initialCenter);
-            renderNumberRouteLine();
-            updateWorkStatusBoard();
-            renderStackDrawer();
-            return { mode: "empty", count: sendStack.length };
-        }
-
-        window.applyManualJsonData = function(rawTextOverride = null, silent = false) {
-            const textarea = document.getElementById("json-source-input");
-            const rawText = (typeof rawTextOverride === "string")
-                ? rawTextOverride
-                : (textarea ? textarea.value.trim() : "");
-
-            if (!rawText) {
-                if (!silent) alert("JSON 형식의 텍스트를 입력해 주세요.");
-                return false;
-            }
-
-            try {
-                const rows = normalizeRawTreeRows(rawText);
-                const validRows = rows.filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng));
-                if (!validRows.length) {
-                    throw new Error("유효한 위도(lat), 경도(lng)가 포함된 항목이 없습니다.");
-                }
-                try {
-                    localStorage.setItem(MANUAL_JSON_KEY, rawText);
-                } catch (e) {}
-
-                renderMarkersFromRows(validRows, { addAllToStack: true, centerMap: true });
-
-                if (!silent) {
-                    applyJsonInputVisibility(false, true);
-                    setStatusBanner(
-                        `JSON ${validRows.length}건 마커 및 스택(${sendStack.length}건) 생성 완료`,
-                        "success"
-                    );
-                    playBeep("info");
-                    alert(`마커 ${validRows.length}개가 생성되고 스택 목록(${sendStack.length}건)에 추가되었습니다.`);
-                }
-                return true;
-            } catch (err) {
-                if (!silent) {
-                    setStatusBanner(`JSON 파싱 오류: ${err.message}`, "error");
-                    playBeep("error");
-                    alert(`JSON 형식을 확인해 주세요.\n${err.message}`);
-                }
-                return false;
-            }
-        };
-
-        window.clearManualJsonInput = function() {
-            const textarea = document.getElementById("json-source-input");
-            if (textarea) textarea.value = "";
-            try {
-                localStorage.removeItem(MANUAL_JSON_KEY);
-            } catch (e) {}
-            setStatusBanner("입력한 JSON 텍스트를 비웠습니다.", "normal");
-        };
-
-        function applyPostStackState(record, wasEdit = false) {
-            const actionLabel = wasEdit ? "수정 저장" : (record.finished ? "작업완료" : "미완료");
-
-            const target = markerList.find(item => normalizeTreeNoKey(item.no) === normalizeTreeNoKey(record.tree_id));
-            if (target) {
-                target.finished = record.finished;
-                target.quantity = record.quantity;
-            }
-
-            exitEditModeOnly(false);
-
-            if (normalizeTreeNoKey(document.getElementById('treeId').value) === normalizeTreeNoKey(record.tree_id)) {
-                document.getElementById('quantity').value = record.quantity;
-                syncFormByFinishedState(record.finished);
-            }
-
-            stopBlinking();
-            updateMarkersDisplay(isZoomed2X);
-            renderNumberRouteLine();
-            updateWorkStatusBoard();
-
-            const { totalQty, remainingQty } = getQuantityStats();
-            const isAllFinished = totalQty > 0 && remainingQty === 0;
-            const stackSuffix = ` · 스택 ${sendStack.length}건`;
-
-            if (isAllFinished) {
-                setStatusBanner(`원번호 ${record.tree_id}번 ${actionLabel} · 모든 작업이 끝났습니다! (잔여 0주)${stackSuffix}`, 'all-done');
-                playAllDoneNotification();
-            } else {
-                setStatusBanner(`원번호 ${record.tree_id}번 ${actionLabel} · 잔여 ${remainingQty.toLocaleString()}주${stackSuffix}`, 'success');
-                playBeep(record.finished ? 'success' : 'cancel');
-            }
-        }
-
-        window.pushToStack = function(overrideOptions = null) {
-            const treeId = overrideOptions && overrideOptions.treeId !== undefined
-                ? String(overrideOptions.treeId)
-                : document.getElementById('treeId').value;
-            const targetItem = markerList.find(item => normalizeTreeNoKey(item.no) === normalizeTreeNoKey(treeId));
-
-            const species = overrideOptions && overrideOptions.species !== undefined
-                ? overrideOptions.species
-                : (document.getElementById('species').value || (targetItem ? targetItem.species : '-'));
-
-            const rawQty = overrideOptions && overrideOptions.quantity !== undefined
-                ? overrideOptions.quantity
-                : (document.getElementById('quantity').value || (targetItem ? targetItem.quantity : 1));
-
-            const isEditingTarget = editingTreeId !== null && normalizeTreeNoKey(editingTreeId) === normalizeTreeNoKey(treeId);
-            const finishedVal = overrideOptions && overrideOptions.finished !== undefined
-                ? Boolean(overrideOptions.finished)
-                : (isEditingTarget
-                    ? Boolean(targetItem ? targetItem.finished : (document.getElementById('finished').value === "true"))
-                    : (document.getElementById('finished').value === "true"));
-
-            if (!treeId) {
-                alert('원번호 마커를 선택하거나 원번호 찾기로 수목을 먼저 지정해 주세요.');
-                return;
-            }
-
-            const parsedQty = rawQty ? parseInt(rawQty, 10) : 1;
-
-            lastStackRecord = {
-                master_id: masterId,
-                tree_id: treeId,
-                species: species,
-                quantity: parsedQty,
-                finished: finishedVal,
-                lat: targetItem ? targetItem.lat : null,
-                lng: targetItem ? targetItem.lng : null
-            };
-
-            upsertSendStackItem(lastStackRecord);
-            applyPostStackState(lastStackRecord, isEditingTarget);
-        };
-
-        let audioCtx = null;
-        let isMuted = false;
-        let statusHighlightTimer = null;
-
-        function ensureAudioContext() {
-            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-            if (!AudioContextClass) return null;
-            if (!audioCtx) audioCtx = new AudioContextClass();
-            if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-            return audioCtx;
-        }
-
-        function playTone(freq, startOffsetSec, durationSec, type = 'sine', gainPeak = 0.25) {
-            const ctx = ensureAudioContext();
-            if (!ctx) return;
-
-            const now = ctx.currentTime + startOffsetSec;
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-
-            osc.type = type;
-            osc.frequency.setValueAtTime(freq, now);
-
-            gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
-
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-
-            osc.start(now);
-            osc.stop(now + durationSec + 0.02);
-        }
-
-        function playBeep(mode = 'success') {
-            if (isMuted) return;
-            try {
-                if (mode === 'success') {
-                    playTone(880, 0, 0.11, 'sine', 0.25);
-                    playTone(1174.66, 0.13, 0.15, 'sine', 0.25);
-                } else if (mode === 'cancel') {
-                    playTone(392.00, 0.00, 0.09, 'sawtooth', 0.22);
-                    playTone(329.63, 0.11, 0.09, 'sawtooth', 0.22);
-                    playTone(261.63, 0.22, 0.16, 'sawtooth', 0.24);
-                } else if (mode === 'error') {
-                    playTone(220, 0, 0.25, 'sawtooth', 0.22);
-                } else {
-                    playTone(784, 0, 0.12, 'sine', 0.22);
-                }
-            } catch (e) {
-                console.error("비프음 재생 오류:", e);
-            }
-        }
-
-        function playAllDoneNotification() {
-            if (isMuted) return;
-            try {
-                playTone(523.25, 0.00, 0.12, 'triangle', 0.3);
-                playTone(659.25, 0.13, 0.12, 'triangle', 0.3);
-                playTone(783.99, 0.26, 0.12, 'triangle', 0.32);
-                playTone(1046.50, 0.40, 0.32, 'sine', 0.35);
-            } catch (e) {
-                console.error("전체 완료 팡파레 오류:", e);
-            }
-
-            if ('speechSynthesis' in window) {
-                try {
-                    window.speechSynthesis.cancel();
-                    const utter = new SpeechSynthesisUtterance("모든 작업이 끝났습니다");
-                    utter.lang = 'ko-KR';
-                    utter.rate = 1.05;
-                    utter.volume = 1.0;
-
-                    if (recognition && isVoiceEnabled) {
-                        isSpeakingNow = true;
-                        try { recognition.stop(); } catch (e) {}
-                    }
-
-                    utter.onend = () => {
-                        isSpeakingNow = false;
-                        if (recognition && isVoiceEnabled) scheduleRecognitionRestart(200);
-                    };
-                    utter.onerror = () => {
-                        isSpeakingNow = false;
-                        if (recognition && isVoiceEnabled) scheduleRecognitionRestart(200);
-                    };
-
-                    setTimeout(() => {
-                        window.speechSynthesis.speak(utter);
-                    }, 350);
-                } catch (e) {
-                    isSpeakingNow = false;
-                }
-            }
-        }
-
-        function updateMuteButtonUI() {
-            const btn = document.getElementById('mute-btn');
-            if (!btn) return;
-            if (isMuted) {
-                btn.textContent = "🔇 음소거";
-                btn.classList.add("muted");
-            } else {
-                btn.textContent = "🔊 알림 ON";
-                btn.classList.remove("muted");
-            }
-        }
-
-        window.toggleMuteAlert = function() {
-            isMuted = !isMuted;
-            updateMuteButtonUI();
-            if (isMuted && 'speechSynthesis' in window) {
-                try { window.speechSynthesis.cancel(); } catch (e) {}
-            }
-            if (!isMuted) {
-                ensureAudioContext();
-                playBeep('info');
-                setStatusBanner("알림 소리 켜짐", 'normal');
-            } else {
-                setStatusBanner("알림 음소거 상태 (화면 알림만 표시)", 'normal');
-            }
-        };
-
-        function setStatusBanner(msg, styleType = 'normal') {
-            const bar = document.getElementById('voice-status-bar');
-            const textEl = document.getElementById('voice-status-text');
-            if (!bar || !textEl) return;
-
-            bar.style.display = 'block';
-            textEl.textContent = msg;
-
-            bar.classList.remove('alert-success', 'alert-all-done', 'alert-error');
-            if (styleType === 'success') bar.classList.add('alert-success');
-            else if (styleType === 'all-done') bar.classList.add('alert-all-done');
-            else if (styleType === 'error') bar.classList.add('alert-error');
-
-            if (statusHighlightTimer) clearTimeout(statusHighlightTimer);
-            if (styleType !== 'normal') {
-                statusHighlightTimer = setTimeout(() => {
-                    bar.classList.remove('alert-success', 'alert-all-done', 'alert-error');
-                }, 4000);
-            }
-        }
-
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        let recognition = null;
-        let isVoiceEnabled = false;
-        let isRecognizing = false;
-        let isSpeakingNow = false;
-        let restartTimer = null;
-        let lastCommandTime = 0;
-        let lastHandledKey = "";
-
-        function convertKoreanNumberToken(token) {
-            if (!token) return "";
-            if (/^\d+$/.test(token)) return String(parseInt(token, 10));
-
-            const digitMap = {
-                "영": 0, "공": 0, "일": 1, "이": 2, "삼": 3, "사": 4,
-                "오": 5, "육": 6, "칠": 7, "팔": 8, "구": 9
-            };
-
-            let total = 0;
-            let current = 0;
-            let hasNumber = false;
-
-            for (let i = 0; i < token.length; i++) {
-                const ch = token[i];
-                if (Object.prototype.hasOwnProperty.call(digitMap, ch)) {
-                    current = digitMap[ch];
-                    hasNumber = true;
-                } else if (ch === "십") {
-                    total += (current || 1) * 10;
-                    current = 0;
-                    hasNumber = true;
-                } else if (ch === "백") {
-                    total += (current || 1) * 100;
-                    current = 0;
-                    hasNumber = true;
-                }
-            }
-
-            if (!hasNumber) return "";
-            return String(total + current);
-        }
-
-        function normalizeKoreanSpeech(raw) {
-            let s = (raw || "").trim().replace(/\s+/g, "");
-            s = s.replace(/([영공일이삼사오육칠팔구십백]+)번/g, (_, numPart) => {
-                const converted = convertKoreanNumberToken(numPart);
-                return converted ? `${converted}번` : `${numPart}번`;
-            });
-            return s;
-        }
-
-        function shouldSkipDuplicate(commandKey, windowMs = 1800) {
-            const now = Date.now();
-            if (commandKey === lastHandledKey && (now - lastCommandTime) < windowMs) {
-                return true;
-            }
-            lastHandledKey = commandKey;
-            lastCommandTime = now;
             return false;
         }
 
-        function directStackByNumber(rawNo, finishedState, rawTranscript) {
-            const targetNo = String(parseInt(rawNo, 10));
-            const found = markerList.find(item => normalizeTreeNoKey(item.no) === targetNo);
-            const actionName = finishedState ? "완료" : "미완료";
-
-            if (!found) {
-                setStatusBanner(`"${rawTranscript}" 인식 → 원번호 ${targetNo}번 마커를 찾을 수 없습니다.`, 'error');
-                playBeep('error');
-                return;
+        try {
+            const rows = normalizeRawTreeRows(rawText);
+            const validRows = rows.filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng));
+            if (!validRows.length) {
+                throw new Error("유효한 위도(lat), 경도(lng)가 포함된 항목이 없습니다.");
             }
 
-            document.getElementById('treeId').value = found.no;
-            document.getElementById('species').value = found.species;
-            document.getElementById('quantity').value = found.quantity;
-            document.getElementById('finished').value = finishedState ? "true" : "false";
-            setStatusBanner(`"${rawTranscript}" 인식 → 원번호 ${found.no}번 ${actionName} 스택 반영 중...`, 'normal');
-
-            pushToStack({
-                treeId: found.no,
-                species: found.species,
-                quantity: found.quantity,
-                finished: finishedState
-            });
-        }
-
-        function handleVoiceCommand(transcript) {
-            const normalized = normalizeKoreanSpeech(transcript);
-
-            const findMatch = normalized.match(/(\d+)\s*번?\s*찾기/);
-            if (findMatch && findMatch[1]) {
-                const targetNo = String(parseInt(findMatch[1], 10));
-                if (shouldSkipDuplicate(`find:${targetNo}`)) return;
-                const inputEl = document.getElementById("findTreeNo");
-                if (inputEl) inputEl.value = targetNo;
-                locateTreeByNumber(targetNo, `음성 "${transcript}"`);
-                return;
-            }
-
-            const directCompleteMatch = normalized.match(/(\d+)\s*번?\s*(?:작업완료|완료)/);
-            if (directCompleteMatch && directCompleteMatch[1]) {
-                const targetNo = String(parseInt(directCompleteMatch[1], 10));
-                if (shouldSkipDuplicate(`state:${targetNo}:done`)) return;
-                directStackByNumber(targetNo, true, transcript);
-                return;
-            }
-
-            const directCancelMatch = normalized.match(/(\d+)\s*번?\s*(?:작업취소|미완료|취소)/);
-            if (directCancelMatch && directCancelMatch[1]) {
-                const targetNo = String(parseInt(directCancelMatch[1], 10));
-                if (shouldSkipDuplicate(`state:${targetNo}:cancel`)) return;
-                directStackByNumber(targetNo, false, transcript);
-                return;
-            }
-
-            if (/(?:^|[^가-힣])(?:작업완료|완료)(?:$|[^가-힣])/.test(normalized)) {
-                const currentTreeId = document.getElementById('treeId').value;
-                if (shouldSkipDuplicate(`state:${currentTreeId || 'none'}:done`)) return;
-                if (!currentTreeId) {
-                    setStatusBanner(`"${transcript}" 인식 → 원번호를 함께 말하거나 먼저 선택해 주세요 (예: "14번 완료")`, 'normal');
-                    return;
-                }
-                document.getElementById('finished').value = "true";
-                setStatusBanner(`"${transcript}" 인식 → 원번호 ${currentTreeId}번 완료 스택 저장 중...`, 'normal');
-                pushToStack({ finished: true });
-                return;
-            }
-
-            if (/(?:^|[^가-힣])(?:작업취소|미완료|취소)(?:$|[^가-힣])/.test(normalized)) {
-                const currentTreeId = document.getElementById('treeId').value;
-                if (shouldSkipDuplicate(`state:${currentTreeId || 'none'}:cancel`)) return;
-                if (!currentTreeId) {
-                    setStatusBanner(`"${transcript}" 인식 → 원번호를 함께 말하거나 먼저 선택해 주세요`, 'normal');
-                    return;
-                }
-                document.getElementById('finished').value = "false";
-                setStatusBanner(`"${transcript}" 인식 → 원번호 ${currentTreeId}번 미완료 스택 저장 중...`, 'normal');
-                pushToStack({ finished: false });
-                return;
-            }
-
-            if (normalized.includes("남은주수") || normalized.includes("몇주남았")) {
-                if (shouldSkipDuplicate("remain-qty")) return;
-                const { remainingQty } = getQuantityStats();
-                setStatusBanner(`잔여 ${remainingQty.toLocaleString()}주`, 'success');
-                playBeep('info');
-                return;
-            }
-
-            if (normalized.includes("깜빡임끄기") || normalized.includes("선택취소")) {
-                if (shouldSkipDuplicate("stop-blink")) return;
-                stopBlinking();
-                setStatusBanner(`"${transcript}" 인식 → 마커 깜빡임 중지`, 'normal');
-                return;
-            }
-
-            const numMatch = normalized.match(/(\d+)\s*번(?:\s*(?:시작|작업시작|클릭|선택))?/);
-            if (numMatch && numMatch[1]) {
-                const targetNo = String(parseInt(numMatch[1], 10));
-                if (shouldSkipDuplicate(`select:${targetNo}`)) return;
-
-                const found = markerList.find(item => normalizeTreeNoKey(item.no) === targetNo);
-                if (found) {
-                    selectMarkerByItem(found);
-                    const stackedItem = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === targetNo);
-                    const nextActionText = stackedItem
-                        ? `스택 등록(${stackedItem.finished ? "완료" : "미완료"}) → [수정 저장] 또는 [수정 취소]`
-                        : "미등록 → [스택 저장] 가능";
-                    setStatusBanner(`"${transcript}" 인식 → 원번호 ${found.no}번 선택 (${nextActionText})`, 'success');
-                    playBeep('info');
-                } else {
-                    setStatusBanner(`"${transcript}" 인식 → 원번호 ${targetNo}번 마커를 찾을 수 없습니다.`, 'error');
-                    playBeep('error');
-                }
-                return;
-            }
-
-            setStatusBanner(`인식됨: "${transcript}" (명령: "3번 찾기", "15번 시작", "완료", "14번 완료", "14번 취소")`, 'normal');
-        }
-
-        function safeStartRecognition() {
-            if (!recognition || !isVoiceEnabled || isRecognizing || isSpeakingNow) return;
             try {
-                recognition.start();
-            } catch (e) {
-                if (e && e.name === 'InvalidStateError') {
-                    isRecognizing = true;
-                } else {
-                    console.error("음성 인식 시작 실패:", e);
+                localStorage.setItem(MANUAL_JSON_KEY, rawText);
+            } catch (e) {}
+
+            renderMarkersFromRows(validRows, { addAllToStack: true, centerMap: true });
+
+            if (!silent) {
+                applyJsonInputVisibility(false, true);
+                setStatusBanner(
+                    `JSON ${validRows.length}건 마커 및 스택(${sendStack.length}건) 생성 완료`,
+                    "success"
+                );
+                playBeep("info");
+                alert(`마커 ${validRows.length}개가 생성되고 스택 목록(${sendStack.length}건)에 추가되었습니다.`);
+            }
+            return true;
+        } catch (err) {
+            if (!silent) {
+                setStatusBanner(`JSON 파싱 오류: ${err.message}`, "error");
+                playBeep("error");
+                alert(`JSON 형식을 확인해 주세요.\n${err.message}`);
+            }
+            return false;
+        }
+    };
+
+    window.clearManualJsonInput = function() {
+        const textarea = document.getElementById("json-source-input");
+        if (textarea) textarea.value = "";
+        try {
+            localStorage.removeItem(MANUAL_JSON_KEY);
+        } catch (e) {}
+        setStatusBanner("입력한 JSON 텍스트를 비웠습니다.", "normal");
+    };
+
+    function applyPostStackState(record, wasEdit = false) {
+        const actionLabel = wasEdit ? "수정 저장" : (record.finished ? "작업완료" : "미완료");
+
+        const target = markerList.find(item => normalizeTreeNoKey(item.no) === normalizeTreeNoKey(record.tree_id));
+        if (target) {
+            target.finished = record.finished;
+            target.quantity = record.quantity;
+        }
+
+        exitEditModeOnly(false);
+
+        if (normalizeTreeNoKey(document.getElementById('treeId').value) === normalizeTreeNoKey(record.tree_id)) {
+            document.getElementById('quantity').value = record.quantity;
+            syncFormByFinishedState(record.finished);
+        }
+
+        stopBlinking();
+        updateMarkersDisplay(isZoomed2X);
+        renderNumberRouteLine();
+        updateWorkStatusBoard();
+
+        const { totalQty, remainingQty } = getQuantityStats();
+        const isAllFinished = totalQty > 0 && remainingQty === 0;
+        const stackSuffix = ` · 스택 ${sendStack.length}건`;
+
+        if (isAllFinished) {
+            setStatusBanner(`원번호 ${record.tree_id}번 ${actionLabel} · 모든 작업이 끝났습니다! (잔여 0주)${stackSuffix}`, 'all-done');
+            playAllDoneNotification();
+        } else {
+            setStatusBanner(`원번호 ${record.tree_id}번 ${actionLabel} · 잔여 ${remainingQty.toLocaleString()}주${stackSuffix}`, 'success');
+            playBeep(record.finished ? 'success' : 'cancel');
+        }
+    }
+
+    window.pushToStack = function(overrideOptions = null) {
+        const treeId = overrideOptions && overrideOptions.treeId !== undefined
+            ? String(overrideOptions.treeId)
+            : document.getElementById('treeId').value;
+        const targetItem = markerList.find(item => normalizeTreeNoKey(item.no) === normalizeTreeNoKey(treeId));
+
+        const species = overrideOptions && overrideOptions.species !== undefined
+            ? overrideOptions.species
+            : (document.getElementById('species').value || (targetItem ? targetItem.species : '-'));
+
+        const rawQty = overrideOptions && overrideOptions.quantity !== undefined
+            ? overrideOptions.quantity
+            : (document.getElementById('quantity').value || (targetItem ? targetItem.quantity : 1));
+
+        const isEditingTarget = editingTreeId !== null && normalizeTreeNoKey(editingTreeId) === normalizeTreeNoKey(treeId);
+        const finishedVal = overrideOptions && overrideOptions.finished !== undefined
+            ? Boolean(overrideOptions.finished)
+            : (isEditingTarget
+                ? Boolean(targetItem ? targetItem.finished : (document.getElementById('finished').value === "true"))
+                : (document.getElementById('finished').value === "true"));
+
+        if (!treeId) {
+            alert('원번호 마커를 선택하거나 원번호 찾기로 수목을 먼저 지정해 주세요.');
+            return;
+        }
+
+        const parsedQty = rawQty ? parseInt(rawQty, 10) : 1;
+
+        lastStackRecord = {
+            tree_id: treeId,
+            species: species,
+            quantity: parsedQty,
+            finished: finishedVal,
+            lat: targetItem ? targetItem.lat : null,
+            lng: targetItem ? targetItem.lng : null
+        };
+
+        upsertSendStackItem(lastStackRecord);
+        applyPostStackState(lastStackRecord, isEditingTarget);
+    };
+
+    // -------------------------------------------------------------
+    // Web Audio 비프음, 전체 완료 안내 및 STT 음성 명령 제어
+    // -------------------------------------------------------------
+    let audioCtx = null;
+    let isMuted = false;
+    let statusHighlightTimer = null;
+
+    function ensureAudioContext() {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        if (!audioCtx) {
+            audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+    }
+
+    function playTone(freq, startOffsetSec, durationSec, type = 'sine', gainPeak = 0.25) {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime + startOffsetSec;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + durationSec + 0.02);
+    }
+
+    function playBeep(mode = 'success') {
+        if (isMuted) return;
+        try {
+            if (mode === 'success') {
+                playTone(880, 0, 0.11, 'sine', 0.25);
+                playTone(1174.66, 0.13, 0.15, 'sine', 0.25);
+            } else if (mode === 'cancel') {
+                playTone(392.00, 0.00, 0.09, 'sawtooth', 0.22);
+                playTone(329.63, 0.11, 0.09, 'sawtooth', 0.22);
+                playTone(261.63, 0.22, 0.16, 'sawtooth', 0.24);
+            } else if (mode === 'error') {
+                playTone(220, 0, 0.25, 'sawtooth', 0.22);
+            } else {
+                playTone(784, 0, 0.12, 'sine', 0.22);
+            }
+        } catch (e) {
+            console.error("비프음 재생 오류:", e);
+        }
+    }
+
+    function playAllDoneNotification() {
+        if (isMuted) return;
+
+        try {
+            playTone(523.25, 0.00, 0.12, 'triangle', 0.3);
+            playTone(659.25, 0.13, 0.12, 'triangle', 0.3);
+            playTone(783.99, 0.26, 0.12, 'triangle', 0.32);
+            playTone(1046.50, 0.40, 0.32, 'sine', 0.35);
+        } catch (e) {
+            console.error("전체 완료 팡파레 오류:", e);
+        }
+
+        if ('speechSynthesis' in window) {
+            try {
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance("모든 작업이 끝났습니다");
+                utter.lang = 'ko-KR';
+                utter.rate = 1.05;
+                utter.volume = 1.0;
+
+                if (recognition && isVoiceEnabled) {
+                    isSpeakingNow = true;
+                    try { recognition.stop(); } catch (e) {}
                 }
+
+                utter.onend = () => {
+                    isSpeakingNow = false;
+                    if (recognition && isVoiceEnabled) {
+                        scheduleRecognitionRestart(200);
+                    }
+                };
+                utter.onerror = () => {
+                    isSpeakingNow = false;
+                    if (recognition && isVoiceEnabled) {
+                        scheduleRecognitionRestart(200);
+                    }
+                };
+
+                setTimeout(() => {
+                    window.speechSynthesis.speak(utter);
+                }, 350);
+            } catch (e) {
+                isSpeakingNow = false;
+            }
+        }
+    }
+
+    function updateMuteButtonUI() {
+        const btn = document.getElementById('mute-btn');
+        if (!btn) return;
+        if (isMuted) {
+            btn.textContent = "🔇 음소거";
+            btn.classList.add("muted");
+        } else {
+            btn.textContent = "🔊 알림 ON";
+            btn.classList.remove("muted");
+        }
+    }
+
+    window.toggleMuteAlert = function() {
+        isMuted = !isMuted;
+        updateMuteButtonUI();
+        if (isMuted && 'speechSynthesis' in window) {
+            try { window.speechSynthesis.cancel(); } catch (e) {}
+        }
+        if (!isMuted) {
+            ensureAudioContext();
+            playBeep('info');
+            setStatusBanner("알림 소리 켜짐", 'normal');
+        } else {
+            setStatusBanner("알림 음소거 상태 (화면 알림만 표시)", 'normal');
+        }
+    };
+
+    function setStatusBanner(msg, styleType = 'normal') {
+        const bar = document.getElementById('voice-status-bar');
+        const textEl = document.getElementById('voice-status-text');
+        if (!bar || !textEl) return;
+
+        bar.style.display = 'block';
+        textEl.textContent = msg;
+
+        bar.classList.remove('alert-success', 'alert-all-done', 'alert-error');
+        if (styleType === 'success') {
+            bar.classList.add('alert-success');
+        } else if (styleType === 'all-done') {
+            bar.classList.add('alert-all-done');
+        } else if (styleType === 'error') {
+            bar.classList.add('alert-error');
+        }
+
+        if (statusHighlightTimer) {
+            clearTimeout(statusHighlightTimer);
+        }
+        if (styleType !== 'normal') {
+            statusHighlightTimer = setTimeout(() => {
+                bar.classList.remove('alert-success', 'alert-all-done', 'alert-error');
+            }, 4000);
+        }
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isVoiceEnabled = false;
+    let isRecognizing = false;
+    let isSpeakingNow = false;
+    let restartTimer = null;
+    let lastCommandTime = 0;
+    let lastHandledKey = "";
+
+    function convertKoreanNumberToken(token) {
+        if (!token) return "";
+        if (/^\d+$/.test(token)) return String(parseInt(token, 10));
+
+        const digitMap = {
+            "영": 0, "공": 0, "일": 1, "이": 2, "삼": 3, "사": 4,
+            "오": 5, "육": 6, "칠": 7, "팔": 8, "구": 9
+        };
+
+        let total = 0;
+        let current = 0;
+        let hasNumber = false;
+
+        for (let i = 0; i < token.length; i++) {
+            const ch = token[i];
+            if (Object.prototype.hasOwnProperty.call(digitMap, ch)) {
+                current = digitMap[ch];
+                hasNumber = true;
+            } else if (ch === "십") {
+                total += (current || 1) * 10;
+                current = 0;
+                hasNumber = true;
+            } else if (ch === "백") {
+                total += (current || 1) * 100;
+                current = 0;
+                hasNumber = true;
             }
         }
 
-        function scheduleRecognitionRestart(delayMs = 250) {
+        if (!hasNumber) return "";
+        return String(total + current);
+    }
+
+    function normalizeKoreanSpeech(raw) {
+        let s = (raw || "").trim().replace(/\s+/g, "");
+        s = s.replace(/([영공일이삼사오육칠팔구십백]+)번/g, (_, numPart) => {
+            const converted = convertKoreanNumberToken(numPart);
+            return converted ? `${converted}번` : `${numPart}번`;
+        });
+        return s;
+    }
+
+    function shouldSkipDuplicate(commandKey, windowMs = 1800) {
+        const now = Date.now();
+        if (commandKey === lastHandledKey && (now - lastCommandTime) < windowMs) {
+            return true;
+        }
+        lastHandledKey = commandKey;
+        lastCommandTime = now;
+        return false;
+    }
+
+    function directStackByNumber(rawNo, finishedState, rawTranscript) {
+        const targetNo = String(parseInt(rawNo, 10));
+        const found = markerList.find(item => normalizeTreeNoKey(item.no) === targetNo);
+        const actionName = finishedState ? "완료" : "미완료";
+
+        if (!found) {
+            setStatusBanner(`"${rawTranscript}" 인식 → 원번호 ${targetNo}번 마커를 찾을 수 없습니다.`, 'error');
+            playBeep('error');
+            return;
+        }
+
+        document.getElementById('treeId').value = found.no;
+        document.getElementById('species').value = found.species;
+        document.getElementById('quantity').value = found.quantity;
+        document.getElementById('finished').value = finishedState ? "true" : "false";
+        setStatusBanner(`"${rawTranscript}" 인식 → 원번호 ${found.no}번 ${actionName} 스택 반영 중...`, 'normal');
+
+        pushToStack({
+            treeId: found.no,
+            species: found.species,
+            quantity: found.quantity,
+            finished: finishedState
+        });
+    }
+
+    function handleVoiceCommand(transcript) {
+        const normalized = normalizeKoreanSpeech(transcript);
+
+        const findMatch = normalized.match(/(\d+)\s*번?\s*찾기/);
+        if (findMatch && findMatch[1]) {
+            const targetNo = String(parseInt(findMatch[1], 10));
+            if (shouldSkipDuplicate(`find:${targetNo}`)) return;
+            const inputEl = document.getElementById("findTreeNo");
+            if (inputEl) inputEl.value = targetNo;
+            locateTreeByNumber(targetNo, `음성 "${transcript}"`);
+            return;
+        }
+
+        const directCompleteMatch = normalized.match(/(\d+)\s*번?\s*(?:작업완료|완료)/);
+        if (directCompleteMatch && directCompleteMatch[1]) {
+            const targetNo = String(parseInt(directCompleteMatch[1], 10));
+            if (shouldSkipDuplicate(`state:${targetNo}:done`)) return;
+            directStackByNumber(targetNo, true, transcript);
+            return;
+        }
+
+        const directCancelMatch = normalized.match(/(\d+)\s*번?\s*(?:작업취소|미완료|취소)/);
+        if (directCancelMatch && directCancelMatch[1]) {
+            const targetNo = String(parseInt(directCancelMatch[1], 10));
+            if (shouldSkipDuplicate(`state:${targetNo}:cancel`)) return;
+            directStackByNumber(targetNo, false, transcript);
+            return;
+        }
+
+        if (/(?:^|[^가-힣])(?:작업완료|완료)(?:$|[^가-힣])/.test(normalized)) {
+            const currentTreeId = document.getElementById('treeId').value;
+            if (shouldSkipDuplicate(`state:${currentTreeId || 'none'}:done`)) return;
+            if (!currentTreeId) {
+                setStatusBanner(`"${transcript}" 인식 → 원번호를 함께 말하거나 먼저 선택해 주세요 (예: "14번 완료")`, 'normal');
+                return;
+            }
+            document.getElementById('finished').value = "true";
+            setStatusBanner(`"${transcript}" 인식 → 원번호 ${currentTreeId}번 완료 스택 저장 중...`, 'normal');
+            pushToStack({ finished: true });
+            return;
+        }
+
+        if (/(?:^|[^가-힣])(?:작업취소|미완료|취소)(?:$|[^가-힣])/.test(normalized)) {
+            const currentTreeId = document.getElementById('treeId').value;
+            if (shouldSkipDuplicate(`state:${currentTreeId || 'none'}:cancel`)) return;
+            if (!currentTreeId) {
+                setStatusBanner(`"${transcript}" 인식 → 원번호를 함께 말하거나 먼저 선택해 주세요`, 'normal');
+                return;
+            }
+            document.getElementById('finished').value = "false";
+            setStatusBanner(`"${transcript}" 인식 → 원번호 ${currentTreeId}번 미완료 스택 저장 중...`, 'normal');
+            pushToStack({ finished: false });
+            return;
+        }
+
+        if (normalized.includes("남은주수") || normalized.includes("몇주남았")) {
+            if (shouldSkipDuplicate("remain-qty")) return;
+            const { remainingQty } = getQuantityStats();
+            setStatusBanner(`잔여 ${remainingQty.toLocaleString()}주`, 'success');
+            playBeep('info');
+            return;
+        }
+
+        if (normalized.includes("깜빡임끄기") || normalized.includes("선택취소")) {
+            if (shouldSkipDuplicate("stop-blink")) return;
+            stopBlinking();
+            setStatusBanner(`"${transcript}" 인식 → 마커 깜빡임 중지`, 'normal');
+            return;
+        }
+
+        const numMatch = normalized.match(/(\d+)\s*번(?:\s*(?:시작|작업시작|클릭|선택))?/);
+        if (numMatch && numMatch[1]) {
+            const targetNo = String(parseInt(numMatch[1], 10));
+            if (shouldSkipDuplicate(`select:${targetNo}`)) return;
+
+            const found = markerList.find(item => normalizeTreeNoKey(item.no) === targetNo);
+            if (found) {
+                selectMarkerByItem(found);
+                const stackedItem = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === targetNo);
+                const nextActionText = stackedItem
+                    ? `스택 등록(${stackedItem.finished ? "완료" : "미완료"}) → [수정 저장] 또는 [수정 취소]`
+                    : "미등록 → [스택 저장] 가능";
+                setStatusBanner(`"${transcript}" 인식 → 원번호 ${found.no}번 선택 (${nextActionText})`, 'success');
+                playBeep('info');
+            } else {
+                setStatusBanner(`"${transcript}" 인식 → 원번호 ${targetNo}번 마커를 찾을 수 없습니다.`, 'error');
+                playBeep('error');
+            }
+            return;
+        }
+
+        setStatusBanner(`인식됨: "${transcript}" (명령: "3번 찾기", "15번 시작", "완료", "14번 완료", "14번 취소")`, 'normal');
+    }
+
+    function safeStartRecognition() {
+        if (!recognition || !isVoiceEnabled || isRecognizing || isSpeakingNow) return;
+        try {
+            recognition.start();
+        } catch (e) {
+            if (e && e.name === 'InvalidStateError') {
+                isRecognizing = true;
+            } else {
+                console.error("음성 인식 시작 실패:", e);
+            }
+        }
+    }
+
+    function scheduleRecognitionRestart(delayMs = 250) {
+        if (restartTimer) {
+            clearTimeout(restartTimer);
+            restartTimer = null;
+        }
+        if (!isVoiceEnabled || isRecognizing || isSpeakingNow) return;
+        restartTimer = setTimeout(() => {
+            safeStartRecognition();
+        }, delayMs);
+    }
+
+    function initSpeechRecognition() {
+        if (!SpeechRecognition) return null;
+        const rec = new SpeechRecognition();
+        rec.lang = 'ko-KR';
+        rec.continuous = true;
+        rec.interimResults = true;
+
+        rec.onstart = () => {
+            isRecognizing = true;
+        };
+
+        rec.onresult = (event) => {
+            if (isSpeakingNow) return;
+            let latestTranscript = "";
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                latestTranscript = event.results[i][0].transcript;
+                if (event.results[i].isFinal) {
+                    handleVoiceCommand(latestTranscript);
+                } else {
+                    setStatusBanner(`듣는 중: "${latestTranscript}"`, 'normal');
+                }
+            }
+        };
+
+        rec.onerror = (event) => {
+            isRecognizing = false;
+            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                isVoiceEnabled = false;
+                if (restartTimer) clearTimeout(restartTimer);
+                updateVoiceButtonUI();
+                setStatusBanner("마이크 권한이 차단되었습니다. 브라우저 주소창 자물쇠에서 마이크를 허용해 주세요.", 'error');
+            } else if (event.error === 'audio-capture') {
+                isVoiceEnabled = false;
+                if (restartTimer) clearTimeout(restartTimer);
+                updateVoiceButtonUI();
+                setStatusBanner("마이크 장치를 찾을 수 없거나 다른 앱이 사용 중입니다.", 'error');
+            } else if (event.error === 'network') {
+                setStatusBanner("네트워크 문제로 음성 인식이 일시 중단되었습니다. 재시도 중...", 'error');
+                scheduleRecognitionRestart(800);
+            } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+                setStatusBanner(`음성 인식 상태: ${event.error} (재연결 시도 중)`, 'normal');
+                scheduleRecognitionRestart(400);
+            }
+        };
+
+        rec.onend = () => {
+            isRecognizing = false;
+            if (isVoiceEnabled && !isSpeakingNow) {
+                scheduleRecognitionRestart(250);
+            }
+        };
+
+        return rec;
+    }
+
+    function updateVoiceButtonUI() {
+        const btn = document.getElementById('voice-btn');
+        if (!btn) return;
+        if (isVoiceEnabled) {
+            btn.textContent = "🎙️ 음성 ON";
+            btn.classList.add("listening");
+        } else {
+            btn.textContent = "🎙️ 음성 OFF";
+            btn.classList.remove("listening");
+        }
+    }
+
+    window.toggleVoiceRecognition = function() {
+        ensureAudioContext();
+
+        if (!SpeechRecognition) {
+            alert("이 브라우저는 음성 인식(Web Speech API)을 지원하지 않습니다. Chrome 브라우저를 사용해 주세요.");
+            return;
+        }
+
+        if (!recognition) {
+            recognition = initSpeechRecognition();
+        }
+
+        if (!isVoiceEnabled) {
+            isVoiceEnabled = true;
+            updateVoiceButtonUI();
+            setStatusBanner('마이크 켜짐 — "3번 찾기", "15번 시작", "완료", "14번 완료", "14번 취소"라고 말씀해 주세요.', 'normal');
+            safeStartRecognition();
+        } else {
+            isVoiceEnabled = false;
             if (restartTimer) {
                 clearTimeout(restartTimer);
                 restartTimer = null;
             }
-            if (!isVoiceEnabled || isRecognizing || isSpeakingNow) return;
-            restartTimer = setTimeout(() => {
-                safeStartRecognition();
-            }, delayMs);
+            updateVoiceButtonUI();
+            setStatusBanner("음성 인식이 꺼졌습니다.", 'normal');
+            try {
+                recognition.stop();
+            } catch (e) {}
         }
+    };
 
-        function initSpeechRecognition() {
-            if (!SpeechRecognition) return null;
-            const rec = new SpeechRecognition();
-            rec.lang = 'ko-KR';
-            rec.continuous = true;
-            rec.interimResults = true;
+    // 초기 설정: 스택 목록 로드 및 카카오맵 준비 후 원번호·동선선 표시
+    loadSendStack();
+    updateRouteButtonUI();
+    applyJsonInputVisibility(false, false);
 
-            rec.onstart = () => {
-                isRecognizing = true;
-            };
-
-            rec.onresult = (event) => {
-                if (isSpeakingNow) return;
-                let latestTranscript = "";
-                for (let i = event.resultIndex; i < event.results.length; i++) {
-                    latestTranscript = event.results[i][0].transcript;
-                    if (event.results[i].isFinal) {
-                        handleVoiceCommand(latestTranscript);
-                    } else {
-                        setStatusBanner(`듣는 중: "${latestTranscript}"`, 'normal');
-                    }
-                }
-            };
-
-            rec.onerror = (event) => {
-                isRecognizing = false;
-                if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-                    isVoiceEnabled = false;
-                    if (restartTimer) clearTimeout(restartTimer);
-                    updateVoiceButtonUI();
-                    setStatusBanner("마이크 권한이 차단되었습니다. 브라우저 주소창 자물쇠에서 마이크를 허용해 주세요.", 'error');
-                } else if (event.error === 'audio-capture') {
-                    isVoiceEnabled = false;
-                    if (restartTimer) clearTimeout(restartTimer);
-                    updateVoiceButtonUI();
-                    setStatusBanner("마이크 장치를 찾을 수 없거나 다른 앱이 사용 중입니다.", 'error');
-                } else if (event.error === 'network') {
-                    setStatusBanner("네트워크 문제로 음성 인식이 일시 중단되었습니다. 재시도 중...", 'error');
-                    scheduleRecognitionRestart(800);
-                } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
-                    setStatusBanner(`음성 인식 상태: ${event.error} (재연결 시도 중)`, 'normal');
-                    scheduleRecognitionRestart(400);
-                }
-            };
-
-            rec.onend = () => {
-                isRecognizing = false;
-                if (isVoiceEnabled && !isSpeakingNow) {
-                    scheduleRecognitionRestart(250);
-                }
-            };
-
-            return rec;
+    let savedJsonText = "";
+    try {
+        savedJsonText = localStorage.getItem(MANUAL_JSON_KEY) || "";
+        const textarea = document.getElementById("json-source-input");
+        if (savedJsonText && textarea) {
+            textarea.value = savedJsonText;
         }
+        const savedFormHidden = localStorage.getItem(FORM_HIDDEN_KEY) === "true";
+        applyFormVisibility(savedFormHidden, false);
+    } catch (e) {}
 
-        function updateVoiceButtonUI() {
-            const btn = document.getElementById('voice-btn');
-            if (!btn) return;
-            if (isVoiceEnabled) {
-                btn.textContent = "🎙️ 음성 ON";
-                btn.classList.add("listening");
+    function initializeMapAndInitialOverlays() {
+        initialCenter = new kakao.maps.LatLng(centerLat, centerLng);
+        const mapContainer = document.getElementById("map");
+        map = new kakao.maps.Map(mapContainer, {
+            center: initialCenter,
+            level: 1
+        });
+
+        kakao.maps.event.addListener(map, 'click', function() {
+            stopBlinking();
+        });
+
+        kakao.maps.event.addListener(map, 'zoom_start', function() {
+            zoomStartCenter = map.getCenter();
+        });
+
+        kakao.maps.event.addListener(map, 'zoom_changed', function() {
+            if (zoomStartCenter) {
+                map.setCenter(zoomStartCenter);
+            }
+        });
+
+        function renderInitialData() {
+            map.relayout();
+
+            const { stackRows, jsonRows } = buildInitialRowsFromStackAndJson(savedJsonText);
+
+            if (stackRows.length > 0) {
+                renderMarkersFromRows(stackRows, { addAllToStack: false, centerMap: true });
+                setStatusBanner(
+                    `스택 ${stackRows.length}건 기준 원번호 마커 및 동선선 표시 완료`,
+                    "normal"
+                );
+            } else if (jsonRows.length > 0) {
+                renderMarkersFromRows(jsonRows, { addAllToStack: true, centerMap: true });
+                setStatusBanner(
+                    `저장된 JSON ${jsonRows.length}건 기준 원번호 마커·동선선 및 스택 반영 완료`,
+                    "normal"
+                );
             } else {
-                btn.textContent = "🎙️ 음성 OFF";
-                btn.classList.remove("listening");
-            }
-        }
-
-        window.toggleVoiceRecognition = function() {
-            ensureAudioContext();
-
-            if (!SpeechRecognition) {
-                alert("이 브라우저는 음성 인식(Web Speech API)을 지원하지 않습니다. Chrome 브라우저를 사용해 주세요.");
-                return;
-            }
-
-            if (!recognition) {
-                recognition = initSpeechRecognition();
-            }
-
-            if (!isVoiceEnabled) {
-                isVoiceEnabled = true;
-                updateVoiceButtonUI();
-                setStatusBanner('마이크 켜짐 — "3번 찾기", "15번 시작", "완료", "14번 완료", "14번 취소"라고 말씀해 주세요.', 'normal');
-                safeStartRecognition();
-            } else {
-                isVoiceEnabled = false;
-                if (restartTimer) {
-                    clearTimeout(restartTimer);
-                    restartTimer = null;
-                }
-                updateVoiceButtonUI();
-                setStatusBanner("음성 인식이 꺼졌습니다.", 'normal');
-                try {
-                    recognition.stop();
-                } catch (e) {}
-            }
-        };
-
-        loadSendStack();
-        updateRouteButtonUI();
-        applyJsonInputVisibility(false, false);
-
-        try {
-            const savedJsonText = getSavedJsonForScope();
-            const textarea = document.getElementById("json-source-input");
-            if (savedJsonText && textarea) {
-                textarea.value = savedJsonText;
-            }
-            const savedFormHidden = localStorage.getItem(FORM_HIDDEN_KEY) === "true";
-            applyFormVisibility(savedFormHidden, false);
-        } catch (e) {}
-
-        function initializeMapAndInitialOverlays() {
-            initialCenter = new kakao.maps.LatLng(centerLat, centerLng);
-            const mapContainer = document.getElementById("map");
-            map = new kakao.maps.Map(mapContainer, {
-                center: initialCenter,
-                level: 1
-            });
-
-            kakao.maps.event.addListener(map, 'click', function() {
-                stopBlinking();
-            });
-
-            kakao.maps.event.addListener(map, 'zoom_start', function() {
-                zoomStartCenter = map.getCenter();
-            });
-
-            kakao.maps.event.addListener(map, 'zoom_changed', function() {
-                if (zoomStartCenter) {
-                    map.setCenter(zoomStartCenter);
-                }
-            });
-
-            function renderInitialData(shouldCenter = true) {
-                const res = renderStackAndMapNow(shouldCenter);
-                if (!res) return;
-
-                const masterTag = masterId ? `[${masterId}] ` : "";
-                if (res.mode === "stack") {
+                map.setCenter(initialCenter);
+                if (sendStack.length > 0) {
                     setStatusBanner(
-                        `${masterTag}스택 ${res.count}건 기준 원번호 마커 및 동선선 표시 완료`,
-                        "normal"
-                    );
-                } else if (res.mode === "json") {
-                    setStatusBanner(
-                        `${masterTag}저장된 JSON ${res.count}건 기준 원번호 마커·동선선 및 스택 반영 완료`,
-                        "normal"
-                    );
-                } else if (sendStack.length > 0) {
-                    setStatusBanner(
-                        `${masterTag}스택 ${sendStack.length}건이 있으나 좌표(lat/lng)가 없어 마커·동선선을 그릴 수 없습니다. [📥 JSON 입력]을 확인해 주세요.`,
+                        `스택 ${sendStack.length}건이 있으나 좌표(lat/lng)가 없어 마커·동선선을 그릴 수 없습니다.`,
                         "normal"
                     );
                 } else {
-                    setStatusBanner(`${masterTag}스택 데이터가 없습니다. "📂 파일 가져오기" 또는 "📥 JSON 입력"을 이용해 주세요.`, "normal");
+                    setStatusBanner('스택 데이터가 없습니다. "📥 JSON 입력" 버튼으로 JSON 배열을 추가해 주세요.', "normal");
                 }
             }
 
-            renderInitialData(true);
-            loadCsvFromParamIfStackEmpty();
-
-            requestAnimationFrame(() => {
-                renderInitialData(true);
-            });
-            setTimeout(() => {
-                renderInitialData(true);
-            }, 200);
-            setTimeout(() => {
-                renderInitialData(false);
-            }, 500);
+            renderNumberRouteLine();
         }
 
-        if (window.kakao && window.kakao.maps) {
-            kakao.maps.load(initializeMapAndInitialOverlays);
-        } else {
-            window.addEventListener("load", () => {
-                if (window.kakao && window.kakao.maps) {
-                    kakao.maps.load(initializeMapAndInitialOverlays);
-                }
-            });
-        }
-    </script>
+        renderInitialData();
+        setTimeout(() => {
+            renderInitialData();
+        }, 250);
+    }
+
+    if (window.kakao && window.kakao.maps) {
+        kakao.maps.load(initializeMapAndInitialOverlays);
+    } else {
+        window.addEventListener("load", () => {
+            if (window.kakao && window.kakao.maps) {
+                kakao.maps.load(initializeMapAndInitialOverlays);
+            }
+        });
+    }
+</script>
 </body>
 </html>
+```[cite: 1]
