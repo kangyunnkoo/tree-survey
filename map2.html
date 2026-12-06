@@ -621,7 +621,7 @@
 
 <script>
     // -------------------------------------------------------------
-    // 1. URL 파라미터 파싱(centerLat, centerLng, title) 및 지도 초기화
+    // 1. URL 파라미터 파싱(centerLat, centerLng, title, csv) 및 지도 초기화
     // -------------------------------------------------------------
     const params = new URLSearchParams(window.location.search);
     const rawTitle = (params.get("title") || "").trim();
@@ -665,6 +665,135 @@
 
     function normalizeTreeNoKey(no) {
         return String(no ?? "").trim();
+    }
+
+    function parseBooleanFlag(val) {
+        if (typeof val === "boolean") return val;
+        if (typeof val === "number") return val === 1;
+        const s = String(val ?? "").trim().toLowerCase();
+        return s === "true" || s === "1" || s === "yes" || s === "y" || s === "완료";
+    }
+
+    // RFC4180 호환 CSV 파서 (헤더: master_id, no, species, quantity, lat, lng, finished)
+    function parseCsvRows(csvText) {
+        const rows = [];
+        let row = [];
+        let cell = "";
+        let inQuotes = false;
+
+        const text = String(csvText || "").replace(/^\uFEFF/, "");
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            const next = text[i + 1];
+
+            if (inQuotes) {
+                if (ch === '"' && next === '"') {
+                    cell += '"';
+                    i++;
+                } else if (ch === '"') {
+                    inQuotes = false;
+                } else {
+                    cell += ch;
+                }
+            } else {
+                if (ch === '"') {
+                    inQuotes = true;
+                } else if (ch === ",") {
+                    row.push(cell);
+                    cell = "";
+                } else if (ch === "\r" && next === "\n") {
+                    row.push(cell);
+                    rows.push(row);
+                    row = [];
+                    cell = "";
+                    i++;
+                } else if (ch === "\n" || ch === "\r") {
+                    row.push(cell);
+                    rows.push(row);
+                    row = [];
+                    cell = "";
+                } else {
+                    cell += ch;
+                }
+            }
+        }
+
+        if (cell.length > 0 || row.length > 0) {
+            row.push(cell);
+            rows.push(row);
+        }
+
+        return rows.filter(r => r.some(v => String(v ?? "").trim() !== ""));
+    }
+
+    function parseCsvToStackItems(csvText) {
+        const rows = parseCsvRows(csvText);
+        if (rows.length < 2) return [];
+
+        const headers = rows[0].map(h => String(h ?? "").trim().toLowerCase());
+        const idxMasterId = headers.indexOf("master_id");
+        const idxNo = headers.indexOf("no");
+        const idxSpecies = headers.indexOf("species");
+        const idxQuantity = headers.indexOf("quantity");
+        const idxLat = headers.indexOf("lat");
+        const idxLng = headers.indexOf("lng");
+        const idxFinished = headers.indexOf("finished");
+
+        const items = [];
+        for (let i = 1; i < rows.length; i++) {
+            const r = rows[i];
+            const noRaw = idxNo >= 0 ? String(r[idxNo] ?? "").trim() : "";
+            if (!noRaw) continue;
+
+            const latVal = idxLat >= 0 ? parseCoord(r[idxLat]) : NaN;
+            const lngVal = idxLng >= 0 ? parseCoord(r[idxLng]) : NaN;
+            const qtyVal = idxQuantity >= 0 ? parseInt(r[idxQuantity], 10) : 1;
+
+            items.push({
+                master_id: idxMasterId >= 0 ? String(r[idxMasterId] ?? "").trim() : "",
+                tree_id: normalizeTreeNoKey(noRaw),
+                species: idxSpecies >= 0 ? (String(r[idxSpecies] ?? "").trim() || "-") : "-",
+                quantity: !Number.isNaN(qtyVal) && qtyVal > 0 ? qtyVal : 1,
+                lat: Number.isFinite(latVal) ? latVal : null,
+                lng: Number.isFinite(lngVal) ? lngVal : null,
+                finished: idxFinished >= 0 ? parseBooleanFlag(r[idxFinished]) : false,
+                saved_at: new Date().toISOString()
+            });
+        }
+
+        return items;
+    }
+
+    // 파라미터 csv 처리: 이미 스택 목록이 있으면 action 없이 넘어가고, 비어 있을 때만 파싱해 생성
+    function populateStackFromCsvParamIfEmpty() {
+        if (sendStack.length > 0) {
+            return false;
+        }
+
+        const rawCsv = params.get("csv");
+        if (!rawCsv || !rawCsv.trim()) {
+            return false;
+        }
+
+        let decodedCsv = rawCsv;
+        try {
+            if (/%[0-9A-Fa-f]{2}/.test(decodedCsv)) {
+                decodedCsv = decodeURIComponent(decodedCsv);
+            }
+        } catch (e) {
+            decodedCsv = rawCsv;
+        }
+
+        const parsedItems = parseCsvToStackItems(decodedCsv);
+        if (!parsedItems.length) {
+            setStatusBanner("CSV 파라미터에 유효한 위치 행이 없습니다.", "error");
+            return false;
+        }
+
+        sendStack = parsedItems;
+        persistSendStack();
+        setStatusBanner(`CSV 파라미터에서 스택 ${sendStack.length}건을 생성했습니다.`, "success");
+        return true;
     }
 
     function normalizeSpeciesCategory(species) {
@@ -971,6 +1100,7 @@
                     const latVal = parseCoord(item.lat);
                     const lngVal = parseCoord(item.lng);
                     return {
+                        master_id: item.master_id ? String(item.master_id) : "",
                         tree_id: normalizeTreeNoKey(item.tree_id),
                         species: item.species || "-",
                         quantity: parseInt(item.quantity, 10) || 1,
@@ -1019,6 +1149,7 @@
         const lngVal = parseCoord(payload.lng);
 
         const entry = {
+            master_id: payload.master_id !== undefined ? String(payload.master_id) : (existing ? existing.master_id : ""),
             tree_id: targetKey,
             species: payload.species || (existing ? existing.species : "-"),
             quantity: parseInt(payload.quantity, 10) || 1,
@@ -1047,6 +1178,7 @@
             const rLat = parseCoord(r.lat);
             const rLng = parseCoord(r.lng);
             return {
+                master_id: r.master_id !== undefined ? String(r.master_id) : (existing ? existing.master_id : ""),
                 tree_id: key,
                 species: r.species || (existing ? existing.species : "-"),
                 quantity: resolvedQty,
@@ -1919,6 +2051,7 @@
         const parsedQty = rawQty ? parseInt(rawQty, 10) : 1;
 
         lastStackRecord = {
+            master_id: targetItem && targetItem.master_id ? targetItem.master_id : "",
             tree_id: treeId,
             species: species,
             quantity: parsedQty,
@@ -2395,8 +2528,9 @@
         }
     };
 
-    // 초기 설정: 스택 목록 로드 및 카카오맵 준비 후 원번호·동선선 표시
+    // 초기 설정: 스택 목록 로드 -> 비어 있을 때만 csv 파라미터 파싱 -> 카카오맵 준비 후 원번호·동선선 표시
     loadSendStack();
+    populateStackFromCsvParamIfEmpty();
     updateRouteButtonUI();
     applyJsonInputVisibility(false, false);
 
@@ -2483,4 +2617,3 @@
 </script>
 </body>
 </html>
-```[cite: 1]
