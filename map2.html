@@ -20,7 +20,6 @@
         body {
             display: flex;
             flex-direction: column;
-            /* 화면 최하단부에서 폼을 위로 띄워 윈도우/브라우저 하단 UI와 겹침 방지 */
             padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
         }
 
@@ -572,7 +571,7 @@
         .input-row-inline {
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
+            gap: 6px;
             align-items: stretch;
         }
 
@@ -582,7 +581,7 @@
             border-radius: 6px; 
             border: 1px solid #ddd; 
             box-sizing: border-box; 
-            padding: 0 10px;
+            padding: 0 8px;
         }
         #panel-body input[readonly] { 
             background-color: #f5f5f5; 
@@ -590,23 +589,32 @@
         }
 
         .field-no {
-            flex: 1 1 65px;
-            min-width: 60px;
+            flex: 0.8 1 52px;
+            min-width: 48px;
         }
         .field-species {
-            flex: 2 1 115px;
-            min-width: 105px;
+            flex: 1.4 1 82px;
+            min-width: 76px;
         }
         .field-qty {
-            flex: 1 1 75px;
-            min-width: 70px;
+            flex: 0.8 1 56px;
+            min-width: 52px;
+        }
+
+        /* 수정 · 취소 · 완료/미완료 3개 버튼 한 줄 컨테이너 */
+        .action-btn-group {
+            display: flex;
+            flex-wrap: nowrap;
+            flex: 2.5 1 180px;
+            gap: 5px;
+            align-items: stretch;
         }
 
         .btn-send { 
             height: 38px; 
-            flex: 1.3 1 95px;
-            min-width: 90px;
-            font-size: 13px;
+            flex: 1 1 0;
+            min-width: 0;
+            font-size: 12.5px;
             background-color: #0d47a1; 
             color: white; 
             font-weight: bold; 
@@ -614,7 +622,7 @@
             border-radius: 6px; 
             cursor: pointer;
             white-space: nowrap;
-            padding: 0 12px;
+            padding: 0 8px;
             transition: background-color 0.2s ease;
         }
         .btn-send:disabled { background-color: #90caf9 !important; cursor: not-allowed; }
@@ -622,9 +630,9 @@
         .btn-cancel-edit {
             display: none;
             height: 38px;
-            flex: 1 1 82px;
-            min-width: 78px;
-            font-size: 13px;
+            flex: 1 1 0;
+            min-width: 0;
+            font-size: 12.5px;
             background-color: #64748b;
             color: #ffffff;
             font-weight: bold;
@@ -632,10 +640,30 @@
             border-radius: 6px;
             cursor: pointer;
             white-space: nowrap;
-            padding: 0 10px;
+            padding: 0 8px;
         }
         .btn-cancel-edit:hover {
             background-color: #475569;
+        }
+
+        .btn-toggle-complete {
+            display: none;
+            height: 38px;
+            flex: 1.15 1 0;
+            min-width: 0;
+            font-size: 12.5px;
+            background-color: #16a34a;
+            color: #ffffff;
+            font-weight: bold;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            white-space: nowrap;
+            padding: 0 8px;
+            transition: background-color 0.2s ease;
+        }
+        .btn-toggle-complete.is-done {
+            background-color: #d32f2f;
         }
     </style>
     <!-- 카카오맵 JS SDK -->
@@ -726,14 +754,17 @@
                 <strong>🎙️ 상태:</strong> <span id="voice-status-text">대기 중 ("3번 찾기", "15번 시작", "완료", "14번 완료", "14번 취소")</span>
             </div>
 
-            <!-- 수목 정보 및 스택 저장/수정/취소 행 -->
+            <!-- 수목 정보 및 수정 · 취소 · 완료/미완료 버튼 행 -->
             <div class="input-row-inline">
                 <input type="text" id="treeId" class="field-no" readonly placeholder="원번호">
                 <input type="text" id="species" class="field-species" readonly placeholder="수종">
                 <input type="number" id="quantity" class="field-qty" placeholder="주수">
                 <input type="hidden" id="finished" value="false">
-                <button id="sendBtn" class="btn-send" onclick="pushToStack()">스택 저장</button>
-                <button type="button" id="cancelEditBtn" class="btn-cancel-edit" onclick="cancelEditMode()">수정 취소</button>
+                <div class="action-btn-group">
+                    <button type="button" id="sendBtn" class="btn-send" onclick="pushToStack()">스택 저장</button>
+                    <button type="button" id="cancelEditBtn" class="btn-cancel-edit" onclick="cancelEditMode()">취소</button>
+                    <button type="button" id="toggleCompleteBtn" class="btn-toggle-complete" onclick="toggleCurrentTreeCompletion()">완료</button>
+                </div>
             </div>
         </div>
     </div>
@@ -1118,12 +1149,17 @@
 
             const cancelBtn = document.getElementById("cancelEditBtn");
             if (cancelBtn) cancelBtn.style.display = "none";
+
+            const toggleCompleteBtn = document.getElementById("toggleCompleteBtn");
+            if (toggleCompleteBtn) toggleCompleteBtn.style.display = "none";
         }
 
         function exitEditModeOnly(resetForm = false) {
             editingTreeId = null;
             const cancelBtn = document.getElementById("cancelEditBtn");
             if (cancelBtn) cancelBtn.style.display = "none";
+            const toggleCompleteBtn = document.getElementById("toggleCompleteBtn");
+            if (toggleCompleteBtn) toggleCompleteBtn.style.display = "none";
             if (resetForm) {
                 clearFormFields();
             }
@@ -1134,6 +1170,33 @@
             stopBlinking();
             exitEditModeOnly(true);
             setStatusBanner("수정이 취소되었습니다. 기존 스택 데이터는 변경되지 않았습니다.", "normal");
+        };
+
+        // 폼의 [완료 / 미완료] 버튼 클릭 시 작업완료여부를 즉시 반전하여 스택에 저장
+        window.toggleCurrentTreeCompletion = function() {
+            const treeId = document.getElementById("treeId").value;
+            if (!treeId) {
+                alert("원번호 마커를 먼저 선택해 주세요.");
+                return;
+            }
+            const key = normalizeTreeNoKey(treeId);
+            const targetItem = markerList.find(item => normalizeTreeNoKey(item.no) === key);
+            const existingStack = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === key);
+
+            const currentFinished = existingStack
+                ? Boolean(existingStack.finished)
+                : (targetItem ? Boolean(targetItem.finished) : (document.getElementById("finished").value === "true"));
+
+            const nextFinished = !currentFinished;
+            const species = document.getElementById("species").value || (targetItem ? targetItem.species : "-");
+            const rawQty = document.getElementById("quantity").value || (targetItem ? targetItem.quantity : 1);
+
+            pushToStack({
+                treeId: treeId,
+                species: species,
+                quantity: rawQty,
+                finished: nextFinished
+            });
         };
 
         function getSpeciesStats(items = markerList) {
@@ -1634,18 +1697,12 @@
             document.getElementById("species").value = stackItem.species || "-";
             document.getElementById("quantity").value = stackItem.quantity;
             document.getElementById("findTreeNo").value = stackItem.tree_id;
-            document.getElementById("finished").value = stackItem.finished ? "true" : "false";
 
-            const sendBtn = document.getElementById("sendBtn");
-            sendBtn.innerText = "수정 저장";
-            sendBtn.style.backgroundColor = "#0d47a1";
-
-            const cancelBtn = document.getElementById("cancelEditBtn");
-            if (cancelBtn) cancelBtn.style.display = "inline-block";
+            syncFormByFinishedState(Boolean(stackItem.finished));
 
             renderStackDrawer();
             setStatusBanner(
-                `원번호 ${stackItem.tree_id}번 수정 중 (작업완료여부: ${stackItem.finished ? "완료" : "미완료"})`,
+                `원번호 ${stackItem.tree_id}번 선택 (작업완료여부: ${stackItem.finished ? "완료" : "미완료"})`,
                 "normal"
             );
         }
@@ -2083,16 +2140,29 @@
             const sendBtn = document.getElementById('sendBtn');
             const finishedInput = document.getElementById('finished');
             const cancelBtn = document.getElementById('cancelEditBtn');
+            const toggleCompleteBtn = document.getElementById('toggleCompleteBtn');
 
             if (editingTreeId !== null) {
-                sendBtn.innerText = "수정 저장";
+                sendBtn.innerText = "수정";
                 sendBtn.style.backgroundColor = "#0d47a1";
                 finishedInput.value = isFinished ? "true" : "false";
+
                 if (cancelBtn) cancelBtn.style.display = "inline-block";
+                if (toggleCompleteBtn) {
+                    toggleCompleteBtn.style.display = "inline-block";
+                    if (isFinished) {
+                        toggleCompleteBtn.innerText = "미완료";
+                        toggleCompleteBtn.classList.add("is-done");
+                    } else {
+                        toggleCompleteBtn.innerText = "완료";
+                        toggleCompleteBtn.classList.remove("is-done");
+                    }
+                }
                 return;
             }
 
             if (cancelBtn) cancelBtn.style.display = "none";
+            if (toggleCompleteBtn) toggleCompleteBtn.style.display = "none";
 
             if (isFinished) {
                 sendBtn.innerText = "미완료로 변경";
@@ -2363,7 +2433,9 @@
                 : (document.getElementById('quantity').value || (targetItem ? targetItem.quantity : 1));
 
             const isEditingTarget = editingTreeId !== null && normalizeTreeNoKey(editingTreeId) === normalizeTreeNoKey(treeId);
-            const finishedVal = overrideOptions && overrideOptions.finished !== undefined
+            const hasExplicitFinished = overrideOptions && overrideOptions.finished !== undefined;
+
+            const finishedVal = hasExplicitFinished
                 ? Boolean(overrideOptions.finished)
                 : (isEditingTarget
                     ? Boolean(targetItem ? targetItem.finished : (document.getElementById('finished').value === "true"))
@@ -2386,7 +2458,7 @@
             };
 
             upsertSendStackItem(lastStackRecord);
-            applyPostStackState(lastStackRecord, isEditingTarget);
+            applyPostStackState(lastStackRecord, isEditingTarget && !hasExplicitFinished);
         };
 
         // -------------------------------------------------------------
@@ -2717,7 +2789,7 @@
                     selectMarkerByItem(found);
                     const stackedItem = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === targetNo);
                     const nextActionText = stackedItem
-                        ? `스택 등록(${stackedItem.finished ? "완료" : "미완료"}) → [수정 저장] 또는 [수정 취소]`
+                        ? `스택 등록(${stackedItem.finished ? "완료" : "미완료"}) → [수정] / [취소] / [${stackedItem.finished ? "미완료" : "완료"}]`
                         : "미등록 → [스택 저장] 가능";
                     setStatusBanner(`"${transcript}" 인식 → 원번호 ${found.no}번 선택 (${nextActionText})`, 'success');
                     playBeep('info');
