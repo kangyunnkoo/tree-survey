@@ -206,9 +206,9 @@
             left: 10px;
             bottom: 116px;
             z-index: 18;
-            width: 325px;
+            width: 375px;
             max-width: calc(100vw - 115px);
-            max-height: 220px;
+            max-height: 245px;
             background: #ffffff;
             border: 1px solid #94a3b8;
             border-radius: 8px;
@@ -285,6 +285,7 @@
         }
         .stack-item-text {
             flex: 1;
+            min-width: 0;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -294,6 +295,41 @@
         .stack-item-text:hover {
             color: #0d47a1;
             text-decoration: underline;
+        }
+        .stack-origin-no {
+            font-weight: 800;
+            color: #0d47a1;
+            margin-right: 4px;
+        }
+        .stack-done-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            padding: 2px 6px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            user-select: none;
+            flex-shrink: 0;
+            border: 1px solid transparent;
+        }
+        .stack-done-toggle.done {
+            background: #dcfce7;
+            color: #166534;
+            border-color: #86efac;
+        }
+        .stack-done-toggle.undone {
+            background: #f1f5f9;
+            color: #475569;
+            border-color: #cbd5e1;
+        }
+        .stack-done-toggle input[type="checkbox"] {
+            margin: 0;
+            width: 12px;
+            height: 12px;
+            cursor: pointer;
+            accent-color: #16a34a;
         }
         .stack-item-actions {
             display: flex;
@@ -609,7 +645,7 @@
                 <option value="32">원크기: 아주 크게</option>
             </select>
             <div class="map-find-row">
-                <input type="number" id="findTreeNo" class="map-find-input" placeholder="번호" onkeydown="if(event.key==='Enter') findTreeByNumber()">
+                <input type="number" id="findTreeNo" class="map-find-input" placeholder="원번호" onkeydown="if(event.key==='Enter') findTreeByNumber()">
                 <button type="button" id="findBtn" class="map-btn map-find-btn" onclick="findTreeByNumber()">찾기</button>
             </div>
         </div>
@@ -637,7 +673,7 @@
         <!-- 스택 목록 확인 및 수정/삭제/CSV복사/비우기 창 -->
         <div id="stack-list-drawer">
             <div class="stack-drawer-header">
-                <span>스택 데이터 목록 (번호순)</span>
+                <span>스택 데이터 목록 (원번호순)</span>
                 <div class="stack-drawer-actions">
                     <button type="button" class="btn-copy-csv" onclick="copyStackAsCSV()">CSV 복사</button>
                     <button type="button" class="btn-clear-all" onclick="clearSendStack()">스택 비우기</button>
@@ -688,7 +724,7 @@
 
             <!-- 수목 정보 및 스택 저장/수정/취소 행 -->
             <div class="input-row-inline">
-                <input type="text" id="treeId" class="field-no" readonly placeholder="번호">
+                <input type="text" id="treeId" class="field-no" readonly placeholder="원번호">
                 <input type="text" id="species" class="field-species" readonly placeholder="수종">
                 <input type="number" id="quantity" class="field-qty" placeholder="주수">
                 <input type="hidden" id="finished" value="false">
@@ -730,6 +766,10 @@
         const SOURCE_MODE_KEY = "tree_work_data_source_mode_" + (masterId || "default");
         const MANUAL_JSON_KEY = "tree_work_manual_json_" + (masterId || "default");
         let dataSourceMode = "make";
+
+        function normalizeTreeNoKey(no) {
+            return String(no ?? "").trim();
+        }
 
         function normalizeSpeciesCategory(species) {
             const sp = String(species || "").trim();
@@ -805,7 +845,7 @@
             updateRouteButtonUI();
             renderNumberRouteLine();
             setStatusBanner(
-                isRouteLineVisible ? "번호 순서 동선선이 표시됩니다." : "번호 순서 동선선이 숨겨졌습니다.",
+                isRouteLineVisible ? "원번호 순서 동선선이 표시됩니다." : "원번호 순서 동선선이 숨겨졌습니다.",
                 "normal"
             );
         };
@@ -893,21 +933,42 @@
         });
 
         // -------------------------------------------------------------
-        // 번호 찾기 기능
+        // 원번호 찾기 및 동기화 기능
         // -------------------------------------------------------------
-        function locateTreeByNumber(rawNo, sourceLabel = "번호 찾기") {
+        function syncMarkerWithStackItem(stackItem) {
+            if (!stackItem) return;
+            const key = normalizeTreeNoKey(stackItem.tree_id);
+            const markerItem = markerList.find(m => normalizeTreeNoKey(m.no) === key);
+            if (!markerItem) return;
+
+            markerItem.finished = Boolean(stackItem.finished);
+            if (stackItem.quantity !== undefined && stackItem.quantity !== null && stackItem.quantity !== "") {
+                markerItem.quantity = parseInt(stackItem.quantity, 10) || markerItem.quantity;
+            }
+            if (stackItem.species) {
+                markerItem.species = stackItem.species;
+            }
+
+            if (normalizeTreeNoKey(document.getElementById("treeId").value) === key) {
+                document.getElementById("species").value = markerItem.species;
+                document.getElementById("quantity").value = markerItem.quantity;
+                syncFormByFinishedState(markerItem.finished);
+            }
+        }
+
+        function locateTreeByNumber(rawNo, sourceLabel = "원번호 찾기") {
             const cleaned = String(rawNo || "").replace(/[^0-9]/g, "");
             if (!cleaned) {
-                setStatusBanner("찾을 수목 번호를 입력해 주세요.", "error");
+                setStatusBanner("찾을 원번호를 입력해 주세요.", "error");
                 playBeep("error");
                 return false;
             }
 
             const targetNo = String(parseInt(cleaned, 10));
-            const found = markerList.find(item => String(item.no).trim() === targetNo);
+            const found = markerList.find(item => normalizeTreeNoKey(item.no) === targetNo);
 
             if (!found) {
-                setStatusBanner(`${sourceLabel}: ${targetNo}번 수목을 찾을 수 없습니다.`, "error");
+                setStatusBanner(`${sourceLabel}: 원번호 ${targetNo}번을 찾을 수 없습니다.`, "error");
                 playBeep("error");
                 return false;
             }
@@ -916,11 +977,11 @@
             if (workInput) workInput.value = targetNo;
 
             selectMarkerByItem(found);
-            const stackedItem = sendStack.find(st => String(st.tree_id).trim() === String(found.no).trim());
-            const nextActionText = stackedItem
-                ? "스택 등록됨 → 주수 수정 후 [수정 저장] 또는 [수정 취소]"
-                : "미완료 → [스택 저장] 가능";
-            setStatusBanner(`${sourceLabel}: ${found.no}번 중심 이동 (${nextActionText})`, "success");
+            const stackedItem = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === targetNo);
+            const statusText = stackedItem
+                ? (stackedItem.finished ? "스택 등록(작업완료)" : "스택 등록(미완료)")
+                : (found.finished ? "작업완료" : "미완료");
+            setStatusBanner(`${sourceLabel}: 원번호 ${found.no}번 이동 (${statusText})`, "success");
             playBeep("info");
             return true;
         }
@@ -928,7 +989,7 @@
         window.findTreeByNumber = function() {
             const inputEl = document.getElementById("findTreeNo");
             const val = inputEl ? inputEl.value : "";
-            locateTreeByNumber(val, "번호 찾기");
+            locateTreeByNumber(val, "원번호 찾기");
         };
 
         // -------------------------------------------------------------
@@ -999,13 +1060,20 @@
         };
 
         // -------------------------------------------------------------
-        // 스택 관리
+        // 스택 관리 및 원번호 연동
         // -------------------------------------------------------------
         function loadSendStack() {
             try {
                 const raw = localStorage.getItem(STACK_STORAGE_KEY);
                 const parsed = raw ? JSON.parse(raw) : [];
-                sendStack = Array.isArray(parsed) ? parsed.filter(item => Boolean(item.finished)) : [];
+                sendStack = Array.isArray(parsed)
+                    ? parsed.map(item => ({
+                        ...item,
+                        tree_id: normalizeTreeNoKey(item.tree_id),
+                        quantity: parseInt(item.quantity, 10) || 1,
+                        finished: Boolean(item.finished)
+                    }))
+                    : [];
             } catch (e) {
                 sendStack = [];
             }
@@ -1034,33 +1102,75 @@
             }
         }
 
-        function syncSendStackByPayload(payload) {
-            const targetKey = String(payload.tree_id).trim();
-            if (payload.finished) {
-                const existingIdx = sendStack.findIndex(
-                    item => String(item.tree_id).trim() === targetKey
-                );
-                const entry = {
-                    ...payload,
-                    finished: true,
-                    saved_at: new Date().toISOString()
-                };
-                if (existingIdx !== -1) {
-                    sendStack[existingIdx] = entry;
-                } else {
-                    sendStack.push(entry);
-                }
+        function upsertSendStackItem(payload) {
+            const targetKey = normalizeTreeNoKey(payload.tree_id);
+            const existingIdx = sendStack.findIndex(
+                item => normalizeTreeNoKey(item.tree_id) === targetKey
+            );
+            const entry = {
+                ...payload,
+                tree_id: targetKey,
+                quantity: parseInt(payload.quantity, 10) || 1,
+                finished: Boolean(payload.finished),
+                saved_at: new Date().toISOString()
+            };
+            if (existingIdx !== -1) {
+                sendStack[existingIdx] = entry;
             } else {
-                sendStack = sendStack.filter(
-                    item => String(item.tree_id).trim() !== targetKey
-                );
+                sendStack.push(entry);
             }
             persistSendStack();
+            return entry;
         }
+
+        function populateStackFromRows(rows) {
+            sendStack = rows.map(r => {
+                const key = normalizeTreeNoKey(r.no);
+                const existing = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === key);
+                const resolvedFinished = (r.finished !== undefined && r.finished !== null)
+                    ? Boolean(r.finished)
+                    : (existing ? Boolean(existing.finished) : false);
+                const resolvedQty = parseInt(r.quantity, 10) || (existing ? existing.quantity : 1);
+                return {
+                    master_id: masterId,
+                    tree_id: key,
+                    species: r.species || (existing ? existing.species : "-"),
+                    quantity: resolvedQty,
+                    finished: resolvedFinished,
+                    lat: !isNaN(r.lat) ? r.lat : (existing ? existing.lat : null),
+                    lng: !isNaN(r.lng) ? r.lng : (existing ? existing.lng : null),
+                    saved_at: new Date().toISOString()
+                };
+            });
+            persistSendStack();
+        }
+
+        window.toggleStackRowFinished = function(index, isFinished) {
+            sortSendStackByTreeId();
+            if (index < 0 || index >= sendStack.length) return;
+            const item = sendStack[index];
+            item.finished = Boolean(isFinished);
+            item.saved_at = new Date().toISOString();
+
+            persistSendStack();
+            syncMarkerWithStackItem(item);
+            updateMarkersDisplay(isZoomed2X);
+            updateWorkStatusBoard();
+
+            const { remainingQty } = getQuantityStats();
+            const statusLabel = item.finished ? "작업완료" : "미완료";
+            setStatusBanner(
+                `원번호 ${item.tree_id}번 스택 작업완료여부 → ${statusLabel} · 잔여 ${remainingQty.toLocaleString()}주`,
+                item.finished ? "success" : "normal"
+            );
+            playBeep(item.finished ? "success" : "cancel");
+        };
 
         function renderStackDrawer() {
             const listEl = document.getElementById("stack-list-items");
             if (!listEl) return;
+
+            sortSendStackByTreeId();
 
             if (!sendStack.length) {
                 listEl.innerHTML = '<div class="stack-empty-text">스택에 쌓인 데이터가 없습니다.</div>';
@@ -1071,15 +1181,34 @@
             sendStack.forEach((item, index) => {
                 const row = document.createElement("div");
                 row.className = "stack-item-row";
-                if (editingTreeId !== null && String(editingTreeId).trim() === String(item.tree_id).trim()) {
+                if (editingTreeId !== null && normalizeTreeNoKey(editingTreeId) === normalizeTreeNoKey(item.tree_id)) {
                     row.classList.add("editing-row");
                 }
 
                 const textEl = document.createElement("div");
                 textEl.className = "stack-item-text";
-                textEl.textContent = `No.${item.tree_id} · ${item.species || "-"} · ${item.quantity}주`;
-                textEl.title = "눌러서 폼으로 불러와 수정";
+                textEl.innerHTML = `<span class="stack-origin-no">원번호 ${item.tree_id}</span>· ${item.species || "-"} · ${item.quantity}주`;
+                textEl.title = "눌러서 지도 원번호 이동 및 폼 수정";
                 textEl.addEventListener("click", () => editStackItem(index));
+
+                const doneLabel = document.createElement("label");
+                doneLabel.className = `stack-done-toggle ${item.finished ? "done" : "undone"}`;
+                doneLabel.title = "스택 행 작업완료여부 변경";
+                doneLabel.addEventListener("click", (e) => e.stopPropagation());
+
+                const doneCheckbox = document.createElement("input");
+                doneCheckbox.type = "checkbox";
+                doneCheckbox.checked = Boolean(item.finished);
+                doneCheckbox.addEventListener("change", (e) => {
+                    e.stopPropagation();
+                    window.toggleStackRowFinished(index, e.target.checked);
+                });
+
+                const doneText = document.createElement("span");
+                doneText.textContent = item.finished ? "작업완료여부: 완료" : "작업완료여부: 미완료";
+
+                doneLabel.appendChild(doneCheckbox);
+                doneLabel.appendChild(doneText);
 
                 const actionsEl = document.createElement("div");
                 actionsEl.className = "stack-item-actions";
@@ -1104,7 +1233,9 @@
 
                 actionsEl.appendChild(editBtn);
                 actionsEl.appendChild(delBtn);
+
                 row.appendChild(textEl);
+                row.appendChild(doneLabel);
                 row.appendChild(actionsEl);
                 listEl.appendChild(row);
             });
@@ -1112,10 +1243,10 @@
 
         function enterStackEditMode(stackItem, centerOnMap = false) {
             if (!stackItem) return;
-            const key = String(stackItem.tree_id).trim();
+            const key = normalizeTreeNoKey(stackItem.tree_id);
             editingTreeId = key;
 
-            const targetMarkerItem = markerList.find(m => String(m.no).trim() === key);
+            const targetMarkerItem = markerList.find(m => normalizeTreeNoKey(m.no) === key);
             if (targetMarkerItem) {
                 if (centerOnMap) {
                     map.setCenter(new kakao.maps.LatLng(targetMarkerItem.lat, targetMarkerItem.lng));
@@ -1128,7 +1259,7 @@
             document.getElementById("species").value = stackItem.species || "-";
             document.getElementById("quantity").value = stackItem.quantity;
             document.getElementById("findTreeNo").value = stackItem.tree_id;
-            document.getElementById("finished").value = "true";
+            document.getElementById("finished").value = stackItem.finished ? "true" : "false";
 
             const sendBtn = document.getElementById("sendBtn");
             sendBtn.innerText = "수정 저장";
@@ -1138,10 +1269,14 @@
             if (cancelBtn) cancelBtn.style.display = "inline-block";
 
             renderStackDrawer();
-            setStatusBanner(`No.${stackItem.tree_id} 수정 중 (스택 유지) — 주수 변경 후 [수정 저장] 또는 [수정 취소]를 눌러주세요.`, "normal");
+            setStatusBanner(
+                `원번호 ${stackItem.tree_id}번 수정 중 (작업완료여부: ${stackItem.finished ? "완료" : "미완료"})`,
+                "normal"
+            );
         }
 
         window.editStackItem = function(index) {
+            sortSendStackByTreeId();
             if (index < 0 || index >= sendStack.length) return;
             const item = sendStack[index];
             enterStackEditMode(item, true);
@@ -1156,14 +1291,14 @@
                 return;
             }
 
-            const clearedIds = new Set(sendStack.map(item => String(item.tree_id).trim()));
+            const clearedIds = new Set(sendStack.map(item => normalizeTreeNoKey(item.tree_id)));
             sendStack = [];
             lastStackRecord = null;
             exitEditModeOnly(true);
             persistSendStack();
 
             markerList.forEach(item => {
-                if (clearedIds.has(String(item.no).trim())) {
+                if (clearedIds.has(normalizeTreeNoKey(item.no))) {
                     item.finished = false;
                     if (typeof item.baseQuantity === "number") {
                         item.quantity = item.baseQuantity;
@@ -1196,19 +1331,20 @@
         };
 
         window.deleteStackItem = function(index) {
+            sortSendStackByTreeId();
             if (index < 0 || index >= sendStack.length) return;
             const removed = sendStack.splice(index, 1)[0];
 
-            if (editingTreeId !== null && String(editingTreeId).trim() === String(removed.tree_id).trim()) {
+            if (editingTreeId !== null && normalizeTreeNoKey(editingTreeId) === normalizeTreeNoKey(removed.tree_id)) {
                 exitEditModeOnly(true);
             }
 
             persistSendStack();
 
             const remainingSame = [...sendStack].reverse().find(
-                it => String(it.tree_id).trim() === String(removed.tree_id).trim()
+                it => normalizeTreeNoKey(it.tree_id) === normalizeTreeNoKey(removed.tree_id)
             );
-            const markerItem = markerList.find(m => String(m.no).trim() === String(removed.tree_id).trim());
+            const markerItem = markerList.find(m => normalizeTreeNoKey(m.no) === normalizeTreeNoKey(removed.tree_id));
             if (markerItem) {
                 markerItem.finished = remainingSame ? Boolean(remainingSame.finished) : false;
                 if (remainingSame && remainingSame.quantity) {
@@ -1216,7 +1352,7 @@
                 } else if (typeof markerItem.baseQuantity === "number") {
                     markerItem.quantity = markerItem.baseQuantity;
                 }
-                if (String(document.getElementById("treeId").value).trim() === String(markerItem.no).trim()) {
+                if (normalizeTreeNoKey(document.getElementById("treeId").value) === normalizeTreeNoKey(markerItem.no)) {
                     document.getElementById("quantity").value = markerItem.quantity;
                     syncFormByFinishedState(markerItem.finished);
                 }
@@ -1227,7 +1363,7 @@
             updateWorkStatusBoard();
 
             const { remainingQty } = getQuantityStats();
-            setStatusBanner(`No.${removed.tree_id} 스택 항목 삭제 · 잔여 ${remainingQty.toLocaleString()}주`, "normal");
+            setStatusBanner(`원번호 ${removed.tree_id}번 스택 항목 삭제 · 잔여 ${remainingQty.toLocaleString()}주`, "normal");
             playBeep("cancel");
         };
 
@@ -1451,7 +1587,7 @@
 
         function updateMarkersDisplay(zoomed2X) {
             markerList.forEach(item => {
-                const isBlinkingTarget = (activeBlinkItem && activeBlinkItem.no === item.no);
+                const isBlinkingTarget = (activeBlinkItem && normalizeTreeNoKey(activeBlinkItem.no) === normalizeTreeNoKey(item.no));
                 const baseColor = getSpeciesBaseColor(item.species, item.finished);
                 const customBg = (isBlinkingTarget && item._blinkState) ? "#ff9800" : baseColor;
                 const newImage = createNumberMarker(item.no, item.quantity, customBg, zoomed2X);
@@ -1550,8 +1686,8 @@
 
         function populateFormOnly(item) {
             if (!item) return;
-            const key = String(item.no).trim();
-            const existingStack = sendStack.find(st => String(st.tree_id).trim() === key);
+            const key = normalizeTreeNoKey(item.no);
+            const existingStack = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === key);
 
             if (existingStack) {
                 enterStackEditMode(existingStack, false);
@@ -1583,7 +1719,7 @@
             if (editingTreeId !== null) {
                 sendBtn.innerText = "수정 저장";
                 sendBtn.style.backgroundColor = "#0d47a1";
-                finishedInput.value = "true";
+                finishedInput.value = isFinished ? "true" : "false";
                 if (cancelBtn) cancelBtn.style.display = "inline-block";
                 return;
             }
@@ -1591,7 +1727,7 @@
             if (cancelBtn) cancelBtn.style.display = "none";
 
             if (isFinished) {
-                sendBtn.innerText = "취소";
+                sendBtn.innerText = "미완료로 변경";
                 sendBtn.style.backgroundColor = "#d32f2f";
                 finishedInput.value = "false";
             } else {
@@ -1639,38 +1775,27 @@
             }));
         }
 
-        function renderMarkersFromRows(rows, options = { syncFinishedToStack: true }) {
+        function renderMarkersFromRows(rows, options = { addAllToStack: true }) {
             stopBlinking();
             markerList.forEach(m => m.marker.setMap(null));
             markerList.length = 0;
 
             const validRows = rows.filter(r => !isNaN(r.lat) && !isNaN(r.lng));
 
-            if (options.syncFinishedToStack) {
-                const finishedEntries = validRows
-                    .filter(r => r.finished)
-                    .map(r => ({
-                        master_id: masterId,
-                        tree_id: String(r.no).trim(),
-                        species: r.species,
-                        quantity: r.quantity,
-                        finished: true,
-                        lat: r.lat,
-                        lng: r.lng,
-                        saved_at: new Date().toISOString()
-                    }));
-                sendStack = finishedEntries;
-                persistSendStack();
+            if (options.addAllToStack) {
+                populateStackFromRows(validRows);
             }
 
             validRows.forEach((row) => {
+                const key = normalizeTreeNoKey(row.no);
                 const stackedForNo = [...sendStack].reverse().find(
-                    st => String(st.tree_id).trim() === String(row.no).trim()
+                    st => normalizeTreeNoKey(st.tree_id) === key
                 );
                 const resolvedFinished = stackedForNo ? Boolean(stackedForNo.finished) : row.finished;
                 const resolvedQty = stackedForNo && stackedForNo.quantity ? stackedForNo.quantity : row.quantity;
+                const resolvedSpecies = stackedForNo && stackedForNo.species ? stackedForNo.species : row.species;
                 
-                const defaultBg = getSpeciesBaseColor(row.species, resolvedFinished);
+                const defaultBg = getSpeciesBaseColor(resolvedSpecies, resolvedFinished);
                 const markerImage = createNumberMarker(row.no, resolvedQty, defaultBg, isZoomed2X);
                 const marker = new kakao.maps.Marker({
                     position: new kakao.maps.LatLng(row.lat, row.lng),
@@ -1682,7 +1807,7 @@
                     no: row.no,
                     quantity: resolvedQty,
                     baseQuantity: row.quantity,
-                    species: row.species,
+                    species: resolvedSpecies,
                     finished: resolvedFinished,
                     lat: row.lat,
                     lng: row.lng,
@@ -1702,6 +1827,7 @@
 
             renderNumberRouteLine();
             updateWorkStatusBoard();
+            renderStackDrawer();
         }
 
         async function loadMarkerDataFromMake() {
@@ -1719,12 +1845,12 @@
 
         window.loadFromMakeWebhook = async function(showFeedback = false) {
             if (showFeedback) {
-                setStatusBanner("Make 자동화툴에서 데이터를 불러오는 중...", "normal");
+                setStatusBanner("Make 자동화툴에서 데이터를 불러와 스택에 반영하는 중...", "normal");
             }
             const data = await loadMarkerDataFromMake();
-            renderMarkersFromRows(data, { syncFinishedToStack: false });
+            renderMarkersFromRows(data, { addAllToStack: true });
             if (showFeedback) {
-                setStatusBanner(`Make 자동화툴에서 ${markerList.length}건의 수목 데이터를 불러왔습니다.`, "success");
+                setStatusBanner(`Make 수신 ${markerList.length}건 마커 및 스택(${sendStack.length}건) 반영 완료`, "success");
             }
         };
 
@@ -1752,15 +1878,15 @@
                     localStorage.setItem(MANUAL_JSON_KEY, rawText);
                 } catch (e) {}
 
-                renderMarkersFromRows(validRows, { syncFinishedToStack: true });
+                renderMarkersFromRows(validRows, { addAllToStack: true });
 
                 if (!silent) {
                     setStatusBanner(
-                        `직접 입력 JSON으로 ${validRows.length}개 마커 및 완료 ${sendStack.length}건 스택 생성 완료`,
+                        `직접 입력 JSON ${validRows.length}건 마커 및 스택(${sendStack.length}건) 생성 완료`,
                         "success"
                     );
                     playBeep("info");
-                    alert(`마커 ${validRows.length}개가 생성되고 스택(${sendStack.length}건)이 반영되었습니다.`);
+                    alert(`마커 ${validRows.length}개가 생성되고 스택 목록(${sendStack.length}건)에 추가되었습니다.`);
                 }
                 return true;
             } catch (err) {
@@ -1813,9 +1939,9 @@
         };
 
         function applyPostStackState(record, wasEdit = false) {
-            const actionLabel = wasEdit ? "수정 완료" : (record.finished ? "완료" : "취소");
+            const actionLabel = wasEdit ? "수정 저장" : (record.finished ? "작업완료" : "미완료");
 
-            const target = markerList.find(item => String(item.no).trim() === String(record.tree_id).trim());
+            const target = markerList.find(item => normalizeTreeNoKey(item.no) === normalizeTreeNoKey(record.tree_id));
             if (target) {
                 target.finished = record.finished;
                 target.quantity = record.quantity;
@@ -1823,7 +1949,7 @@
 
             exitEditModeOnly(false);
 
-            if (String(document.getElementById('treeId').value).trim() === String(record.tree_id).trim()) {
+            if (normalizeTreeNoKey(document.getElementById('treeId').value) === normalizeTreeNoKey(record.tree_id)) {
                 document.getElementById('quantity').value = record.quantity;
                 syncFormByFinishedState(record.finished);
             }
@@ -1837,10 +1963,10 @@
             const stackSuffix = ` · 스택 ${sendStack.length}건`;
 
             if (isAllFinished) {
-                setStatusBanner(`No.${record.tree_id} ${actionLabel} · 모든 작업이 끝났습니다! (잔여 0주)${stackSuffix}`, 'all-done');
+                setStatusBanner(`원번호 ${record.tree_id}번 ${actionLabel} · 모든 작업이 끝났습니다! (잔여 0주)${stackSuffix}`, 'all-done');
                 playAllDoneNotification();
             } else {
-                setStatusBanner(`No.${record.tree_id} ${actionLabel} · 잔여 ${remainingQty.toLocaleString()}주${stackSuffix}`, 'success');
+                setStatusBanner(`원번호 ${record.tree_id}번 ${actionLabel} · 잔여 ${remainingQty.toLocaleString()}주${stackSuffix}`, 'success');
                 playBeep(record.finished ? 'success' : 'cancel');
             }
         }
@@ -1849,7 +1975,7 @@
             const treeId = overrideOptions && overrideOptions.treeId !== undefined
                 ? String(overrideOptions.treeId)
                 : document.getElementById('treeId').value;
-            const targetItem = markerList.find(item => String(item.no).trim() === String(treeId).trim());
+            const targetItem = markerList.find(item => normalizeTreeNoKey(item.no) === normalizeTreeNoKey(treeId));
 
             const species = overrideOptions && overrideOptions.species !== undefined
                 ? overrideOptions.species
@@ -1859,13 +1985,15 @@
                 ? overrideOptions.quantity
                 : (document.getElementById('quantity').value || (targetItem ? targetItem.quantity : 1));
 
-            const isEditingTarget = editingTreeId !== null && String(editingTreeId).trim() === String(treeId).trim();
+            const isEditingTarget = editingTreeId !== null && normalizeTreeNoKey(editingTreeId) === normalizeTreeNoKey(treeId);
             const finishedVal = overrideOptions && overrideOptions.finished !== undefined
                 ? Boolean(overrideOptions.finished)
-                : (isEditingTarget ? true : (document.getElementById('finished').value === "true"));
+                : (isEditingTarget
+                    ? Boolean(targetItem ? targetItem.finished : (document.getElementById('finished').value === "true"))
+                    : (document.getElementById('finished').value === "true"));
 
             if (!treeId) {
-                alert('마커를 선택하거나 번호 찾기로 수목을 먼저 지정해 주세요.');
+                alert('원번호 마커를 선택하거나 원번호 찾기로 수목을 먼저 지정해 주세요.');
                 return;
             }
 
@@ -1881,7 +2009,7 @@
                 lng: targetItem ? targetItem.lng : null
             };
 
-            syncSendStackByPayload(lastStackRecord);
+            upsertSendStackItem(lastStackRecord);
             applyPostStackState(lastStackRecord, isEditingTarget);
         };
 
@@ -2110,11 +2238,11 @@
 
         function directStackByNumber(rawNo, finishedState, rawTranscript) {
             const targetNo = String(parseInt(rawNo, 10));
-            const found = markerList.find(item => String(item.no).trim() === targetNo);
-            const actionName = finishedState ? "완료" : "취소";
+            const found = markerList.find(item => normalizeTreeNoKey(item.no) === targetNo);
+            const actionName = finishedState ? "완료" : "미완료";
 
             if (!found) {
-                setStatusBanner(`"${rawTranscript}" 인식 → ${targetNo}번 마커를 찾을 수 없습니다.`, 'error');
+                setStatusBanner(`"${rawTranscript}" 인식 → 원번호 ${targetNo}번 마커를 찾을 수 없습니다.`, 'error');
                 playBeep('error');
                 return;
             }
@@ -2123,7 +2251,7 @@
             document.getElementById('species').value = found.species;
             document.getElementById('quantity').value = found.quantity;
             document.getElementById('finished').value = finishedState ? "true" : "false";
-            setStatusBanner(`"${rawTranscript}" 인식 → ${found.no}번 ${actionName} 스택 처리 중...`, 'normal');
+            setStatusBanner(`"${rawTranscript}" 인식 → 원번호 ${found.no}번 ${actionName} 스택 반영 중...`, 'normal');
 
             pushToStack({
                 treeId: found.no,
@@ -2154,7 +2282,7 @@
                 return;
             }
 
-            const directCancelMatch = normalized.match(/(\d+)\s*번?\s*(?:작업취소|취소)/);
+            const directCancelMatch = normalized.match(/(\d+)\s*번?\s*(?:작업취소|미완료|취소)/);
             if (directCancelMatch && directCancelMatch[1]) {
                 const targetNo = String(parseInt(directCancelMatch[1], 10));
                 if (shouldSkipDuplicate(`state:${targetNo}:cancel`)) return;
@@ -2166,24 +2294,24 @@
                 const currentTreeId = document.getElementById('treeId').value;
                 if (shouldSkipDuplicate(`state:${currentTreeId || 'none'}:done`)) return;
                 if (!currentTreeId) {
-                    setStatusBanner(`"${transcript}" 인식 → 번호를 함께 말하거나 먼저 선택해 주세요 (예: "14번 완료")`, 'normal');
+                    setStatusBanner(`"${transcript}" 인식 → 원번호를 함께 말하거나 먼저 선택해 주세요 (예: "14번 완료")`, 'normal');
                     return;
                 }
                 document.getElementById('finished').value = "true";
-                setStatusBanner(`"${transcript}" 인식 → No.${currentTreeId} 완료 스택 저장 중...`, 'normal');
+                setStatusBanner(`"${transcript}" 인식 → 원번호 ${currentTreeId}번 완료 스택 저장 중...`, 'normal');
                 pushToStack({ finished: true });
                 return;
             }
 
-            if (/(?:^|[^가-힣])(?:작업취소|취소)(?:$|[^가-힣])/.test(normalized)) {
+            if (/(?:^|[^가-힣])(?:작업취소|미완료|취소)(?:$|[^가-힣])/.test(normalized)) {
                 const currentTreeId = document.getElementById('treeId').value;
                 if (shouldSkipDuplicate(`state:${currentTreeId || 'none'}:cancel`)) return;
                 if (!currentTreeId) {
-                    setStatusBanner(`"${transcript}" 인식 → 번호를 함께 말하거나 먼저 선택해 주세요`, 'normal');
+                    setStatusBanner(`"${transcript}" 인식 → 원번호를 함께 말하거나 먼저 선택해 주세요`, 'normal');
                     return;
                 }
                 document.getElementById('finished').value = "false";
-                setStatusBanner(`"${transcript}" 인식 → No.${currentTreeId} 취소 스택 삭제 중...`, 'normal');
+                setStatusBanner(`"${transcript}" 인식 → 원번호 ${currentTreeId}번 미완료 스택 저장 중...`, 'normal');
                 pushToStack({ finished: false });
                 return;
             }
@@ -2208,15 +2336,17 @@
                 const targetNo = String(parseInt(numMatch[1], 10));
                 if (shouldSkipDuplicate(`select:${targetNo}`)) return;
 
-                const found = markerList.find(item => String(item.no).trim() === targetNo);
+                const found = markerList.find(item => normalizeTreeNoKey(item.no) === targetNo);
                 if (found) {
                     selectMarkerByItem(found);
-                    const stackedItem = sendStack.find(st => String(st.tree_id).trim() === String(found.no).trim());
-                    const nextActionText = stackedItem ? "스택 등록됨 → [수정 저장] 또는 [수정 취소]" : "미완료 → [스택 저장] 가능";
-                    setStatusBanner(`"${transcript}" 인식 → ${found.no}번 선택 (${nextActionText})`, 'success');
+                    const stackedItem = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === targetNo);
+                    const nextActionText = stackedItem
+                        ? `스택 등록(${stackedItem.finished ? "완료" : "미완료"}) → [수정 저장] 또는 [수정 취소]`
+                        : "미등록 → [스택 저장] 가능";
+                    setStatusBanner(`"${transcript}" 인식 → 원번호 ${found.no}번 선택 (${nextActionText})`, 'success');
                     playBeep('info');
                 } else {
-                    setStatusBanner(`"${transcript}" 인식 → ${targetNo}번 마커를 찾을 수 없습니다.`, 'error');
+                    setStatusBanner(`"${transcript}" 인식 → 원번호 ${targetNo}번 마커를 찾을 수 없습니다.`, 'error');
                     playBeep('error');
                 }
                 return;
@@ -2379,7 +2509,7 @@
                 }
             } else {
                 const data = await loadMarkerDataFromMake();
-                renderMarkersFromRows(data, { syncFinishedToStack: false });
+                renderMarkersFromRows(data, { addAllToStack: true });
             }
         }, 200);
     </script>
