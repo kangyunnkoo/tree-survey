@@ -1829,7 +1829,7 @@
             }));
         }
 
-        function renderMarkersFromRows(rows, options = { addAllToStack: true }) {
+        function renderMarkersFromRows(rows, options = { addAllToStack: true, centerMap: true }) {
             stopBlinking();
             markerList.forEach(m => m.marker.setMap(null));
             markerList.length = 0;
@@ -1840,7 +1840,9 @@
                 populateStackFromRows(validRows);
             }
 
-            validRows.forEach((row) => {
+            const sortedValidRows = [...validRows].sort((a, b) => compareTreeNoAsc(a.no, b.no));
+
+            sortedValidRows.forEach((row) => {
                 const key = normalizeTreeNoKey(row.no);
                 const stackedForNo = [...sendStack].reverse().find(
                     st => normalizeTreeNoKey(st.tree_id) === key
@@ -1875,13 +1877,63 @@
                 });
             });
 
-            if (validRows.length > 0 && validRows[0] && !isNaN(validRows[0].lat) && !isNaN(validRows[0].lng)) {
-                map.setCenter(new kakao.maps.LatLng(validRows[0].lat, validRows[0].lng));
+            if (options.centerMap !== false && sortedValidRows.length > 0) {
+                map.setCenter(new kakao.maps.LatLng(sortedValidRows[0].lat, sortedValidRows[0].lng));
             }
 
             renderNumberRouteLine();
             updateWorkStatusBoard();
             renderStackDrawer();
+        }
+
+        function buildInitialRowsFromStackAndJson(savedJsonText) {
+            let jsonRows = [];
+            if (savedJsonText && savedJsonText.trim()) {
+                try {
+                    jsonRows = normalizeRawTreeRows(savedJsonText.trim());
+                } catch (e) {
+                    jsonRows = [];
+                }
+            }
+
+            const jsonByNo = new Map();
+            jsonRows.forEach(r => {
+                const key = normalizeTreeNoKey(r.no);
+                if (key && !isNaN(r.lat) && !isNaN(r.lng)) {
+                    jsonByNo.set(key, r);
+                }
+            });
+
+            const stackRows = [];
+            const seenKeys = new Set();
+
+            [...sendStack]
+                .sort((a, b) => compareTreeNoAsc(a.tree_id, b.tree_id))
+                .forEach(st => {
+                    const key = normalizeTreeNoKey(st.tree_id);
+                    if (!key || seenKeys.has(key)) return;
+                    const fallbackJson = jsonByNo.get(key);
+                    const lat = (typeof st.lat === "number" && !isNaN(st.lat))
+                        ? st.lat
+                        : (fallbackJson ? fallbackJson.lat : NaN);
+                    const lng = (typeof st.lng === "number" && !isNaN(st.lng))
+                        ? st.lng
+                        : (fallbackJson ? fallbackJson.lng : NaN);
+
+                    if (!isNaN(lat) && !isNaN(lng)) {
+                        seenKeys.add(key);
+                        stackRows.push({
+                            no: st.tree_id,
+                            species: st.species || (fallbackJson ? fallbackJson.species : "-"),
+                            quantity: parseInt(st.quantity, 10) || (fallbackJson ? fallbackJson.quantity : 1),
+                            finished: Boolean(st.finished),
+                            lat: lat,
+                            lng: lng
+                        });
+                    }
+                });
+
+            return { stackRows, jsonRows };
         }
 
         window.applyManualJsonData = function(rawTextOverride = null, silent = false) {
@@ -1908,7 +1960,7 @@
                     localStorage.setItem(MANUAL_JSON_KEY, rawText);
                 } catch (e) {}
 
-                renderMarkersFromRows(validRows, { addAllToStack: true });
+                renderMarkersFromRows(validRows, { addAllToStack: true, centerMap: true });
 
                 if (!silent) {
                     applyJsonInputVisibility(false, true);
@@ -1957,6 +2009,7 @@
 
             stopBlinking();
             updateMarkersDisplay(isZoomed2X);
+            renderNumberRouteLine();
             updateWorkStatusBoard();
 
             const { totalQty, remainingQty } = getQuantityStats();
@@ -2478,16 +2531,17 @@
             }
         };
 
-        // 초기 설정: JSON 입력 영역은 시작 시 항상 숨김 상태로 초기화
+        // 초기 설정: 스택 목록 기반 원번호 및 동선선 자동 표시
         loadSendStack();
         updateRouteButtonUI();
         applyJsonInputVisibility(false, false);
 
+        let savedJsonText = "";
         try {
-            const savedJson = localStorage.getItem(MANUAL_JSON_KEY);
+            savedJsonText = localStorage.getItem(MANUAL_JSON_KEY) || "";
             const textarea = document.getElementById("json-source-input");
-            if (savedJson && textarea) {
-                textarea.value = savedJson;
+            if (savedJsonText && textarea) {
+                textarea.value = savedJsonText;
             }
             const savedFormHidden = localStorage.getItem(FORM_HIDDEN_KEY) === "true";
             applyFormVisibility(savedFormHidden, false);
@@ -2495,15 +2549,24 @@
 
         setTimeout(() => {
             map.relayout();
-            map.setCenter(initialCenter);
 
-            const textarea = document.getElementById("json-source-input");
-            const applied = textarea && textarea.value.trim()
-                ? window.applyManualJsonData(textarea.value.trim(), true)
-                : false;
+            const { stackRows, jsonRows } = buildInitialRowsFromStackAndJson(savedJsonText);
 
-            if (!applied) {
-                setStatusBanner('상단의 "📥 JSON 입력" 버튼을 눌러 JSON 배열을 입력해 주세요.', "normal");
+            if (stackRows.length > 0) {
+                renderMarkersFromRows(stackRows, { addAllToStack: false, centerMap: true });
+                setStatusBanner(
+                    `스택 ${stackRows.length}건 기준 원번호 마커 및 동선선 표시 완료`,
+                    "normal"
+                );
+            } else if (jsonRows.length > 0) {
+                renderMarkersFromRows(jsonRows, { addAllToStack: true, centerMap: true });
+                setStatusBanner(
+                    `저장된 JSON ${jsonRows.length}건 기준 원번호 마커·동선선 및 스택 반영 완료`,
+                    "normal"
+                );
+            } else {
+                map.setCenter(initialCenter);
+                setStatusBanner('스택 데이터가 없습니다. "📥 JSON 입력" 버튼으로 JSON 배열을 추가해 주세요.', "normal");
             }
         }, 200);
     </script>
