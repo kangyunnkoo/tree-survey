@@ -403,6 +403,14 @@
             white-space: nowrap;
             flex-shrink: 0;
         }
+        .bar-btn.sync-btn {
+            background: #eef2ff;
+            color: #3730a3;
+            border-color: #a5b4fc;
+        }
+        .bar-btn.sync-btn:hover {
+            background: #e0e7ff;
+        }
         .bar-btn.stack-btn {
             background: #e0f2fe;
             color: #0369a1;
@@ -686,7 +694,8 @@
     <!-- 하단 작업 스택 관리 폼 패널 -->
     <div id="panel">
         <div id="panel-header-bar">
-            <span class="header-title-text">🌳 작업 스택 관리</span>
+            <span id="panel-header-title" class="header-title-text">🌳 작업 스택 관리</span>
+            <button id="sync-btn" class="bar-btn sync-btn" type="button" onclick="syncStackAndMapNow()" title="스택 데이터와 지도 원번호·동선선 동기화">🔄 동기화</button>
             <button id="json-toggle-btn" class="bar-btn json-toggle-btn" type="button" onclick="toggleJsonInputVisibility()">📥 JSON 입력</button>
             <button id="stack-list-btn" class="bar-btn stack-btn" type="button" onclick="toggleStackDrawer()">📋 스택 (<span id="stack-count">0</span>)</button>
             <button id="mute-btn" class="bar-btn" type="button" onclick="toggleMuteAlert()">🔊 알림 ON</button>
@@ -726,13 +735,21 @@
 
     <script>
         // -------------------------------------------------------------
-        // 1. URL 파라미터 파싱(centerLat, centerLng, title) 및 지도 초기화
+        // 1. URL 파라미터 파싱(master_id, centerLat, centerLng, title) 및 지도 초기화
         // -------------------------------------------------------------
         const params = new URLSearchParams(window.location.search);
         const masterId = (params.get("master_id") || "").trim();
+        const scopeKey = masterId || "default";
         const rawTitle = (params.get("title") || "").trim();
         if (rawTitle) {
             document.title = `${rawTitle} 나무주사위치도`;
+        } else if (masterId) {
+            document.title = `나무주사위치도 (${masterId})`;
+        }
+
+        const headerTitleEl = document.getElementById("panel-header-title");
+        if (headerTitleEl && masterId) {
+            headerTitleEl.textContent = `🌳 작업 스택 (${masterId})`;
         }
 
         const rawCenterLat = params.get("centerLat") ?? params.get("lat");
@@ -754,10 +771,12 @@
         let isStackDrawerOpen = false;
         let editingTreeId = null;
 
-        const MANUAL_JSON_KEY = "tree_work_manual_json";
+        const MANUAL_JSON_KEY = `tree_work_manual_json_${scopeKey}`;
+        const LEGACY_MANUAL_JSON_KEY = "tree_work_manual_json";
         const FORM_HIDDEN_KEY = "tree_work_form_hidden";
-        const STACK_STORAGE_KEY = "tree_work_send_stack";
-        const LEGACY_STACK_PREFIX = "tree_injection_offline_stack_";
+        const STACK_STORAGE_KEY = `tree_work_send_stack_${scopeKey}`;
+        const LEGACY_SEND_STACK_KEY = "tree_work_send_stack";
+        const LEGACY_OFFLINE_STACK_PREFIX = "tree_injection_offline_stack_";
 
         function parseCoord(val) {
             if (typeof val === "number") {
@@ -1104,8 +1123,9 @@
             }
 
             sortSendStackByTreeId();
-            const headers = ["tree_id", "species", "quantity", "finished", "lat", "lng", "saved_at"];
+            const headers = ["master_id", "tree_id", "species", "quantity", "finished", "lat", "lng", "saved_at"];
             const rows = sendStack.map(item => [
+                escapeCSVCell(item.master_id || masterId),
                 escapeCSVCell(item.tree_id),
                 escapeCSVCell(item.species),
                 escapeCSVCell(item.quantity),
@@ -1133,18 +1153,53 @@
         };
 
         // -------------------------------------------------------------
-        // 스택 관리 및 원번호 연동
+        // master_id 기준 스택 로드 및 저장
         // -------------------------------------------------------------
-        function collectFallbackStackLookupMap() {
+        function itemMatchesMasterId(item) {
+            if (!masterId) return true;
+            const itemMaster = item && item.master_id !== undefined && item.master_id !== null
+                ? String(item.master_id).trim()
+                : "";
+            return itemMaster === masterId;
+        }
+
+        function normalizeStackArray(list) {
+            if (!Array.isArray(list)) return [];
+            return list
+                .map(item => {
+                    const latVal = parseCoord(item && item.lat);
+                    const lngVal = parseCoord(item && item.lng);
+                    return {
+                        master_id: (item && item.master_id ? String(item.master_id).trim() : masterId),
+                        tree_id: normalizeTreeNoKey(item && (item.tree_id ?? item.no)),
+                        species: (item && item.species) || "-",
+                        quantity: parseInt(item && item.quantity, 10) || 1,
+                        finished: Boolean(item && item.finished),
+                        lat: Number.isFinite(latVal) ? latVal : null,
+                        lng: Number.isFinite(lngVal) ? lngVal : null,
+                        saved_at: (item && item.saved_at) || ""
+                    };
+                })
+                .filter(item => item.tree_id !== "");
+        }
+
+        function collectMasterFallbackLookupMap() {
             const lookup = new Map();
-            try {
-                for (let i = 0; i < localStorage.length; i++) {
-                    const key = localStorage.key(i);
-                    if (!key || !key.startsWith(LEGACY_STACK_PREFIX)) continue;
-                    const raw = localStorage.getItem(key);
-                    const arr = raw ? JSON.parse(raw) : [];
-                    if (!Array.isArray(arr)) continue;
-                    arr.forEach(item => {
+            const candidateKeys = [
+                `${LEGACY_OFFLINE_STACK_PREFIX}${scopeKey}`,
+                LEGACY_SEND_STACK_KEY
+            ];
+            if (!masterId) {
+                candidateKeys.push(`${LEGACY_OFFLINE_STACK_PREFIX}default`);
+            }
+
+            candidateKeys.forEach(k => {
+                try {
+                    const raw = localStorage.getItem(k);
+                    const parsed = raw ? JSON.parse(raw) : [];
+                    if (!Array.isArray(parsed)) return;
+                    parsed.forEach(item => {
+                        if (k === LEGACY_SEND_STACK_KEY && masterId && !itemMatchesMasterId(item)) return;
                         const idKey = normalizeTreeNoKey(item && (item.tree_id ?? item.no));
                         const lat = parseCoord(item && item.lat);
                         const lng = parseCoord(item && item.lng);
@@ -1159,36 +1214,37 @@
                             });
                         }
                     });
-                }
-            } catch (e) {}
+                } catch (e) {}
+            });
             return lookup;
         }
 
         function loadSendStack() {
             try {
-                const raw = localStorage.getItem(STACK_STORAGE_KEY);
-                let parsed = raw ? JSON.parse(raw) : null;
-
-                if (!Array.isArray(parsed)) {
-                    const preferredLegacyKey = LEGACY_STACK_PREFIX + (masterId || "default");
-                    const legacyRaw = localStorage.getItem(preferredLegacyKey);
-                    const legacyParsed = legacyRaw ? JSON.parse(legacyRaw) : [];
-                    parsed = Array.isArray(legacyParsed) ? legacyParsed : [];
+                let loaded = [];
+                const scopedRaw = localStorage.getItem(STACK_STORAGE_KEY);
+                if (scopedRaw !== null) {
+                    loaded = normalizeStackArray(JSON.parse(scopedRaw));
                 }
 
-                sendStack = parsed.map(item => {
-                    const latVal = parseCoord(item.lat);
-                    const lngVal = parseCoord(item.lng);
-                    return {
-                        tree_id: normalizeTreeNoKey(item.tree_id ?? item.no),
-                        species: item.species || "-",
-                        quantity: parseInt(item.quantity, 10) || 1,
-                        finished: Boolean(item.finished),
-                        lat: Number.isFinite(latVal) ? latVal : null,
-                        lng: Number.isFinite(lngVal) ? lngVal : null,
-                        saved_at: item.saved_at || ""
-                    };
-                }).filter(item => item.tree_id !== "");
+                if (loaded.length === 0) {
+                    const legacyOfflineRaw = localStorage.getItem(`${LEGACY_OFFLINE_STACK_PREFIX}${scopeKey}`);
+                    if (legacyOfflineRaw !== null) {
+                        loaded = normalizeStackArray(JSON.parse(legacyOfflineRaw));
+                    }
+                }
+
+                if (loaded.length === 0 && masterId) {
+                    const globalSendRaw = localStorage.getItem(LEGACY_SEND_STACK_KEY);
+                    if (globalSendRaw !== null) {
+                        const filtered = normalizeStackArray(JSON.parse(globalSendRaw)).filter(itemMatchesMasterId);
+                        if (filtered.length > 0) {
+                            loaded = filtered;
+                        }
+                    }
+                }
+
+                sendStack = loaded;
             } catch (e) {
                 sendStack = [];
             }
@@ -1227,6 +1283,7 @@
             const lngVal = parseCoord(payload.lng);
 
             const entry = {
+                master_id: payload.master_id || masterId || (existing ? existing.master_id : ""),
                 tree_id: targetKey,
                 species: payload.species || (existing ? existing.species : "-"),
                 quantity: parseInt(payload.quantity, 10) || 1,
@@ -1255,6 +1312,7 @@
                 const rLat = parseCoord(r.lat);
                 const rLng = parseCoord(r.lng);
                 return {
+                    master_id: masterId || (existing ? existing.master_id : ""),
                     tree_id: key,
                     species: r.species || (existing ? existing.species : "-"),
                     quantity: resolvedQty,
@@ -1955,6 +2013,22 @@
             renderStackDrawer();
         }
 
+        function getSavedJsonForScope() {
+            const textarea = document.getElementById("json-source-input");
+            const fromBox = textarea ? textarea.value.trim() : "";
+            if (fromBox) return fromBox;
+            try {
+                const scoped = (localStorage.getItem(MANUAL_JSON_KEY) || "").trim();
+                if (scoped) return scoped;
+                if (!masterId) {
+                    return (localStorage.getItem(LEGACY_MANUAL_JSON_KEY) || "").trim();
+                }
+                return "";
+            } catch (e) {
+                return "";
+            }
+        }
+
         function buildInitialRowsFromStackAndJson(savedJsonText) {
             let jsonRows = [];
             if (savedJsonText && savedJsonText.trim()) {
@@ -1966,7 +2040,7 @@
             }
 
             const fallbackByNo = new Map();
-            collectFallbackStackLookupMap().forEach((val, key) => {
+            collectMasterFallbackLookupMap().forEach((val, key) => {
                 if (Number.isFinite(val.lat) && Number.isFinite(val.lng)) {
                     fallbackByNo.set(key, val);
                 }
@@ -2003,6 +2077,10 @@
                             st.lng = lng;
                             hydratedAny = true;
                         }
+                        if (!st.master_id && masterId) {
+                            st.master_id = masterId;
+                            hydratedAny = true;
+                        }
                         seenKeys.add(key);
                         stackRows.push({
                             no: st.tree_id,
@@ -2021,6 +2099,77 @@
 
             return { stackRows, jsonRows };
         }
+
+        function renderStackAndMapNow(shouldCenter = true) {
+            if (!map) return false;
+            map.relayout();
+
+            const jsonText = getSavedJsonForScope();
+            const { stackRows, jsonRows } = buildInitialRowsFromStackAndJson(jsonText);
+
+            if (stackRows.length > 0) {
+                renderMarkersFromRows(stackRows, { addAllToStack: false, centerMap: shouldCenter });
+                renderNumberRouteLine();
+                return { mode: "stack", count: stackRows.length };
+            }
+
+            if (jsonRows.length > 0) {
+                renderMarkersFromRows(jsonRows, { addAllToStack: true, centerMap: shouldCenter });
+                renderNumberRouteLine();
+                return { mode: "json", count: jsonRows.length };
+            }
+
+            if (shouldCenter) {
+                map.setCenter(initialCenter);
+            }
+            renderNumberRouteLine();
+            updateWorkStatusBoard();
+            renderStackDrawer();
+            return { mode: "empty", count: sendStack.length };
+        }
+
+        window.syncStackAndMapNow = function() {
+            ensureAudioContext();
+            loadSendStack();
+
+            if (!isRouteLineVisible && sendStack.length >= 2) {
+                isRouteLineVisible = true;
+                updateRouteButtonUI();
+            }
+
+            if (!map) {
+                setStatusBanner(`스택 ${sendStack.length}건 불러오기 완료 (지도 초기화 대기 중)`, "normal");
+                return;
+            }
+
+            const result = renderStackAndMapNow(true);
+            setTimeout(() => {
+                renderStackAndMapNow(false);
+            }, 180);
+
+            const masterTag = masterId ? `[${masterId}] ` : "";
+            if (result.mode === "stack") {
+                setStatusBanner(
+                    `${masterTag}동기화 완료: 스택 ${result.count}건 원번호 마커 및 동선선 표시`,
+                    "success"
+                );
+                playBeep("info");
+            } else if (result.mode === "json") {
+                setStatusBanner(
+                    `${masterTag}동기화 완료: JSON ${result.count}건 원번호 마커 및 동선선 표시`,
+                    "success"
+                );
+                playBeep("info");
+            } else if (sendStack.length > 0) {
+                setStatusBanner(
+                    `${masterTag}스택 ${sendStack.length}건이 있으나 유효한 좌표(lat/lng)가 없어 원번호·동선선을 그릴 수 없습니다.`,
+                    "error"
+                );
+                playBeep("error");
+            } else {
+                setStatusBanner(`${masterTag}동기화 완료: 표시할 스택 데이터가 없습니다.`, "normal");
+            }
+        };
 
         window.applyManualJsonData = function(rawTextOverride = null, silent = false) {
             const textarea = document.getElementById("json-source-input");
@@ -2140,6 +2289,7 @@
             const parsedQty = rawQty ? parseInt(rawQty, 10) : 1;
 
             lastStackRecord = {
+                master_id: masterId,
                 tree_id: treeId,
                 species: species,
                 quantity: parsedQty,
@@ -2616,14 +2766,13 @@
             }
         };
 
-        // 초기 설정: 스택 목록 로드 및 카카오맵 준비 후 원번호·동선선 표시
+        // 초기 설정: master_id 기준 스택 목록 로드 및 카카오맵 준비 후 원번호·동선선 표시
         loadSendStack();
         updateRouteButtonUI();
         applyJsonInputVisibility(false, false);
 
-        let savedJsonText = "";
         try {
-            savedJsonText = localStorage.getItem(MANUAL_JSON_KEY) || "";
+            const savedJsonText = getSavedJsonForScope();
             const textarea = document.getElementById("json-source-input");
             if (savedJsonText && textarea) {
                 textarea.value = savedJsonText;
@@ -2655,38 +2804,28 @@
             });
 
             function renderInitialData(shouldCenter = true) {
-                if (!map) return;
-                map.relayout();
+                const res = renderStackAndMapNow(shouldCenter);
+                if (!res) return;
 
-                const { stackRows, jsonRows } = buildInitialRowsFromStackAndJson(savedJsonText);
-
-                if (stackRows.length > 0) {
-                    renderMarkersFromRows(stackRows, { addAllToStack: false, centerMap: shouldCenter });
+                const masterTag = masterId ? `[${masterId}] ` : "";
+                if (res.mode === "stack") {
                     setStatusBanner(
-                        `스택 ${stackRows.length}건 기준 원번호 마커 및 동선선 표시 완료`,
+                        `${masterTag}스택 ${res.count}건 기준 원번호 마커 및 동선선 표시 완료`,
                         "normal"
                     );
-                } else if (jsonRows.length > 0) {
-                    renderMarkersFromRows(jsonRows, { addAllToStack: true, centerMap: shouldCenter });
+                } else if (res.mode === "json") {
                     setStatusBanner(
-                        `저장된 JSON ${jsonRows.length}건 기준 원번호 마커·동선선 및 스택 반영 완료`,
+                        `${masterTag}저장된 JSON ${res.count}건 기준 원번호 마커·동선선 및 스택 반영 완료`,
+                        "normal"
+                    );
+                } else if (sendStack.length > 0) {
+                    setStatusBanner(
+                        `${masterTag}스택 ${sendStack.length}건이 있으나 좌표(lat/lng)가 없어 마커·동선선을 그릴 수 없습니다. [🔄 동기화] 또는 [📥 JSON 입력]을 확인해 주세요.`,
                         "normal"
                     );
                 } else {
-                    if (shouldCenter) {
-                        map.setCenter(initialCenter);
-                    }
-                    if (sendStack.length > 0) {
-                        setStatusBanner(
-                            `스택 ${sendStack.length}건이 있으나 좌표(lat/lng)가 없어 마커·동선선을 그릴 수 없습니다.`,
-                            "normal"
-                        );
-                    } else {
-                        setStatusBanner('스택 데이터가 없습니다. "📥 JSON 입력" 버튼으로 JSON 배열을 추가해 주세요.', "normal");
-                    }
+                    setStatusBanner(`${masterTag}스택 데이터가 없습니다. "📥 JSON 입력" 버튼으로 JSON 배열을 추가해 주세요.`, "normal");
                 }
-
-                renderNumberRouteLine();
             }
 
             renderInitialData(true);
