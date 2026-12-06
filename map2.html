@@ -384,9 +384,11 @@
             color: #495057;
             border-bottom: 1px solid #dee2e6;
             user-select: none;
+            overflow-x: auto;
         }
         .header-title-text {
             flex: 1;
+            min-width: 80px;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -402,6 +404,11 @@
             cursor: pointer;
             white-space: nowrap;
             flex-shrink: 0;
+        }
+        .bar-btn.import-btn {
+            background: #eef2ff;
+            color: #3730a3;
+            border-color: #a5b4fc;
         }
         .bar-btn.stack-btn {
             background: #e0f2fe;
@@ -687,6 +694,8 @@
     <div id="panel">
         <div id="panel-header-bar">
             <span id="panel-header-title" class="header-title-text">🌳 작업 스택 관리</span>
+            <input type="file" id="csv-file-input" accept=".csv,text/csv" style="display:none;" onchange="handleCsvFileSelected(event)">
+            <button id="import-csv-btn" class="bar-btn import-btn" type="button" onclick="triggerCsvFileImport()">📂 파일 가져오기</button>
             <button id="json-toggle-btn" class="bar-btn json-toggle-btn" type="button" onclick="toggleJsonInputVisibility()">📥 JSON 입력</button>
             <button id="stack-list-btn" class="bar-btn stack-btn" type="button" onclick="toggleStackDrawer()">📋 스택 (<span id="stack-count">0</span>)</button>
             <button id="mute-btn" class="bar-btn" type="button" onclick="toggleMuteAlert()">🔊 알림 ON</button>
@@ -726,10 +735,11 @@
 
     <script>
         // -------------------------------------------------------------
-        // 1. URL 파라미터 파싱(master_id, centerLat, centerLng, title) 및 지도 초기화
+        // 1. URL 파라미터 파싱(master_id, centerLat, centerLng, title, csv) 및 지도 초기화
         // -------------------------------------------------------------
         const params = new URLSearchParams(window.location.search);
         const masterId = (params.get("master_id") || "").trim();
+        const csvParam = (params.get("csv") || "").trim();
         const scopeKey = masterId || "default";
         const rawTitle = (params.get("title") || "").trim();
         if (rawTitle) {
@@ -780,6 +790,13 @@
             return NaN;
         }
 
+        function parseBooleanLoose(val) {
+            if (typeof val === "boolean") return val;
+            if (typeof val === "number") return val === 1;
+            const s = String(val ?? "").trim().toLowerCase();
+            return s === "true" || s === "1" || s === "yes" || s === "y" || s === "완료";
+        }
+
         function normalizeTreeNoKey(no) {
             return String(no ?? "").trim();
         }
@@ -816,6 +833,234 @@
             }
             return aStr.localeCompare(bStr, "ko", { numeric: true });
         }
+
+        // -------------------------------------------------------------
+        // CSV 파싱 (첫 행 헤더: master_id, no, species, quantity, lat, lng, finished)
+        // -------------------------------------------------------------
+        function parseCsvRowsToObjects(csvText) {
+            if (!csvText || typeof csvText !== "string") {
+                throw new Error("CSV 내용이 비어 있습니다.");
+            }
+
+            const cleanText = csvText.replace(/^\uFEFF/, "").trim();
+            if (!cleanText) {
+                throw new Error("CSV 데이터가 비어 있습니다.");
+            }
+
+            // 따옴표로 감싼 줄바꿈/쉼표까지 고려한 RFC-4180 스타일 파서
+            const matrix = [];
+            let currentRow = [];
+            let currentCell = "";
+            let inQuotes = false;
+
+            for (let i = 0; i < cleanText.length; i++) {
+                const ch = cleanText[i];
+                const nextCh = cleanText[i + 1];
+
+                if (inQuotes) {
+                    if (ch === '"' && nextCh === '"') {
+                        currentCell += '"';
+                        i++;
+                    } else if (ch === '"') {
+                        inQuotes = false;
+                    } else {
+                        currentCell += ch;
+                    }
+                } else {
+                    if (ch === '"') {
+                        inQuotes = true;
+                    } else if (ch === ",") {
+                        currentRow.push(currentCell.trim());
+                        currentCell = "";
+                    } else if (ch === "\r" && nextCh === "\n") {
+                        currentRow.push(currentCell.trim());
+                        matrix.push(currentRow);
+                        currentRow = [];
+                        currentCell = "";
+                        i++;
+                    } else if (ch === "\n" || ch === "\r") {
+                        currentRow.push(currentCell.trim());
+                        matrix.push(currentRow);
+                        currentRow = [];
+                        currentCell = "";
+                    } else {
+                        currentCell += ch;
+                    }
+                }
+            }
+            if (currentCell.length > 0 || currentRow.length > 0) {
+                currentRow.push(currentCell.trim());
+                matrix.push(currentRow);
+            }
+
+            const nonEmptyRows = matrix.filter(r => r.some(cell => cell !== ""));
+            if (nonEmptyRows.length < 2) {
+                throw new Error("CSV 헤더 및 데이터 행이 필요합니다.");
+            }
+
+            const headers = nonEmptyRows[0].map(h => String(h || "").trim().toLowerCase());
+            const colIndex = (name, fallbackIdx) => {
+                const idx = headers.indexOf(name);
+                return idx !== -1 ? idx : fallbackIdx;
+            };
+
+            const idxMaster = colIndex("master_id", 0);
+            const idxNo = colIndex("no", 1);
+            const idxSpecies = colIndex("species", 2);
+            const idxQty = colIndex("quantity", 3);
+            const idxLat = colIndex("lat", 4);
+            const idxLng = colIndex("lng", 5);
+            const idxFinished = colIndex("finished", 6);
+
+            const parsedItems = [];
+            for (let r = 1; r < nonEmptyRows.length; r++) {
+                const cells = nonEmptyRows[r];
+                const rowMasterId = (cells[idxMaster] || "").trim() || masterId;
+                const noVal = normalizeTreeNoKey(cells[idxNo] ?? "");
+                if (!noVal) continue;
+
+                const speciesVal = (cells[idxSpecies] || "").trim() || "-";
+                const qtyParsed = parseInt(cells[idxQty], 10);
+                const quantityVal = Number.isFinite(qtyParsed) && qtyParsed > 0 ? qtyParsed : 1;
+                const latVal = parseCoord(cells[idxLat]);
+                const lngVal = parseCoord(cells[idxLng]);
+                const finishedVal = parseBooleanLoose(cells[idxFinished]);
+
+                parsedItems.push({
+                    master_id: rowMasterId,
+                    tree_id: noVal,
+                    no: noVal,
+                    species: speciesVal,
+                    quantity: quantityVal,
+                    lat: Number.isFinite(latVal) ? latVal : null,
+                    lng: Number.isFinite(lngVal) ? lngVal : null,
+                    finished: finishedVal,
+                    saved_at: new Date().toISOString()
+                });
+            }
+
+            if (parsedItems.length === 0) {
+                throw new Error("유효한 수목 행(no)이 CSV에 없습니다.");
+            }
+
+            return parsedItems;
+        }
+
+        function applyParsedCsvToStack(parsedItems, options = { overwriteExisting: false, sourceLabel: "CSV" }) {
+            if (!options.overwriteExisting && sendStack.length > 0) {
+                return false;
+            }
+
+            stopBlinking();
+            exitEditModeOnly(true);
+
+            sendStack = parsedItems.map(item => ({
+                master_id: item.master_id || masterId,
+                tree_id: normalizeTreeNoKey(item.tree_id ?? item.no),
+                species: item.species || "-",
+                quantity: parseInt(item.quantity, 10) || 1,
+                finished: Boolean(item.finished),
+                lat: Number.isFinite(parseCoord(item.lat)) ? parseCoord(item.lat) : null,
+                lng: Number.isFinite(parseCoord(item.lng)) ? parseCoord(item.lng) : null,
+                saved_at: item.saved_at || new Date().toISOString()
+            }));
+
+            persistSendStack();
+
+            if (map) {
+                const validRows = sendStack
+                    .filter(st => Number.isFinite(st.lat) && Number.isFinite(st.lng))
+                    .map(st => ({
+                        no: st.tree_id,
+                        species: st.species,
+                        quantity: st.quantity,
+                        finished: st.finished,
+                        lat: st.lat,
+                        lng: st.lng
+                    }));
+                renderMarkersFromRows(validRows, { addAllToStack: false, centerMap: true });
+            } else {
+                updateWorkStatusBoard();
+            }
+
+            const { remainingQty } = getQuantityStats();
+            setStatusBanner(
+                `${options.sourceLabel} 기준 스택 ${sendStack.length}건 생성 완료 · 잔여 ${remainingQty.toLocaleString()}주`,
+                "success"
+            );
+            return true;
+        }
+
+        async function loadCsvFromParamIfStackEmpty() {
+            if (!csvParam || sendStack.length > 0) {
+                return;
+            }
+
+            let csvText = csvParam;
+            if (/^https?:\/\//i.test(csvParam)) {
+                try {
+                    const res = await fetch(csvParam);
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    csvText = await res.text();
+                } catch (err) {
+                    setStatusBanner(`CSV URL 불러오기 실패: ${err.message}`, "error");
+                    return;
+                }
+            } else {
+                try {
+                    csvText = decodeURIComponent(csvParam);
+                } catch (e) {
+                    csvText = csvParam;
+                }
+            }
+
+            try {
+                const parsedItems = parseCsvRowsToObjects(csvText);
+                applyParsedCsvToStack(parsedItems, {
+                    overwriteExisting: false,
+                    sourceLabel: "파라미터 CSV"
+                });
+            } catch (err) {
+                setStatusBanner(`파라미터 CSV 파싱 오류: ${err.message}`, "error");
+            }
+        }
+
+        // 파일로부터 가져오기 (기존 스택이 있어도 지우고 파일 데이터로 새 스택 생성)
+        window.triggerCsvFileImport = function() {
+            const fileInput = document.getElementById("csv-file-input");
+            if (!fileInput) return;
+            fileInput.value = "";
+            fileInput.click();
+        };
+
+        window.handleCsvFileSelected = function(event) {
+            const file = event && event.target && event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const text = String(e.target.result || "");
+                    const parsedItems = parseCsvRowsToObjects(text);
+                    applyParsedCsvToStack(parsedItems, {
+                        overwriteExisting: true,
+                        sourceLabel: `파일(${file.name})`
+                    });
+                    playBeep("info");
+                    alert(`기존 스택을 비우고 "${file.name}"에서 ${parsedItems.length}건의 스택을 생성했습니다.`);
+                } catch (err) {
+                    setStatusBanner(`CSV 파일 가져오기 오류: ${err.message}`, "error");
+                    playBeep("error");
+                    alert(`CSV 파일을 불러올 수 없습니다.\n${err.message}`);
+                }
+            };
+            reader.onerror = function() {
+                setStatusBanner("CSV 파일을 읽는 중 오류가 발생했습니다.", "error");
+                playBeep("error");
+                alert("CSV 파일을 읽는 중 오류가 발생했습니다.");
+            };
+            reader.readAsText(file, "UTF-8");
+        };
 
         function updateRouteButtonUI() {
             const btn = document.getElementById("route-btn");
@@ -2772,11 +3017,13 @@
                         "normal"
                     );
                 } else {
-                    setStatusBanner(`${masterTag}스택 데이터가 없습니다. "📥 JSON 입력" 버튼으로 JSON 배열을 추가해 주세요.`, "normal");
+                    setStatusBanner(`${masterTag}스택 데이터가 없습니다. "📂 파일 가져오기" 또는 "📥 JSON 입력"을 이용해 주세요.`, "normal");
                 }
             }
 
             renderInitialData(true);
+            loadCsvFromParamIfStackEmpty();
+
             requestAnimationFrame(() => {
                 renderInitialData(true);
             });
@@ -2797,6 +3044,6 @@
                 }
             });
         }
-    </script>
+    });
 </body>
 </html>
