@@ -403,14 +403,6 @@
             white-space: nowrap;
             flex-shrink: 0;
         }
-        .bar-btn.sync-btn {
-            background: #eef2ff;
-            color: #3730a3;
-            border-color: #a5b4fc;
-        }
-        .bar-btn.sync-btn:hover {
-            background: #e0e7ff;
-        }
         .bar-btn.stack-btn {
             background: #e0f2fe;
             color: #0369a1;
@@ -695,7 +687,6 @@
     <div id="panel">
         <div id="panel-header-bar">
             <span id="panel-header-title" class="header-title-text">🌳 작업 스택 관리</span>
-            <button id="sync-btn" class="bar-btn sync-btn" type="button" onclick="syncStackAndMapNow()" title="스택 데이터와 지도 원번호·동선선 동기화">🔄 동기화</button>
             <button id="json-toggle-btn" class="bar-btn json-toggle-btn" type="button" onclick="toggleJsonInputVisibility()">📥 JSON 입력</button>
             <button id="stack-list-btn" class="bar-btn stack-btn" type="button" onclick="toggleStackDrawer()">📋 스택 (<span id="stack-count">0</span>)</button>
             <button id="mute-btn" class="bar-btn" type="button" onclick="toggleMuteAlert()">🔊 알림 ON</button>
@@ -1026,7 +1017,7 @@
         }
 
         // -------------------------------------------------------------
-        // 원번호 찾기 및 동기화 기능
+        // 원번호 찾기 및 스택 연동
         // -------------------------------------------------------------
         function syncMarkerWithStackItem(stackItem) {
             if (!stackItem) return;
@@ -2128,49 +2119,6 @@
             return { mode: "empty", count: sendStack.length };
         }
 
-        window.syncStackAndMapNow = function() {
-            ensureAudioContext();
-            loadSendStack();
-
-            if (!isRouteLineVisible && sendStack.length >= 2) {
-                isRouteLineVisible = true;
-                updateRouteButtonUI();
-            }
-
-            if (!map) {
-                setStatusBanner(`스택 ${sendStack.length}건 불러오기 완료 (지도 초기화 대기 중)`, "normal");
-                return;
-            }
-
-            const result = renderStackAndMapNow(true);
-            setTimeout(() => {
-                renderStackAndMapNow(false);
-            }, 180);
-
-            const masterTag = masterId ? `[${masterId}] ` : "";
-            if (result.mode === "stack") {
-                setStatusBanner(
-                    `${masterTag}동기화 완료: 스택 ${result.count}건 원번호 마커 및 동선선 표시`,
-                    "success"
-                );
-                playBeep("info");
-            } else if (result.mode === "json") {
-                setStatusBanner(
-                    `${masterTag}동기화 완료: JSON ${result.count}건 원번호 마커 및 동선선 표시`,
-                    "success"
-                );
-                playBeep("info");
-            } else if (sendStack.length > 0) {
-                setStatusBanner(
-                    `${masterTag}스택 ${sendStack.length}건이 있으나 유효한 좌표(lat/lng)가 없어 원번호·동선선을 그릴 수 없습니다.`,
-                    "error"
-                );
-                playBeep("error");
-            } else {
-                setStatusBanner(`${masterTag}동기화 완료: 표시할 스택 데이터가 없습니다.`, "normal");
-            }
-        };
-
         window.applyManualJsonData = function(rawTextOverride = null, silent = false) {
             const textarea = document.getElementById("json-source-input");
             const rawText = (typeof rawTextOverride === "string")
@@ -2820,7 +2768,7 @@
                     );
                 } else if (sendStack.length > 0) {
                     setStatusBanner(
-                        `${masterTag}스택 ${sendStack.length}건이 있으나 좌표(lat/lng)가 없어 마커·동선선을 그릴 수 없습니다. [🔄 동기화] 또는 [📥 JSON 입력]을 확인해 주세요.`,
+                        `${masterTag}스택 ${sendStack.length}건이 있으나 좌표(lat/lng)가 없어 마커·동선선을 그릴 수 없습니다. [📥 JSON 입력]을 확인해 주세요.`,
                         "normal"
                     );
                 } else {
