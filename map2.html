@@ -408,6 +408,16 @@
             color: #0369a1;
             border-color: #7dd3fc;
         }
+        .bar-btn.json-toggle-btn {
+            background: #f0fdfa;
+            color: #0f766e;
+            border-color: #99f6e4;
+        }
+        .bar-btn.json-toggle-btn.active {
+            background: #0f766e;
+            color: #ffffff;
+            border-color: #0f766e;
+        }
         .bar-btn.form-toggle-btn {
             background: #ffffff;
             color: #0f172a;
@@ -429,15 +439,18 @@
             50% { opacity: 0.7; }
         }
 
-        /* JSON 직접 입력 영역 */
+        /* JSON 직접 입력 영역 (시작 시 숨김, 토글로 표시) */
         .json-input-box {
+            display: none;
             background: #f8fafc;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
             padding: 6px 8px;
-            display: flex;
             flex-direction: column;
             gap: 5px;
+        }
+        .json-input-box.visible {
+            display: flex;
         }
         .json-input-header {
             display: flex;
@@ -447,6 +460,16 @@
             font-size: 11.5px;
             font-weight: 700;
             color: #1e293b;
+        }
+        .btn-hide-json-inline {
+            background: #ffffff;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
         }
         #json-source-input {
             width: 100%;
@@ -664,6 +687,7 @@
     <div id="panel">
         <div id="panel-header-bar">
             <span class="header-title-text">🌳 작업 스택 관리</span>
+            <button id="json-toggle-btn" class="bar-btn json-toggle-btn" type="button" onclick="toggleJsonInputVisibility()">📥 JSON 입력</button>
             <button id="stack-list-btn" class="bar-btn stack-btn" type="button" onclick="toggleStackDrawer()">📋 스택 (<span id="stack-count">0</span>)</button>
             <button id="mute-btn" class="bar-btn" type="button" onclick="toggleMuteAlert()">🔊 알림 ON</button>
             <button id="voice-btn" class="bar-btn" type="button" onclick="toggleVoiceRecognition()">🎙️ 음성 OFF</button>
@@ -671,10 +695,11 @@
         </div>
 
         <div id="panel-body">
-            <!-- JSON 직접 입력 영역 -->
-            <div class="json-input-box">
+            <!-- JSON 직접 입력 영역 (시작 시 숨김, 필요 시 보이기) -->
+            <div id="json-input-box" class="json-input-box">
                 <div class="json-input-header">
                     <span>JSON 직접 입력 (배열 형태)</span>
+                    <button type="button" class="btn-hide-json-inline" onclick="toggleJsonInputVisibility(false)">숨기기</button>
                 </div>
                 <textarea id="json-source-input" placeholder='[{"no":1,"species":"장송","quantity":1,"lat":37.385142785130675,"lng":126.63602716064719,"finished":false},{"no":2,"species":"장송","quantity":2,"lat":37.384988379805165,"lng":126.63562705500433,"finished":false}]'></textarea>
                 <div class="manual-json-actions">
@@ -808,6 +833,40 @@
                 isRouteLineVisible ? "원번호 순서 동선선이 표시됩니다." : "원번호 순서 동선선이 숨겨졌습니다.",
                 "normal"
             );
+        };
+
+        // -------------------------------------------------------------
+        // JSON 직접 입력 영역 보이기 / 숨기기 (기본값: 숨김)
+        // -------------------------------------------------------------
+        function applyJsonInputVisibility(isVisible, shouldRelayout = true) {
+            const box = document.getElementById("json-input-box");
+            const btn = document.getElementById("json-toggle-btn");
+            if (!box || !btn) return;
+
+            box.classList.toggle("visible", Boolean(isVisible));
+            btn.classList.toggle("active", Boolean(isVisible));
+            btn.textContent = isVisible ? "📥 JSON 숨기기" : "📥 JSON 입력";
+
+            if (shouldRelayout) {
+                setTimeout(() => {
+                    map.relayout();
+                }, 120);
+            }
+        }
+
+        window.toggleJsonInputVisibility = function(forceVisible = null) {
+            const box = document.getElementById("json-input-box");
+            if (!box) return;
+
+            const nextVisible = (typeof forceVisible === "boolean")
+                ? forceVisible
+                : !box.classList.contains("visible");
+
+            if (nextVisible) {
+                applyFormVisibility(false, false);
+            }
+
+            applyJsonInputVisibility(nextVisible, true);
         };
 
         // -------------------------------------------------------------
@@ -1852,6 +1911,7 @@
                 renderMarkersFromRows(validRows, { addAllToStack: true });
 
                 if (!silent) {
+                    applyJsonInputVisibility(false, true);
                     setStatusBanner(
                         `JSON ${validRows.length}건 마커 및 스택(${sendStack.length}건) 생성 완료`,
                         "success"
@@ -2418,9 +2478,10 @@
             }
         };
 
-        // 초기 설정 및 저장된 JSON / 폼 숨김 상태 복원
+        // 초기 설정: JSON 입력 영역은 시작 시 항상 숨김 상태로 초기화
         loadSendStack();
         updateRouteButtonUI();
+        applyJsonInputVisibility(false, false);
 
         try {
             const savedJson = localStorage.getItem(MANUAL_JSON_KEY);
@@ -2442,7 +2503,7 @@
                 : false;
 
             if (!applied) {
-                setStatusBanner("JSON 배열을 입력한 뒤 [JSON으로 마커·스택 생성]을 눌러주세요.", "normal");
+                setStatusBanner('상단의 "📥 JSON 입력" 버튼을 눌러 JSON 배열을 입력해 주세요.', "normal");
             }
         }, 200);
     </script>
