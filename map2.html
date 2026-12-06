@@ -410,25 +410,10 @@
             white-space: nowrap;
             flex-shrink: 0;
         }
-        .bar-btn.sync-btn {
-            background: #eef2ff;
-            color: #3730a3;
-            border-color: #a5b4fc;
-        }
         .bar-btn.stack-btn {
             background: #e0f2fe;
             color: #0369a1;
             border-color: #7dd3fc;
-        }
-        .bar-btn.json-toggle-btn {
-            background: #f0fdfa;
-            color: #0f766e;
-            border-color: #99f6e4;
-        }
-        .bar-btn.json-toggle-btn.active {
-            background: #0f766e;
-            color: #ffffff;
-            border-color: #0f766e;
         }
         .bar-btn.form-toggle-btn {
             background: #ffffff;
@@ -449,83 +434,6 @@
         @keyframes pulseMic {
             0%, 100% { opacity: 1; }
             50% { opacity: 0.7; }
-        }
-
-        /* JSON 직접 입력 영역 (시작 시 숨김, 토글로 표시) */
-        .json-input-box {
-            display: none;
-            background: #f8fafc;
-            border: 1px solid #cbd5e1;
-            border-radius: 6px;
-            padding: 6px 8px;
-            flex-direction: column;
-            gap: 5px;
-        }
-        .json-input-box.visible {
-            display: flex;
-        }
-        .json-input-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 6px;
-            font-size: 11.5px;
-            font-weight: 700;
-            color: #1e293b;
-        }
-        .btn-hide-json-inline {
-            background: #ffffff;
-            color: #475569;
-            border: 1px solid #cbd5e1;
-            border-radius: 4px;
-            padding: 2px 6px;
-            font-size: 10px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-        #json-source-input {
-            width: 100%;
-            min-height: 56px;
-            max-height: 115px;
-            resize: vertical;
-            border-radius: 6px;
-            border: 1px solid #94a3b8;
-            padding: 6px 8px;
-            font-size: 11px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            box-sizing: border-box;
-            color: #0f172a;
-            background: #ffffff;
-        }
-        .manual-json-actions {
-            display: flex;
-            gap: 6px;
-            align-items: center;
-        }
-        .btn-apply-json {
-            height: 30px;
-            padding: 0 10px;
-            border-radius: 5px;
-            border: none;
-            background: #0f766e;
-            color: #ffffff;
-            font-size: 11.5px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-        .btn-apply-json:hover {
-            background: #115e59;
-        }
-        .btn-clear-json {
-            height: 30px;
-            padding: 0 8px;
-            border-radius: 5px;
-            border: 1px solid #cbd5e1;
-            background: #ffffff;
-            color: #475569;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
         }
 
         #voice-status-bar {
@@ -728,8 +636,6 @@
     <div id="panel">
         <div id="panel-header-bar">
             <span class="header-title-text">🌳 작업 스택 관리</span>
-            <button id="sync-btn" class="bar-btn sync-btn" type="button" onclick="syncStackAndMapNow()">🔄 동기화</button>
-            <button id="json-toggle-btn" class="bar-btn json-toggle-btn" type="button" onclick="toggleJsonInputVisibility()">📥 JSON 입력</button>
             <button id="stack-list-btn" class="bar-btn stack-btn" type="button" onclick="toggleStackDrawer()">📋 스택 (<span id="stack-count">0</span>)</button>
             <button id="mute-btn" class="bar-btn" type="button" onclick="toggleMuteAlert()">🔊 알림 ON</button>
             <button id="voice-btn" class="bar-btn" type="button" onclick="toggleVoiceRecognition()">🎙️ 음성 OFF</button>
@@ -737,19 +643,6 @@
         </div>
 
         <div id="panel-body">
-            <!-- JSON 직접 입력 영역 (시작 시 숨김, 토글로 표시) -->
-            <div id="json-input-box" class="json-input-box">
-                <div class="json-input-header">
-                    <span>JSON 직접 입력 (배열 형태)</span>
-                    <button type="button" class="btn-hide-json-inline" onclick="toggleJsonInputVisibility(false)">숨기기</button>
-                </div>
-                <textarea id="json-source-input" placeholder='[{"no":1,"species":"장송","quantity":1,"lat":37.385142785130675,"lng":126.63602716064719,"finished":false},{"no":2,"species":"장송","quantity":2,"lat":37.384988379805165,"lng":126.63562705500433,"finished":false}]'></textarea>
-                <div class="manual-json-actions">
-                    <button type="button" class="btn-apply-json" onclick="applyManualJsonData()">📥 JSON으로 마커·스택 생성</button>
-                    <button type="button" class="btn-clear-json" onclick="clearManualJsonInput()">입력 지우기</button>
-                </div>
-            </div>
-
             <div id="voice-status-bar">
                 <strong>🎙️ 상태:</strong> <span id="voice-status-text">대기 중 ("3번 찾기", "15번 시작", "완료", "14번 완료", "14번 취소")</span>
             </div>
@@ -799,7 +692,6 @@
         let isStackDrawerOpen = false;
         let editingTreeId = null;
 
-        const MANUAL_JSON_KEY = "tree_work_manual_json";
         const FORM_HIDDEN_KEY = "tree_work_form_hidden";
         const STACK_STORAGE_KEY = "tree_work_send_stack";
 
@@ -1050,7 +942,7 @@
                     }));
 
                 if (map) {
-                    renderMarkersFromRows(mappableRows, { addAllToStack: false, centerMap: true });
+                    renderMarkersFromRows(mappableRows, { centerMap: true });
                     renderNumberRouteLine();
                 }
 
@@ -1061,41 +953,6 @@
                 return { ok: false, count: 0, records: [], error: err.message };
             }
         }
-
-        // -------------------------------------------------------------
-        // JSON 직접 입력 영역 보이기 / 숨기기 (기본값: 숨김)
-        // -------------------------------------------------------------
-        function applyJsonInputVisibility(isVisible, shouldRelayout = true) {
-            const box = document.getElementById("json-input-box");
-            const btn = document.getElementById("json-toggle-btn");
-            if (!box || !btn) return;
-
-            box.classList.toggle("visible", Boolean(isVisible));
-            btn.classList.toggle("active", Boolean(isVisible));
-            btn.textContent = isVisible ? "📥 JSON 숨기기" : "📥 JSON 입력";
-
-            if (shouldRelayout && map) {
-                setTimeout(() => {
-                    map.relayout();
-                    renderNumberRouteLine();
-                }, 120);
-            }
-        }
-
-        window.toggleJsonInputVisibility = function(forceVisible = null) {
-            const box = document.getElementById("json-input-box");
-            if (!box) return;
-
-            const nextVisible = (typeof forceVisible === "boolean")
-                ? forceVisible
-                : !box.classList.contains("visible");
-
-            if (nextVisible) {
-                applyFormVisibility(false, false);
-            }
-
-            applyJsonInputVisibility(nextVisible, true);
-        };
 
         // -------------------------------------------------------------
         // 작업 스택 관리 폼 숨기기 / 펼치기
@@ -1241,7 +1098,7 @@
         }
 
         // -------------------------------------------------------------
-        // 원번호 찾기 및 동기화 기능
+        // 원번호 찾기 및 마커-스택 연동
         // -------------------------------------------------------------
         function syncMarkerWithStackItem(stackItem) {
             if (!stackItem) return;
@@ -1298,118 +1155,6 @@
             const inputEl = document.getElementById("findTreeNo");
             const val = inputEl ? inputEl.value : "";
             locateTreeByNumber(val, "원번호 찾기");
-        };
-
-        function collectFallbackCoordsFromLocalStorage() {
-            const coordMap = new Map();
-            const keys = [STACK_STORAGE_KEY, MANUAL_JSON_KEY];
-            for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i);
-                if (k && k.startsWith("tree_injection_offline_stack_")) {
-                    keys.push(k);
-                }
-            }
-
-            keys.forEach(k => {
-                try {
-                    const raw = localStorage.getItem(k);
-                    if (!raw) return;
-                    const parsed = JSON.parse(raw);
-                    if (!Array.isArray(parsed)) return;
-                    parsed.forEach(entry => {
-                        const idKey = normalizeTreeNoKey(entry.tree_id ?? entry.no);
-                        const lat = parseCoord(entry.lat);
-                        const lng = parseCoord(entry.lng);
-                        if (idKey && Number.isFinite(lat) && Number.isFinite(lng) && !coordMap.has(idKey)) {
-                            coordMap.set(idKey, {
-                                lat,
-                                lng,
-                                species: entry.species || "-",
-                                quantity: parseInt(entry.quantity, 10) || 1,
-                                finished: parseBooleanFlag(entry.finished)
-                            });
-                        }
-                    });
-                } catch (e) {}
-            });
-
-            return coordMap;
-        }
-
-        window.syncStackAndMapNow = async function() {
-            if (!map) return;
-
-            if (csvParamUrl) {
-                const csvRes = await loadCsvAndPopulateStack(csvParamUrl);
-                if (csvRes.ok) {
-                    setStatusBanner(
-                        `CSV(${csvParamUrl}) 동기화 완료 · 스택 ${sendStack.length}건, 마커 ${markerList.length}개`,
-                        "success"
-                    );
-                    playBeep("info");
-                    return;
-                }
-            }
-
-            loadSendStack();
-            const textarea = document.getElementById("json-source-input");
-            let savedJsonText = textarea ? textarea.value.trim() : "";
-            if (!savedJsonText) {
-                try {
-                    savedJsonText = (localStorage.getItem(MANUAL_JSON_KEY) || "").trim();
-                    if (savedJsonText && textarea) textarea.value = savedJsonText;
-                } catch (e) {}
-            }
-
-            const coordLookup = collectFallbackCoordsFromLocalStorage();
-            let hydratedCount = 0;
-            sendStack.forEach(st => {
-                const key = normalizeTreeNoKey(st.tree_id);
-                const lat = parseCoord(st.lat);
-                const lng = parseCoord(st.lng);
-                if ((!Number.isFinite(lat) || !Number.isFinite(lng)) && coordLookup.has(key)) {
-                    const fb = coordLookup.get(key);
-                    st.lat = fb.lat;
-                    st.lng = fb.lng;
-                    hydratedCount++;
-                }
-            });
-            if (hydratedCount > 0) {
-                persistSendStack();
-            }
-
-            map.relayout();
-            const { stackRows, jsonRows } = buildInitialRowsFromStackAndJson(savedJsonText);
-
-            if (stackRows.length > 0) {
-                renderMarkersFromRows(stackRows, { addAllToStack: false, centerMap: true });
-                renderNumberRouteLine();
-                setStatusBanner(
-                    `동기화 완료 · 스택 ${sendStack.length}건, 마커 ${markerList.length}개 표시`,
-                    "success"
-                );
-                playBeep("info");
-            } else if (jsonRows.length > 0) {
-                renderMarkersFromRows(jsonRows, { addAllToStack: true, centerMap: true });
-                renderNumberRouteLine();
-                setStatusBanner(
-                    `동기화 완료 · JSON ${jsonRows.length}건 스택·마커·동선선 반영`,
-                    "success"
-                );
-                playBeep("info");
-            } else {
-                renderNumberRouteLine();
-                updateWorkStatusBoard();
-                renderStackDrawer();
-                if (sendStack.length > 0) {
-                    setStatusBanner(
-                        `스택 ${sendStack.length}건 확인됨 (좌표 lat/lng가 없어 지도 마커·동선선 생략)`,
-                        "normal"
-                    );
-                } else {
-                    setStatusBanner("동기화 완료 · 표시할 스택 데이터가 없습니다.", "normal");
-                }
-            }
         };
 
         // -------------------------------------------------------------
@@ -1555,30 +1300,6 @@
             }
             persistSendStack();
             return entry;
-        }
-
-        function populateStackFromRows(rows) {
-            sendStack = rows.map(r => {
-                const key = normalizeTreeNoKey(r.no);
-                const existing = sendStack.find(st => normalizeTreeNoKey(st.tree_id) === key);
-                const resolvedFinished = (r.finished !== undefined && r.finished !== null)
-                    ? Boolean(r.finished)
-                    : (existing ? Boolean(existing.finished) : false);
-                const resolvedQty = parseInt(r.quantity, 10) || (existing ? existing.quantity : 1);
-                const rLat = parseCoord(r.lat);
-                const rLng = parseCoord(r.lng);
-                return {
-                    master_id: r.master_id || (existing ? existing.master_id : ""),
-                    tree_id: key,
-                    species: r.species || (existing ? existing.species : "-"),
-                    quantity: resolvedQty,
-                    finished: resolvedFinished,
-                    lat: Number.isFinite(rLat) ? rLat : (existing ? existing.lat : null),
-                    lng: Number.isFinite(rLng) ? rLng : (existing ? existing.lng : null),
-                    saved_at: new Date().toISOString()
-                };
-            });
-            persistSendStack();
         }
 
         window.toggleStackRowFinished = function(index, isFinished) {
@@ -2192,29 +1913,9 @@
         }
 
         // -------------------------------------------------------------
-        // JSON 직접 입력 데이터 파싱 및 마커·스택 반영
+        // 마커 렌더링 및 스택 기반 초기 데이터 구성
         // -------------------------------------------------------------
-        function normalizeRawTreeRows(rawData) {
-            let parsed = rawData;
-            if (typeof parsed === "string") {
-                parsed = JSON.parse(parsed);
-            }
-            if (!Array.isArray(parsed)) {
-                throw new Error("JSON 최상위 구조가 배열([ ... ]) 형태여야 합니다.");
-            }
-
-            return parsed.map(r => ({
-                master_id: r.master_id || "",
-                no: r.no,
-                species: r.species || "-",
-                quantity: parseInt(r.quantity, 10) || 1,
-                finished: parseBooleanFlag(r.finished),
-                lat: parseCoord(r.lat),
-                lng: parseCoord(r.lng)
-            }));
-        }
-
-        function renderMarkersFromRows(rows, options = { addAllToStack: true, centerMap: true }) {
+        function renderMarkersFromRows(rows, options = { centerMap: true }) {
             if (!map) return;
 
             stopBlinking();
@@ -2222,11 +1923,6 @@
             markerList.length = 0;
 
             const validRows = rows.filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng));
-
-            if (options.addAllToStack) {
-                populateStackFromRows(validRows);
-            }
-
             const sortedValidRows = [...validRows].sort((a, b) => compareTreeNoAsc(a.no, b.no));
 
             sortedValidRows.forEach((row) => {
@@ -2277,24 +1973,7 @@
             renderStackDrawer();
         }
 
-        function buildInitialRowsFromStackAndJson(savedJsonText) {
-            let jsonRows = [];
-            if (savedJsonText && savedJsonText.trim()) {
-                try {
-                    jsonRows = normalizeRawTreeRows(savedJsonText.trim());
-                } catch (e) {
-                    jsonRows = [];
-                }
-            }
-
-            const jsonByNo = new Map();
-            jsonRows.forEach(r => {
-                const key = normalizeTreeNoKey(r.no);
-                if (key && Number.isFinite(r.lat) && Number.isFinite(r.lng)) {
-                    jsonByNo.set(key, r);
-                }
-            });
-
+        function buildInitialRowsFromStack() {
             const stackRows = [];
             const seenKeys = new Set();
 
@@ -2303,22 +1982,15 @@
                 .forEach(st => {
                     const key = normalizeTreeNoKey(st.tree_id);
                     if (!key || seenKeys.has(key)) return;
-                    const fallbackJson = jsonByNo.get(key);
-                    const stLat = parseCoord(st.lat);
-                    const stLng = parseCoord(st.lng);
-                    const lat = Number.isFinite(stLat)
-                        ? stLat
-                        : (fallbackJson ? fallbackJson.lat : NaN);
-                    const lng = Number.isFinite(stLng)
-                        ? stLng
-                        : (fallbackJson ? fallbackJson.lng : NaN);
+                    const lat = parseCoord(st.lat);
+                    const lng = parseCoord(st.lng);
 
                     if (Number.isFinite(lat) && Number.isFinite(lng)) {
                         seenKeys.add(key);
                         stackRows.push({
                             no: st.tree_id,
-                            species: st.species || (fallbackJson ? fallbackJson.species : "-"),
-                            quantity: parseInt(st.quantity, 10) || (fallbackJson ? fallbackJson.quantity : 1),
+                            species: st.species || "-",
+                            quantity: parseInt(st.quantity, 10) || 1,
                             finished: Boolean(st.finished),
                             lat: lat,
                             lng: lng
@@ -2326,63 +1998,8 @@
                     }
                 });
 
-            return { stackRows, jsonRows };
+            return stackRows;
         }
-
-        window.applyManualJsonData = function(rawTextOverride = null, silent = false) {
-            const textarea = document.getElementById("json-source-input");
-            const rawText = (typeof rawTextOverride === "string")
-                ? rawTextOverride
-                : (textarea ? textarea.value.trim() : "");
-
-            if (!rawText) {
-                if (!silent) {
-                    alert("JSON 형식의 텍스트를 입력해 주세요.");
-                }
-                return false;
-            }
-
-            try {
-                const rows = normalizeRawTreeRows(rawText);
-                const validRows = rows.filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng));
-                if (!validRows.length) {
-                    throw new Error("유효한 위도(lat), 경도(lng)가 포함된 항목이 없습니다.");
-                }
-
-                try {
-                    localStorage.setItem(MANUAL_JSON_KEY, rawText);
-                } catch (e) {}
-
-                renderMarkersFromRows(validRows, { addAllToStack: true, centerMap: true });
-
-                if (!silent) {
-                    applyJsonInputVisibility(false, true);
-                    setStatusBanner(
-                        `JSON ${validRows.length}건 마커 및 스택(${sendStack.length}건) 생성 완료`,
-                        "success"
-                    );
-                    playBeep("info");
-                    alert(`마커 ${validRows.length}개가 생성되고 스택 목록(${sendStack.length}건)에 추가되었습니다.`);
-                }
-                return true;
-            } catch (err) {
-                if (!silent) {
-                    setStatusBanner(`JSON 파싱 오류: ${err.message}`, "error");
-                    playBeep("error");
-                    alert(`JSON 형식을 확인해 주세요.\n${err.message}`);
-                }
-                return false;
-            }
-        };
-
-        window.clearManualJsonInput = function() {
-            const textarea = document.getElementById("json-source-input");
-            if (textarea) textarea.value = "";
-            try {
-                localStorage.removeItem(MANUAL_JSON_KEY);
-            } catch (e) {}
-            setStatusBanner("입력한 JSON 텍스트를 비웠습니다.", "normal");
-        };
 
         function applyPostStackState(record, wasEdit = false) {
             const actionLabel = wasEdit ? "수정 저장" : (record.finished ? "작업완료" : "미완료");
@@ -2925,18 +2542,11 @@
             }
         };
 
-        // 초기 설정: 스택 목록 로드 및 카카오맵 준비 후 CSV / 스택 / JSON 기반 원번호·동선선 표시
+        // 초기 설정: 스택 목록 로드 및 카카오맵 준비 후 CSV / 스택 기반 원번호·동선선 표시
         loadSendStack();
         updateRouteButtonUI();
-        applyJsonInputVisibility(false, false);
 
-        let savedJsonText = "";
         try {
-            savedJsonText = localStorage.getItem(MANUAL_JSON_KEY) || "";
-            const textarea = document.getElementById("json-source-input");
-            if (savedJsonText && textarea) {
-                textarea.value = savedJsonText;
-            }
             const savedFormHidden = localStorage.getItem(FORM_HIDDEN_KEY) === "true";
             applyFormVisibility(savedFormHidden, false);
         } catch (e) {}
@@ -2977,18 +2587,12 @@
                     }
                 }
 
-                const { stackRows, jsonRows } = buildInitialRowsFromStackAndJson(savedJsonText);
+                const stackRows = buildInitialRowsFromStack();
 
                 if (stackRows.length > 0) {
-                    renderMarkersFromRows(stackRows, { addAllToStack: false, centerMap: true });
+                    renderMarkersFromRows(stackRows, { centerMap: true });
                     setStatusBanner(
                         `스택 ${stackRows.length}건 기준 원번호 마커 및 동선선 표시 완료`,
-                        "normal"
-                    );
-                } else if (jsonRows.length > 0) {
-                    renderMarkersFromRows(jsonRows, { addAllToStack: true, centerMap: true });
-                    setStatusBanner(
-                        `저장된 JSON ${jsonRows.length}건 기준 원번호 마커·동선선 및 스택 반영 완료`,
                         "normal"
                     );
                 } else {
@@ -2999,7 +2603,7 @@
                             "normal"
                         );
                     } else {
-                        setStatusBanner('스택 데이터가 없습니다. ?csv=경로로 CSV를 넘기거나 "📥 JSON 입력"을 이용해 주세요.', "normal");
+                        setStatusBanner('스택 데이터가 없습니다. ?csv=경로 파라미터로 CSV 파일을 연결해 주세요.', "normal");
                     }
                 }
 
