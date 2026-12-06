@@ -726,12 +726,21 @@
 
     <script>
         // -------------------------------------------------------------
-        // 1. URL 파라미터 파싱 및 지도 초기화
+        // 1. URL 파라미터 파싱(centerLat, centerLng, title) 및 지도 초기화
         // -------------------------------------------------------------
         const params = new URLSearchParams(window.location.search);
-        const masterId = params.get("master_id") || "";
-        const centerLat = parseFloat(params.get("centerLat")) || 37.5665;
-        const centerLng = parseFloat(params.get("centerLng")) || 126.9780;
+        const rawTitle = (params.get("title") || "").trim();
+        if (rawTitle) {
+            document.title = `${rawTitle} 나무주사위치도`;
+        }
+
+        const rawCenterLat = params.get("centerLat");
+        const rawCenterLng = params.get("centerLng");
+        const hasExplicitCenter = rawCenterLat !== null && rawCenterLng !== null &&
+            !Number.isNaN(parseFloat(rawCenterLat)) && !Number.isNaN(parseFloat(rawCenterLng));
+
+        const centerLat = hasExplicitCenter ? parseFloat(rawCenterLat) : 37.5665;
+        const centerLng = hasExplicitCenter ? parseFloat(rawCenterLng) : 126.9780;
 
         const initialCenter = new kakao.maps.LatLng(centerLat, centerLng);
 
@@ -749,8 +758,9 @@
         let isStackDrawerOpen = false;
         let editingTreeId = null;
 
-        const MANUAL_JSON_KEY = "tree_work_manual_json_" + (masterId || "default");
-        const FORM_HIDDEN_KEY = "tree_work_form_hidden_" + (masterId || "default");
+        const MANUAL_JSON_KEY = "tree_work_manual_json";
+        const FORM_HIDDEN_KEY = "tree_work_form_hidden";
+        const STACK_STORAGE_KEY = "tree_work_send_stack";
 
         function normalizeTreeNoKey(no) {
             return String(no ?? "").trim();
@@ -902,7 +912,6 @@
             applyFormVisibility(nextHidden, true);
         };
 
-        const STACK_STORAGE_KEY = "tree_work_send_stack_" + (masterId || "default");
         let sendStack = [];
 
         function sortSendStackByTreeId() {
@@ -1082,9 +1091,8 @@
             }
 
             sortSendStackByTreeId();
-            const headers = ["master_id", "tree_id", "species", "quantity", "finished", "lat", "lng", "saved_at"];
+            const headers = ["tree_id", "species", "quantity", "finished", "lat", "lng", "saved_at"];
             const rows = sendStack.map(item => [
-                escapeCSVCell(item.master_id),
                 escapeCSVCell(item.tree_id),
                 escapeCSVCell(item.species),
                 escapeCSVCell(item.quantity),
@@ -1120,10 +1128,13 @@
                 const parsed = raw ? JSON.parse(raw) : [];
                 sendStack = Array.isArray(parsed)
                     ? parsed.map(item => ({
-                        ...item,
                         tree_id: normalizeTreeNoKey(item.tree_id),
+                        species: item.species || "-",
                         quantity: parseInt(item.quantity, 10) || 1,
-                        finished: Boolean(item.finished)
+                        finished: Boolean(item.finished),
+                        lat: typeof item.lat === "number" ? item.lat : (item.lat !== undefined && item.lat !== null && item.lat !== "" ? parseFloat(item.lat) : null),
+                        lng: typeof item.lng === "number" ? item.lng : (item.lng !== undefined && item.lng !== null && item.lng !== "" ? parseFloat(item.lng) : null),
+                        saved_at: item.saved_at || ""
                     }))
                     : [];
             } catch (e) {
@@ -1160,10 +1171,12 @@
                 item => normalizeTreeNoKey(item.tree_id) === targetKey
             );
             const entry = {
-                ...payload,
                 tree_id: targetKey,
+                species: payload.species || "-",
                 quantity: parseInt(payload.quantity, 10) || 1,
                 finished: Boolean(payload.finished),
+                lat: payload.lat ?? null,
+                lng: payload.lng ?? null,
                 saved_at: new Date().toISOString()
             };
             if (existingIdx !== -1) {
@@ -1184,7 +1197,6 @@
                     : (existing ? Boolean(existing.finished) : false);
                 const resolvedQty = parseInt(r.quantity, 10) || (existing ? existing.quantity : 1);
                 return {
-                    master_id: masterId,
                     tree_id: key,
                     species: r.species || (existing ? existing.species : "-"),
                     quantity: resolvedQty,
@@ -1877,8 +1889,12 @@
                 });
             });
 
-            if (options.centerMap !== false && sortedValidRows.length > 0) {
-                map.setCenter(new kakao.maps.LatLng(sortedValidRows[0].lat, sortedValidRows[0].lng));
+            if (options.centerMap !== false) {
+                if (hasExplicitCenter) {
+                    map.setCenter(initialCenter);
+                } else if (sortedValidRows.length > 0) {
+                    map.setCenter(new kakao.maps.LatLng(sortedValidRows[0].lat, sortedValidRows[0].lng));
+                }
             }
 
             renderNumberRouteLine();
@@ -2054,7 +2070,6 @@
             const parsedQty = rawQty ? parseInt(rawQty, 10) : 1;
 
             lastStackRecord = {
-                master_id: masterId,
                 tree_id: treeId,
                 species: species,
                 quantity: parsedQty,
