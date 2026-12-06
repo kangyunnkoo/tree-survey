@@ -626,7 +626,7 @@
         }
     </style>
     <!-- 카카오맵 JS SDK -->
-    <script type="text/javascript" src="//dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6"></script>
+    <script type="text/javascript" src="//dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6&autoload=false"></script>
 </head>
 <body>
     <div id="map-wrapper">
@@ -695,7 +695,7 @@
         </div>
 
         <div id="panel-body">
-            <!-- JSON 직접 입력 영역 (시작 시 숨김, 필요 시 보이기) -->
+            <!-- JSON 직접 입력 영역 (시작 시 숨김, 토글로 표시) -->
             <div id="json-input-box" class="json-input-box">
                 <div class="json-input-header">
                     <span>JSON 직접 입력 (배열 형태)</span>
@@ -737,19 +737,14 @@
         const rawCenterLat = params.get("centerLat");
         const rawCenterLng = params.get("centerLng");
         const hasExplicitCenter = rawCenterLat !== null && rawCenterLng !== null &&
+            rawCenterLat.trim() !== "" && rawCenterLng.trim() !== "" &&
             !Number.isNaN(parseFloat(rawCenterLat)) && !Number.isNaN(parseFloat(rawCenterLng));
 
         const centerLat = hasExplicitCenter ? parseFloat(rawCenterLat) : 37.5665;
         const centerLng = hasExplicitCenter ? parseFloat(rawCenterLng) : 126.9780;
 
-        const initialCenter = new kakao.maps.LatLng(centerLat, centerLng);
-
-        const mapContainer = document.getElementById("map");
-        const mapOption = {
-            center: initialCenter,
-            level: 1
-        };
-        const map = new kakao.maps.Map(mapContainer, mapOption);
+        let initialCenter = null;
+        let map = null;
 
         const markerList = [];
         let routePolyline = null;
@@ -761,6 +756,17 @@
         const MANUAL_JSON_KEY = "tree_work_manual_json";
         const FORM_HIDDEN_KEY = "tree_work_form_hidden";
         const STACK_STORAGE_KEY = "tree_work_send_stack";
+
+        function parseCoord(val) {
+            if (typeof val === "number") {
+                return Number.isFinite(val) ? val : NaN;
+            }
+            if (typeof val === "string" && val.trim() !== "") {
+                const n = parseFloat(val.trim());
+                return Number.isFinite(n) ? n : NaN;
+            }
+            return NaN;
+        }
 
         function normalizeTreeNoKey(no) {
             return String(no ?? "").trim();
@@ -812,6 +818,8 @@
         }
 
         function renderNumberRouteLine() {
+            if (!map) return;
+
             if (routePolyline) {
                 routePolyline.setMap(null);
                 routePolyline = null;
@@ -821,7 +829,12 @@
                 return;
             }
 
-            const sortedItems = [...markerList].sort((a, b) => compareTreeNoAsc(a.no, b.no));
+            const sortedItems = [...markerList]
+                .filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lng))
+                .sort((a, b) => compareTreeNoAsc(a.no, b.no));
+
+            if (sortedItems.length < 2) return;
+
             const path = sortedItems.map(item => new kakao.maps.LatLng(item.lat, item.lng));
 
             routePolyline = new kakao.maps.Polyline({
@@ -857,9 +870,10 @@
             btn.classList.toggle("active", Boolean(isVisible));
             btn.textContent = isVisible ? "📥 JSON 숨기기" : "📥 JSON 입력";
 
-            if (shouldRelayout) {
+            if (shouldRelayout && map) {
                 setTimeout(() => {
                     map.relayout();
+                    renderNumberRouteLine();
                 }, 120);
             }
         }
@@ -890,9 +904,10 @@
             panel.classList.toggle("form-hidden", Boolean(isHidden));
             toggleBtn.textContent = isHidden ? "▼ 폼 펼치기" : "▲ 폼 숨기기";
 
-            if (shouldRelayout) {
+            if (shouldRelayout && map) {
                 setTimeout(() => {
                     map.relayout();
+                    renderNumberRouteLine();
                 }, 120);
             }
         }
@@ -988,10 +1003,6 @@
             if (johyeongsuEl) johyeongsuEl.textContent = formatSpeciesStatText(speciesStats["조형수"]);
             if (bansongEl) bansongEl.textContent = formatSpeciesStatText(speciesStats["반송"]);
         }
-
-        kakao.maps.event.addListener(map, 'click', function() {
-            stopBlinking();
-        });
 
         // -------------------------------------------------------------
         // 원번호 찾기 및 동기화 기능
@@ -1127,15 +1138,19 @@
                 const raw = localStorage.getItem(STACK_STORAGE_KEY);
                 const parsed = raw ? JSON.parse(raw) : [];
                 sendStack = Array.isArray(parsed)
-                    ? parsed.map(item => ({
-                        tree_id: normalizeTreeNoKey(item.tree_id),
-                        species: item.species || "-",
-                        quantity: parseInt(item.quantity, 10) || 1,
-                        finished: Boolean(item.finished),
-                        lat: typeof item.lat === "number" ? item.lat : (item.lat !== undefined && item.lat !== null && item.lat !== "" ? parseFloat(item.lat) : null),
-                        lng: typeof item.lng === "number" ? item.lng : (item.lng !== undefined && item.lng !== null && item.lng !== "" ? parseFloat(item.lng) : null),
-                        saved_at: item.saved_at || ""
-                    }))
+                    ? parsed.map(item => {
+                        const latVal = parseCoord(item.lat);
+                        const lngVal = parseCoord(item.lng);
+                        return {
+                            tree_id: normalizeTreeNoKey(item.tree_id),
+                            species: item.species || "-",
+                            quantity: parseInt(item.quantity, 10) || 1,
+                            finished: Boolean(item.finished),
+                            lat: Number.isFinite(latVal) ? latVal : null,
+                            lng: Number.isFinite(lngVal) ? lngVal : null,
+                            saved_at: item.saved_at || ""
+                        };
+                    })
                     : [];
             } catch (e) {
                 sendStack = [];
@@ -1170,13 +1185,17 @@
             const existingIdx = sendStack.findIndex(
                 item => normalizeTreeNoKey(item.tree_id) === targetKey
             );
+            const existing = existingIdx !== -1 ? sendStack[existingIdx] : null;
+            const latVal = parseCoord(payload.lat);
+            const lngVal = parseCoord(payload.lng);
+
             const entry = {
                 tree_id: targetKey,
-                species: payload.species || "-",
+                species: payload.species || (existing ? existing.species : "-"),
                 quantity: parseInt(payload.quantity, 10) || 1,
                 finished: Boolean(payload.finished),
-                lat: payload.lat ?? null,
-                lng: payload.lng ?? null,
+                lat: Number.isFinite(latVal) ? latVal : (existing ? existing.lat : null),
+                lng: Number.isFinite(lngVal) ? lngVal : (existing ? existing.lng : null),
                 saved_at: new Date().toISOString()
             };
             if (existingIdx !== -1) {
@@ -1196,13 +1215,15 @@
                     ? Boolean(r.finished)
                     : (existing ? Boolean(existing.finished) : false);
                 const resolvedQty = parseInt(r.quantity, 10) || (existing ? existing.quantity : 1);
+                const rLat = parseCoord(r.lat);
+                const rLng = parseCoord(r.lng);
                 return {
                     tree_id: key,
                     species: r.species || (existing ? existing.species : "-"),
                     quantity: resolvedQty,
                     finished: resolvedFinished,
-                    lat: !isNaN(r.lat) ? r.lat : (existing ? existing.lat : null),
-                    lng: !isNaN(r.lng) ? r.lng : (existing ? existing.lng : null),
+                    lat: Number.isFinite(rLat) ? rLat : (existing ? existing.lat : null),
+                    lng: Number.isFinite(rLng) ? rLng : (existing ? existing.lng : null),
                     saved_at: new Date().toISOString()
                 };
             });
@@ -1314,7 +1335,7 @@
 
             const targetMarkerItem = markerList.find(m => normalizeTreeNoKey(m.no) === key);
             if (targetMarkerItem) {
-                if (centerOnMap) {
+                if (centerOnMap && map) {
                     map.setCenter(new kakao.maps.LatLng(targetMarkerItem.lat, targetMarkerItem.lng));
                     setTimeout(() => { map.relayout(); }, 100);
                 }
@@ -1374,6 +1395,7 @@
 
             stopBlinking();
             updateMarkersDisplay(isZoomed2X);
+            renderNumberRouteLine();
             updateWorkStatusBoard();
 
             const { remainingQty } = getQuantityStats();
@@ -1426,6 +1448,7 @@
 
             stopBlinking();
             updateMarkersDisplay(isZoomed2X);
+            renderNumberRouteLine();
             updateWorkStatusBoard();
 
             const { remainingQty } = getQuantityStats();
@@ -1529,7 +1552,7 @@
 
             geoWatchId = navigator.geolocation.watchPosition(
                 (position) => {
-                    if (!isWatchingLocation) return;
+                    if (!isWatchingLocation || !map) return;
                     const lat = position.coords.latitude;
                     const lng = position.coords.longitude;
                     const accuracy = Math.max(5, Math.min(position.coords.accuracy || 15, 200));
@@ -1600,20 +1623,10 @@
         // 확대/축소(Zoom) 시 화면 중심 고정 보정 및 2배 확대
         // -------------------------------------------------------------
         let zoomStartCenter = null;
-
-        kakao.maps.event.addListener(map, 'zoom_start', function() {
-            zoomStartCenter = map.getCenter();
-        });
-
-        kakao.maps.event.addListener(map, 'zoom_changed', function() {
-            if (zoomStartCenter) {
-                map.setCenter(zoomStartCenter);
-            }
-        });
-
         let isZoomed2X = false; 
 
         function toggleZoom() {
+            if (!map) return;
             const visualCenter = (isWatchingLocation && lastKnownLatLng && !activeBlinkItem)
                 ? lastKnownLatLng
                 : map.getCenter();
@@ -1637,6 +1650,7 @@
             setTimeout(() => {
                 map.relayout();
                 map.setCenter(visualCenter);
+                renderNumberRouteLine();
             }, 300);
         }
 
@@ -1699,7 +1713,7 @@
             ctx.font = `bold ${fontSize}px 'Malgun Gothic', Arial, sans-serif`;
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText(num, 0, 0.2);
+            ctx.fillText(String(num), 0, 0.2);
 
             if (subText) {
                 ctx.font = `bold ${subFontSize}px 'Malgun Gothic', Arial, sans-serif`;
@@ -1769,7 +1783,7 @@
         }
 
         function selectMarkerByItem(item) {
-            if (!item) return;
+            if (!item || !map) return;
             map.setCenter(new kakao.maps.LatLng(item.lat, item.lng));
             setTimeout(() => { map.relayout(); }, 100);
 
@@ -1836,17 +1850,19 @@
                 species: r.species || "-",
                 quantity: parseInt(r.quantity, 10) || 1,
                 finished: r.finished === true || r.finished === "true" || r.finished === 1 || r.finished === "1",
-                lat: parseFloat(r.lat),
-                lng: parseFloat(r.lng)
+                lat: parseCoord(r.lat),
+                lng: parseCoord(r.lng)
             }));
         }
 
         function renderMarkersFromRows(rows, options = { addAllToStack: true, centerMap: true }) {
+            if (!map) return;
+
             stopBlinking();
             markerList.forEach(m => m.marker.setMap(null));
             markerList.length = 0;
 
-            const validRows = rows.filter(r => !isNaN(r.lat) && !isNaN(r.lng));
+            const validRows = rows.filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng));
 
             if (options.addAllToStack) {
                 populateStackFromRows(validRows);
@@ -1890,7 +1906,7 @@
             });
 
             if (options.centerMap !== false) {
-                if (hasExplicitCenter) {
+                if (hasExplicitCenter && initialCenter) {
                     map.setCenter(initialCenter);
                 } else if (sortedValidRows.length > 0) {
                     map.setCenter(new kakao.maps.LatLng(sortedValidRows[0].lat, sortedValidRows[0].lng));
@@ -1915,7 +1931,7 @@
             const jsonByNo = new Map();
             jsonRows.forEach(r => {
                 const key = normalizeTreeNoKey(r.no);
-                if (key && !isNaN(r.lat) && !isNaN(r.lng)) {
+                if (key && Number.isFinite(r.lat) && Number.isFinite(r.lng)) {
                     jsonByNo.set(key, r);
                 }
             });
@@ -1929,14 +1945,16 @@
                     const key = normalizeTreeNoKey(st.tree_id);
                     if (!key || seenKeys.has(key)) return;
                     const fallbackJson = jsonByNo.get(key);
-                    const lat = (typeof st.lat === "number" && !isNaN(st.lat))
-                        ? st.lat
+                    const stLat = parseCoord(st.lat);
+                    const stLng = parseCoord(st.lng);
+                    const lat = Number.isFinite(stLat)
+                        ? stLat
                         : (fallbackJson ? fallbackJson.lat : NaN);
-                    const lng = (typeof st.lng === "number" && !isNaN(st.lng))
-                        ? st.lng
+                    const lng = Number.isFinite(stLng)
+                        ? stLng
                         : (fallbackJson ? fallbackJson.lng : NaN);
 
-                    if (!isNaN(lat) && !isNaN(lng)) {
+                    if (Number.isFinite(lat) && Number.isFinite(lng)) {
                         seenKeys.add(key);
                         stackRows.push({
                             no: st.tree_id,
@@ -1967,7 +1985,7 @@
 
             try {
                 const rows = normalizeRawTreeRows(rawText);
-                const validRows = rows.filter(r => !isNaN(r.lat) && !isNaN(r.lng));
+                const validRows = rows.filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng));
                 if (!validRows.length) {
                     throw new Error("유효한 위도(lat), 경도(lng)가 포함된 항목이 없습니다.");
                 }
@@ -2546,7 +2564,7 @@
             }
         };
 
-        // 초기 설정: 스택 목록 기반 원번호 및 동선선 자동 표시
+        // 초기 설정: 스택 목록 로드 및 카카오맵 준비 후 원번호·동선선 표시
         loadSendStack();
         updateRouteButtonUI();
         applyJsonInputVisibility(false, false);
@@ -2562,28 +2580,75 @@
             applyFormVisibility(savedFormHidden, false);
         } catch (e) {}
 
-        setTimeout(() => {
-            map.relayout();
+        function initializeMapAndInitialOverlays() {
+            initialCenter = new kakao.maps.LatLng(centerLat, centerLng);
+            const mapContainer = document.getElementById("map");
+            map = new kakao.maps.Map(mapContainer, {
+                center: initialCenter,
+                level: 1
+            });
 
-            const { stackRows, jsonRows } = buildInitialRowsFromStackAndJson(savedJsonText);
+            kakao.maps.event.addListener(map, 'click', function() {
+                stopBlinking();
+            });
 
-            if (stackRows.length > 0) {
-                renderMarkersFromRows(stackRows, { addAllToStack: false, centerMap: true });
-                setStatusBanner(
-                    `스택 ${stackRows.length}건 기준 원번호 마커 및 동선선 표시 완료`,
-                    "normal"
-                );
-            } else if (jsonRows.length > 0) {
-                renderMarkersFromRows(jsonRows, { addAllToStack: true, centerMap: true });
-                setStatusBanner(
-                    `저장된 JSON ${jsonRows.length}건 기준 원번호 마커·동선선 및 스택 반영 완료`,
-                    "normal"
-                );
-            } else {
-                map.setCenter(initialCenter);
-                setStatusBanner('스택 데이터가 없습니다. "📥 JSON 입력" 버튼으로 JSON 배열을 추가해 주세요.', "normal");
+            kakao.maps.event.addListener(map, 'zoom_start', function() {
+                zoomStartCenter = map.getCenter();
+            });
+
+            kakao.maps.event.addListener(map, 'zoom_changed', function() {
+                if (zoomStartCenter) {
+                    map.setCenter(zoomStartCenter);
+                }
+            });
+
+            function renderInitialData() {
+                map.relayout();
+
+                const { stackRows, jsonRows } = buildInitialRowsFromStackAndJson(savedJsonText);
+
+                if (stackRows.length > 0) {
+                    renderMarkersFromRows(stackRows, { addAllToStack: false, centerMap: true });
+                    setStatusBanner(
+                        `스택 ${stackRows.length}건 기준 원번호 마커 및 동선선 표시 완료`,
+                        "normal"
+                    );
+                } else if (jsonRows.length > 0) {
+                    renderMarkersFromRows(jsonRows, { addAllToStack: true, centerMap: true });
+                    setStatusBanner(
+                        `저장된 JSON ${jsonRows.length}건 기준 원번호 마커·동선선 및 스택 반영 완료`,
+                        "normal"
+                    );
+                } else {
+                    map.setCenter(initialCenter);
+                    if (sendStack.length > 0) {
+                        setStatusBanner(
+                            `스택 ${sendStack.length}건이 있으나 좌표(lat/lng)가 없어 마커·동선선을 그릴 수 없습니다.`,
+                            "normal"
+                        );
+                    } else {
+                        setStatusBanner('스택 데이터가 없습니다. "📥 JSON 입력" 버튼으로 JSON 배열을 추가해 주세요.', "normal");
+                    }
+                }
+
+                renderNumberRouteLine();
             }
-        }, 200);
+
+            renderInitialData();
+            setTimeout(() => {
+                renderInitialData();
+            }, 250);
+        }
+
+        if (window.kakao && window.kakao.maps) {
+            kakao.maps.load(initializeMapAndInitialOverlays);
+        } else {
+            window.addEventListener("load", () => {
+                if (window.kakao && window.kakao.maps) {
+                    kakao.maps.load(initializeMapAndInitialOverlays);
+                }
+            });
+        }
     </script>
 </body>
 </html>
