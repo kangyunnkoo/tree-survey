@@ -2542,7 +2542,7 @@
             }
         };
 
-        // 초기 설정: 스택 목록 로드 및 카카오맵 준비 후 CSV / 스택 기반 원번호·동선선 표시
+        // 초기 설정: 스택 목록 로드 및 카카오맵 준비 후 스택 유지 또는 CSV 파싱 표시
         loadSendStack();
         updateRouteButtonUI();
 
@@ -2576,37 +2576,42 @@
             async function renderInitialData() {
                 map.relayout();
 
+                // 1. 기존 스택에 데이터가 있으면 스택 목록을 그대로 유지하고 마커·동선선 표시
+                if (sendStack.length > 0) {
+                    const stackRows = buildInitialRowsFromStack();
+
+                    if (stackRows.length > 0) {
+                        renderMarkersFromRows(stackRows, { centerMap: true });
+                        setStatusBanner(
+                            `기존 스택 ${sendStack.length}건 유지 · 원번호 마커 ${markerList.length}개 및 동선선 표시 완료`,
+                            "normal"
+                        );
+                    } else {
+                        map.setCenter(initialCenter);
+                        setStatusBanner(
+                            `기존 스택 ${sendStack.length}건 유지됨 (좌표 lat/lng가 없어 마커·동선선은 생략되었습니다)`,
+                            "normal"
+                        );
+                    }
+
+                    renderNumberRouteLine();
+                    return;
+                }
+
+                // 2. 스택 목록이 비어있으면 csv 파라미터로 지정된 CSV 파일을 파싱하여 스택 생성
                 if (csvParamUrl) {
                     const csvRes = await loadCsvAndPopulateStack(csvParamUrl);
                     if (csvRes.ok) {
                         setStatusBanner(
-                            `CSV(${csvParamUrl}) 파싱 완료 · 스택 ${sendStack.length}건, 마커 ${markerList.length}개 표시`,
+                            `CSV(${csvParamUrl}) 파싱 완료 · 스택 ${sendStack.length}건 생성, 마커 ${markerList.length}개 표시`,
                             "normal"
                         );
                         return;
                     }
                 }
 
-                const stackRows = buildInitialRowsFromStack();
-
-                if (stackRows.length > 0) {
-                    renderMarkersFromRows(stackRows, { centerMap: true });
-                    setStatusBanner(
-                        `스택 ${stackRows.length}건 기준 원번호 마커 및 동선선 표시 완료`,
-                        "normal"
-                    );
-                } else {
-                    map.setCenter(initialCenter);
-                    if (sendStack.length > 0) {
-                        setStatusBanner(
-                            `스택 ${sendStack.length}건이 있으나 좌표(lat/lng)가 없어 마커·동선선을 그릴 수 없습니다.`,
-                            "normal"
-                        );
-                    } else {
-                        setStatusBanner('스택 데이터가 없습니다. ?csv=경로 파라미터로 CSV 파일을 연결해 주세요.', "normal");
-                    }
-                }
-
+                map.setCenter(initialCenter);
+                setStatusBanner('스택 데이터가 없습니다. ?csv=경로 파라미터로 CSV 파일을 연결해 주세요.', "normal");
                 renderNumberRouteLine();
             }
 
