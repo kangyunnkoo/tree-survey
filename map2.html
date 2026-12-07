@@ -804,6 +804,91 @@
         };
 
         // -------------------------------------------------------------
+        // 스택 목록 ↔ 지도 마커 ↔ 동선선 ↔ 진행판 ↔ 입력 폼 통합 동기화
+        // -------------------------------------------------------------
+        function syncStackAndMapState(options = {}) {
+            const { rebuildMarkersIfNeeded = false, centerMap = false } = options;
+
+            sortSendStackByTreeId();
+
+            // 1. 스택 항목과 마커 리스트 간 양방향 필드/좌표 정합성 동기화
+            const stackMap = new Map();
+            let stackCoordsBackfilled = false;
+
+            sendStack.forEach(st => {
+                const key = normalizeTreeNoKey(st.tree_id);
+                if (key) stackMap.set(key, st);
+            });
+
+            markerList.forEach(m => {
+                const key = normalizeTreeNoKey(m.no);
+                const st = stackMap.get(key);
+                if (st) {
+                    m.finished = Boolean(st.finished);
+                    if (st.quantity !== undefined && st.quantity !== null && st.quantity !== "") {
+                        m.quantity = parseInt(st.quantity, 10) || m.quantity;
+                    }
+                    if (st.species && st.species !== "-") {
+                        m.species = st.species;
+                    }
+                    // 스택에 좌표가 없으면 마커 좌표를 역보완
+                    if ((!Number.isFinite(parseCoord(st.lat)) || !Number.isFinite(parseCoord(st.lng))) &&
+                        Number.isFinite(m.lat) && Number.isFinite(m.lng)) {
+                        st.lat = m.lat;
+                        st.lng = m.lng;
+                        stackCoordsBackfilled = true;
+                    }
+                } else {
+                    m.finished = false;
+                    if (typeof m.baseQuantity === "number") {
+                        m.quantity = m.baseQuantity;
+                    }
+                }
+            });
+
+            if (stackCoordsBackfilled) {
+                try {
+                    localStorage.setItem(STACK_STORAGE_KEY, JSON.stringify(sendStack));
+                } catch (e) {}
+            }
+
+            // 2. 지도가 준비되어 있고 마커 재구성이 필요하거나 마커 개수가 스택 좌표 수와 다르면 재렌더링
+            if (map) {
+                const stackRows = buildInitialRowsFromStack();
+                const needRebuild = rebuildMarkersIfNeeded ||
+                    (stackRows.length > 0 && markerList.length !== stackRows.length);
+
+                if (needRebuild && stackRows.length > 0) {
+                    renderMarkersFromRows(stackRows, { centerMap: centerMap });
+                } else {
+                    updateMarkersDisplay(isZoomed2X);
+                    renderNumberRouteLine();
+                }
+            }
+
+            // 3. 현재 폼에 선택된 원번호가 있다면 최신 스택/마커 상태로 폼 UI 동기화
+            const currentFormNo = normalizeTreeNoKey(document.getElementById("treeId")?.value);
+            if (currentFormNo) {
+                const activeSt = stackMap.get(currentFormNo);
+                const activeMrk = markerList.find(m => normalizeTreeNoKey(m.no) === currentFormNo);
+                if (activeSt) {
+                    document.getElementById("species").value = activeSt.species || (activeMrk ? activeMrk.species : "-");
+                    document.getElementById("quantity").value = activeSt.quantity;
+                    syncFormByFinishedState(Boolean(activeSt.finished));
+                } else if (activeMrk) {
+                    document.getElementById("species").value = activeMrk.species;
+                    document.getElementById("quantity").value = activeMrk.quantity;
+                    syncFormByFinishedState(Boolean(activeMrk.finished));
+                }
+            }
+
+            // 4. 카운트, 스택 드로어 목록, 작업진행판 일괄 동기화
+            updateStackUI();
+            renderStackDrawer();
+            updateWorkStatusBoard();
+        }
+
+        // -------------------------------------------------------------
         // CSV 파일 파싱 (첫 행 헤더: master_id, no, species, quantity, lat, lng, finished)
         // -------------------------------------------------------------
         function parseCSVMatrix(csvText) {
@@ -928,23 +1013,7 @@
                     lng: rec.lng,
                     saved_at: rec.saved_at
                 }));
-                persistSendStack();
-
-                const mappableRows = csvRecords
-                    .filter(rec => Number.isFinite(rec.lat) && Number.isFinite(rec.lng))
-                    .map(rec => ({
-                        no: rec.no,
-                        species: rec.species,
-                        quantity: rec.quantity,
-                        finished: rec.finished,
-                        lat: rec.lat,
-                        lng: rec.lng
-                    }));
-
-                if (map) {
-                    renderMarkersFromRows(mappableRows, { centerMap: true });
-                    renderNumberRouteLine();
-                }
+                persistSendStack({ rebuildMarkersIfNeeded: true, centerMap: true });
 
                 return { ok: true, count: sendStack.length, records: csvRecords };
             } catch (err) {
@@ -1100,27 +1169,6 @@
         // -------------------------------------------------------------
         // 원번호 찾기 및 마커-스택 연동
         // -------------------------------------------------------------
-        function syncMarkerWithStackItem(stackItem) {
-            if (!stackItem) return;
-            const key = normalizeTreeNoKey(stackItem.tree_id);
-            const markerItem = markerList.find(m => normalizeTreeNoKey(m.no) === key);
-            if (!markerItem) return;
-
-            markerItem.finished = Boolean(stackItem.finished);
-            if (stackItem.quantity !== undefined && stackItem.quantity !== null && stackItem.quantity !== "") {
-                markerItem.quantity = parseInt(stackItem.quantity, 10) || markerItem.quantity;
-            }
-            if (stackItem.species) {
-                markerItem.species = stackItem.species;
-            }
-
-            if (normalizeTreeNoKey(document.getElementById("treeId").value) === key) {
-                document.getElementById("species").value = markerItem.species;
-                document.getElementById("quantity").value = markerItem.quantity;
-                syncFormByFinishedState(markerItem.finished);
-            }
-        }
-
         function locateTreeByNumber(rawNo, sourceLabel = "원번호 찾기") {
             const cleaned = String(rawNo || "").replace(/[^0-9]/g, "");
             if (!cleaned) {
@@ -1249,22 +1297,17 @@
             } catch (e) {
                 sendStack = [];
             }
-            sortSendStackByTreeId();
-            updateStackUI();
-            renderStackDrawer();
-            updateWorkStatusBoard();
+            syncStackAndMapState();
         }
 
-        function persistSendStack() {
+        function persistSendStack(syncOptions = {}) {
             sortSendStackByTreeId();
             try {
                 localStorage.setItem(STACK_STORAGE_KEY, JSON.stringify(sendStack));
             } catch (e) {
                 console.error("스택 저장 실패:", e);
             }
-            updateStackUI();
-            renderStackDrawer();
-            updateWorkStatusBoard();
+            syncStackAndMapState(syncOptions);
         }
 
         function updateStackUI() {
@@ -1298,7 +1341,7 @@
             } else {
                 sendStack.push(entry);
             }
-            persistSendStack();
+            persistSendStack({ rebuildMarkersIfNeeded: true, centerMap: false });
             return entry;
         }
 
@@ -1310,9 +1353,6 @@
             item.saved_at = new Date().toISOString();
 
             persistSendStack();
-            syncMarkerWithStackItem(item);
-            updateMarkersDisplay(isZoomed2X);
-            updateWorkStatusBoard();
 
             const { remainingQty } = getQuantityStats();
             const statusLabel = item.finished ? "작업완료" : "미완료";
@@ -1444,25 +1484,11 @@
                 return;
             }
 
-            const clearedIds = new Set(sendStack.map(item => normalizeTreeNoKey(item.tree_id)));
             sendStack = [];
             lastStackRecord = null;
+            stopBlinking();
             exitEditModeOnly(true);
             persistSendStack();
-
-            markerList.forEach(item => {
-                if (clearedIds.has(normalizeTreeNoKey(item.no))) {
-                    item.finished = false;
-                    if (typeof item.baseQuantity === "number") {
-                        item.quantity = item.baseQuantity;
-                    }
-                }
-            });
-
-            stopBlinking();
-            updateMarkersDisplay(isZoomed2X);
-            renderNumberRouteLine();
-            updateWorkStatusBoard();
 
             const { remainingQty } = getQuantityStats();
             setStatusBanner(`스택 전체 비우기 완료 · 잔여 ${remainingQty.toLocaleString()}주`, "normal");
@@ -1493,29 +1519,8 @@
                 exitEditModeOnly(true);
             }
 
-            persistSendStack();
-
-            const remainingSame = [...sendStack].reverse().find(
-                it => normalizeTreeNoKey(it.tree_id) === normalizeTreeNoKey(removed.tree_id)
-            );
-            const markerItem = markerList.find(m => normalizeTreeNoKey(m.no) === normalizeTreeNoKey(removed.tree_id));
-            if (markerItem) {
-                markerItem.finished = remainingSame ? Boolean(remainingSame.finished) : false;
-                if (remainingSame && remainingSame.quantity) {
-                    markerItem.quantity = remainingSame.quantity;
-                } else if (typeof markerItem.baseQuantity === "number") {
-                    markerItem.quantity = markerItem.baseQuantity;
-                }
-                if (normalizeTreeNoKey(document.getElementById("treeId").value) === normalizeTreeNoKey(markerItem.no)) {
-                    document.getElementById("quantity").value = markerItem.quantity;
-                    syncFormByFinishedState(markerItem.finished);
-                }
-            }
-
             stopBlinking();
-            updateMarkersDisplay(isZoomed2X);
-            renderNumberRouteLine();
-            updateWorkStatusBoard();
+            persistSendStack();
 
             const { remainingQty } = getQuantityStats();
             setStatusBanner(`원번호 ${removed.tree_id}번 스택 항목 삭제 · 잔여 ${remainingQty.toLocaleString()}주`, "normal");
@@ -2004,23 +2009,9 @@
         function applyPostStackState(record, wasEdit = false) {
             const actionLabel = wasEdit ? "수정 저장" : (record.finished ? "작업완료" : "미완료");
 
-            const target = markerList.find(item => normalizeTreeNoKey(item.no) === normalizeTreeNoKey(record.tree_id));
-            if (target) {
-                target.finished = record.finished;
-                target.quantity = record.quantity;
-            }
-
             exitEditModeOnly(false);
-
-            if (normalizeTreeNoKey(document.getElementById('treeId').value) === normalizeTreeNoKey(record.tree_id)) {
-                document.getElementById('quantity').value = record.quantity;
-                syncFormByFinishedState(record.finished);
-            }
-
             stopBlinking();
-            updateMarkersDisplay(isZoomed2X);
-            renderNumberRouteLine();
-            updateWorkStatusBoard();
+            syncStackAndMapState();
 
             const { totalQty, remainingQty } = getQuantityStats();
             const isAllFinished = totalQty > 0 && remainingQty === 0;
@@ -2542,7 +2533,7 @@
             }
         };
 
-        // 초기 설정: 스택 목록 로드 및 카카오맵 준비 후 스택 유지 또는 CSV 파싱 표시
+        // 초기 설정: 스택 목록 로드 및 카카오맵 준비 후 스택 유지/CSV 파싱 및 양방향 동기화 실행
         loadSendStack();
         updateRouteButtonUI();
 
@@ -2576,14 +2567,13 @@
             async function renderInitialData() {
                 map.relayout();
 
-                // 1. 기존 스택에 데이터가 있으면 스택 목록을 그대로 유지하고 마커·동선선 표시
+                // 1. 기존 스택에 데이터가 있으면 스택 목록을 유지한 채 지도 마커·동선선·진행판과 즉시 동기화
                 if (sendStack.length > 0) {
-                    const stackRows = buildInitialRowsFromStack();
+                    syncStackAndMapState({ rebuildMarkersIfNeeded: true, centerMap: true });
 
-                    if (stackRows.length > 0) {
-                        renderMarkersFromRows(stackRows, { centerMap: true });
+                    if (markerList.length > 0) {
                         setStatusBanner(
-                            `기존 스택 ${sendStack.length}건 유지 · 원번호 마커 ${markerList.length}개 및 동선선 표시 완료`,
+                            `기존 스택 ${sendStack.length}건 동기화 완료 · 원번호 마커 ${markerList.length}개 및 동선선 표시`,
                             "normal"
                         );
                     } else {
@@ -2593,17 +2583,16 @@
                             "normal"
                         );
                     }
-
-                    renderNumberRouteLine();
                     return;
                 }
 
-                // 2. 스택 목록이 비어있으면 csv 파라미터로 지정된 CSV 파일을 파싱하여 스택 생성
+                // 2. 스택 목록이 비어있으면 csv 파라미터로 지정된 CSV 파일을 파싱하여 스택 생성 후 동기화
                 if (csvParamUrl) {
                     const csvRes = await loadCsvAndPopulateStack(csvParamUrl);
                     if (csvRes.ok) {
+                        syncStackAndMapState({ rebuildMarkersIfNeeded: true, centerMap: true });
                         setStatusBanner(
-                            `CSV(${csvParamUrl}) 파싱 완료 · 스택 ${sendStack.length}건 생성, 마커 ${markerList.length}개 표시`,
+                            `CSV(${csvParamUrl}) 파싱 및 동기화 완료 · 스택 ${sendStack.length}건, 마커 ${markerList.length}개 표시`,
                             "normal"
                         );
                         return;
@@ -2611,14 +2600,14 @@
                 }
 
                 map.setCenter(initialCenter);
+                syncStackAndMapState();
                 setStatusBanner('스택 데이터가 없습니다. ?csv=경로 파라미터로 CSV 파일을 연결해 주세요.', "normal");
-                renderNumberRouteLine();
             }
 
             renderInitialData();
             setTimeout(() => {
                 map.relayout();
-                renderNumberRouteLine();
+                syncStackAndMapState();
             }, 250);
         }
 
