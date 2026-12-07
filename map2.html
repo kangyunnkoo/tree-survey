@@ -866,7 +866,6 @@
                 if (key) stackMap.set(key, st);
             });
 
-            // 기존 마커가 있을 경우 스택 데이터와 양방향 동기화
             markerList.forEach(m => {
                 const key = normalizeTreeNoKey(m.no);
                 const st = stackMap.get(key);
@@ -898,7 +897,6 @@
                 } catch (e) {}
             }
 
-            // 지도가 준비된 상태라면 마커 및 동선선을 반드시 동기화 렌더링
             if (map) {
                 const stackRows = buildRowsFromSendStack();
                 const needRebuild = forceRebuildMarkers ||
@@ -913,7 +911,6 @@
                 }
             }
 
-            // 현재 폼에 선택된 원번호 상태 동기화
             const currentFormNo = normalizeTreeNoKey(document.getElementById("treeId")?.value);
             if (currentFormNo) {
                 const activeSt = stackMap.get(currentFormNo);
@@ -1076,43 +1073,6 @@
             return { ok: true, count: sendStack.length, records: fetched.records };
         }
 
-        // 기존 스택에 좌표(lat/lng)가 누락되어 있을 때만 CSV에서 좌표만 보완 (작업상태/수종/주수는 그대로 보존)
-        async function backfillMissingStackCoordsFromCsv(url = csvParamUrl) {
-            if (!url || sendStack.length === 0) return false;
-            const hasMissingCoord = sendStack.some(st => !Number.isFinite(extractLat(st)) || !Number.isFinite(extractLng(st)));
-            if (!hasMissingCoord) return false;
-
-            const fetched = await fetchCsvRecords(url);
-            if (!fetched.ok || !fetched.records.length) return false;
-
-            const csvCoordMap = new Map();
-            fetched.records.forEach(rec => {
-                if (Number.isFinite(rec.lat) && Number.isFinite(rec.lng)) {
-                    csvCoordMap.set(normalizeTreeNoKey(rec.tree_id), rec);
-                }
-            });
-
-            let updated = false;
-            sendStack.forEach(st => {
-                const key = normalizeTreeNoKey(st.tree_id);
-                const rec = csvCoordMap.get(key);
-                if (rec && (!Number.isFinite(extractLat(st)) || !Number.isFinite(extractLng(st)))) {
-                    st.lat = rec.lat;
-                    st.lng = rec.lng;
-                    if (!st.master_id && rec.master_id) st.master_id = rec.master_id;
-                    if ((!st.species || st.species === "-") && rec.species) st.species = rec.species;
-                    updated = true;
-                }
-            });
-
-            if (updated) {
-                try {
-                    localStorage.setItem(STACK_STORAGE_KEY, JSON.stringify(sendStack));
-                } catch (e) {}
-            }
-            return updated;
-        }
-
         // -------------------------------------------------------------
         // 작업 스택 관리 폼 숨기기 / 펼치기
         // -------------------------------------------------------------
@@ -1186,7 +1146,6 @@
             setStatusBanner("수정이 취소되었습니다. 기존 스택 데이터는 변경되지 않았습니다.", "normal");
         };
 
-        // 폼의 [완료 / 미완료] 버튼 클릭 시 작업완료여부를 즉시 반전하여 스택에 저장
         window.toggleCurrentTreeCompletion = function() {
             const treeId = document.getElementById("treeId").value;
             if (!treeId) {
@@ -2602,9 +2561,8 @@
         };
 
         // -------------------------------------------------------------
-        // 초기 설정: 로컬 스토리지 스택 로드 후 지도 초기화 및 마커·동선선 즉시 렌더링
+        // 초기 설정: 지도 초기화 후 csv 파라미터가 있으면 데이터 유무와 관계없이 CSV 파싱 → 스택 생성
         // -------------------------------------------------------------
-        loadSendStackFromStorage();
         updateRouteButtonUI();
 
         try {
@@ -2637,34 +2595,7 @@
             async function renderInitialData() {
                 map.relayout();
 
-                // 1. 기존 스택에 데이터가 있는 경우: 스택 목록을 유지하면서 원번호 마커와 동선선을 지도에 표시
-                if (sendStack.length > 0) {
-                    // 만약 기존 스택 데이터에 좌표(lat/lng)가 누락되어 있다면 CSV에서 좌표만 보완
-                    if (csvParamUrl) {
-                        await backfillMissingStackCoordsFromCsv(csvParamUrl);
-                    }
-
-                    const stackRows = buildRowsFromSendStack();
-                    if (stackRows.length > 0) {
-                        renderMarkersFromRows(stackRows, { centerMap: true });
-                        renderNumberRouteLine();
-                        setStatusBanner(
-                            `기존 스택 ${sendStack.length}건 유지 · 원번호 마커 ${markerList.length}개 및 동선선 표시 완료`,
-                            "normal"
-                        );
-                    } else {
-                        map.setCenter(initialCenter);
-                        updateWorkStatusBoard();
-                        renderStackDrawer();
-                        setStatusBanner(
-                            `기존 스택 ${sendStack.length}건 유지됨 (좌표 lat/lng 정보가 없어 마커·동선선을 표시할 수 없습니다)`,
-                            "normal"
-                        );
-                    }
-                    return;
-                }
-
-                // 2. 스택 목록이 비어있는 경우: csv 파라미터에 지정된 CSV 파일을 파싱하여 스택을 만들고 마커·동선선 표시
+                // 1. 스택 목록의 기존 데이터 존재 여부에 관계없이 ?csv=... 파일이 지정되어 있으면 무조건 CSV를 파싱해 스택 목록을 생성
                 if (csvParamUrl) {
                     const csvRes = await loadCsvAndPopulateStack(csvParamUrl);
                     if (csvRes.ok) {
@@ -2672,7 +2603,22 @@
                         renderMarkersFromRows(stackRows, { centerMap: true });
                         renderNumberRouteLine();
                         setStatusBanner(
-                            `CSV(${csvParamUrl}) 파싱 완료 · 스택 ${sendStack.length}건 생성, 마커 ${markerList.length}개 및 동선선 표시`,
+                            `CSV(${csvParamUrl}) 파싱 완료 · 스택 ${sendStack.length}건 생성, 원번호 마커 ${markerList.length}개 및 동선선 표시`,
+                            "normal"
+                        );
+                        return;
+                    }
+                }
+
+                // 2. csv 파라미터가 없거나 로드 실패 시 기존 로컬 스토리지 스택이 있다면 표시
+                loadSendStackFromStorage();
+                if (sendStack.length > 0) {
+                    const stackRows = buildRowsFromSendStack();
+                    if (stackRows.length > 0) {
+                        renderMarkersFromRows(stackRows, { centerMap: true });
+                        renderNumberRouteLine();
+                        setStatusBanner(
+                            `기존 스택 ${sendStack.length}건 로드 · 원번호 마커 ${markerList.length}개 및 동선선 표시`,
                             "normal"
                         );
                         return;
@@ -2682,7 +2628,7 @@
                 map.setCenter(initialCenter);
                 updateWorkStatusBoard();
                 renderStackDrawer();
-                setStatusBanner('스택 데이터가 없습니다. ?csv=경로 파라미터로 CSV 파일을 연결해 주세요.', "normal");
+                setStatusBanner('CSV 파일 경로(?csv=...)를 지정하면 스택 목록과 원번호·동선선이 자동 생성됩니다.', "normal");
             }
 
             renderInitialData();
