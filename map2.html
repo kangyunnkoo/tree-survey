@@ -210,7 +210,7 @@
             left: 10px;
             bottom: 116px;
             z-index: 18;
-            width: 375px;
+            width: 390px;
             max-width: calc(100vw - 115px);
             max-height: 245px;
             background: #ffffff;
@@ -225,6 +225,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
             gap: 6px;
             font-size: 12px;
             font-weight: bold;
@@ -237,6 +238,17 @@
             display: flex;
             gap: 4px;
             flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+        .btn-reload-csv {
+            background: #ecfdf5;
+            color: #047857;
+            border: 1px solid #6ee7b7;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
         }
         .btn-copy-csv {
             background: #eff6ff;
@@ -621,6 +633,7 @@
             <div class="stack-drawer-header">
                 <span>스택 데이터 목록 (원번호순)</span>
                 <div class="stack-drawer-actions">
+                    <button type="button" id="reload-csv-btn" class="btn-reload-csv" onclick="forceReloadCsvToStack()" style="display:none;">CSV 다시읽기</button>
                     <button type="button" class="btn-copy-csv" onclick="copyStackAsCSV()">CSV 복사</button>
                     <button type="button" class="btn-clear-all" onclick="clearSendStack()">스택 비우기</button>
                     <button type="button" class="btn-row-del" onclick="toggleStackDrawer(false)">닫기</button>
@@ -635,7 +648,7 @@
     <!-- 하단 작업 스택 관리 폼 패널 -->
     <div id="panel">
         <div id="panel-header-bar">
-            <span class="header-title-text">🌳 작업 스택 관리</span>
+            <span id="panel-header-title" class="header-title-text">🌳 작업 스택 관리</span>
             <button id="stack-list-btn" class="bar-btn stack-btn" type="button" onclick="toggleStackDrawer()">📋 스택 (<span id="stack-count">0</span>)</button>
             <button id="mute-btn" class="bar-btn" type="button" onclick="toggleMuteAlert()">🔊 알림 ON</button>
             <button id="voice-btn" class="bar-btn" type="button" onclick="toggleVoiceRecognition()">🎙️ 음성 OFF</button>
@@ -664,10 +677,11 @@
 
     <script>
         // -------------------------------------------------------------
-        // 1. URL 파라미터 파싱(csv, centerLat, centerLng, title) 및 기본 상수
+        // 1. URL 파라미터 파싱(master_id, csv, centerLat, centerLng, title) 및 기본 상수
         // -------------------------------------------------------------
         const params = new URLSearchParams(window.location.search);
         const csvParamUrl = (params.get("csv") || "").trim();
+        const urlMasterId = (params.get("master_id") || "").trim();
         const rawTitle = (params.get("title") || "").trim();
         if (rawTitle) {
             document.title = `${rawTitle} 나무주사위치도`;
@@ -693,8 +707,41 @@
         let editingTreeId = null;
 
         const FORM_HIDDEN_KEY = "tree_work_form_hidden";
-        const STACK_STORAGE_KEY = "tree_work_send_stack";
+        const STACK_STORAGE_PREFIX = "tree_work_send_stack_";
+        let activeMasterId = urlMasterId || "default";
+        let stackStorageKey = `${STACK_STORAGE_PREFIX}${activeMasterId}`;
         let sendStack = [];
+
+        function setActiveMasterId(nextMasterId) {
+            const cleaned = String(nextMasterId || "").trim();
+            activeMasterId = cleaned || "default";
+            stackStorageKey = `${STACK_STORAGE_PREFIX}${activeMasterId}`;
+
+            const titleEl = document.getElementById("panel-header-title");
+            if (titleEl) {
+                titleEl.textContent = activeMasterId !== "default"
+                    ? `🌳 작업 스택 (${activeMasterId})`
+                    : "🌳 작업 스택 관리";
+            }
+        }
+
+        function deriveFallbackMasterIdFromCsvUrl(url) {
+            if (!url) return "";
+            try {
+                const pathPart = url.split("?")[0].split("#")[0];
+                const fileName = decodeURIComponent(pathPart.substring(pathPart.lastIndexOf("/") + 1));
+                return fileName.replace(/\.csv$/i, "").trim();
+            } catch (e) {
+                return "";
+            }
+        }
+
+        setActiveMasterId(urlMasterId || deriveFallbackMasterIdFromCsvUrl(csvParamUrl) || "default");
+
+        if (csvParamUrl) {
+            const reloadBtn = document.getElementById("reload-csv-btn");
+            if (reloadBtn) reloadBtn.style.display = "inline-block";
+        }
 
         function parseCoord(val) {
             if (typeof val === "number") {
@@ -893,7 +940,7 @@
 
             if (stackCoordsBackfilled) {
                 try {
-                    localStorage.setItem(STACK_STORAGE_KEY, JSON.stringify(sendStack));
+                    localStorage.setItem(stackStorageKey, JSON.stringify(sendStack));
                 } catch (e) {}
             }
 
@@ -1051,15 +1098,14 @@
             }
         }
 
-        async function loadCsvAndPopulateStack(url = csvParamUrl) {
-            const fetched = await fetchCsvRecords(url);
-            if (!fetched.ok) {
-                setStatusBanner(`CSV(${url}) 불러오기 실패: ${fetched.error || "오류"}`, "error");
-                return { ok: false, count: 0, records: [] };
+        function applyRecordsToStack(records) {
+            const firstMasterId = records.find(r => r.master_id)?.master_id;
+            if (!urlMasterId && firstMasterId) {
+                setActiveMasterId(firstMasterId);
             }
 
-            sendStack = fetched.records.map(rec => ({
-                master_id: rec.master_id,
+            sendStack = records.map(rec => ({
+                master_id: rec.master_id || (activeMasterId !== "default" ? activeMasterId : ""),
                 tree_id: rec.tree_id,
                 species: rec.species,
                 quantity: rec.quantity,
@@ -1070,8 +1116,32 @@
             }));
 
             persistSendStack({ forceRebuildMarkers: true, centerMap: true });
-            return { ok: true, count: sendStack.length, records: fetched.records };
         }
+
+        window.forceReloadCsvToStack = async function() {
+            if (!csvParamUrl) {
+                alert("URL에 csv 파라미터가 지정되어 있지 않습니다.");
+                return;
+            }
+            if (!confirm(`원본 CSV(${csvParamUrl})를 다시 불러와 현재 스택을 초기화하시겠습니까?\n진행 중인 작업 완료 내역은 CSV 기준으로 재설정됩니다.`)) {
+                return;
+            }
+
+            const fetched = await fetchCsvRecords(csvParamUrl);
+            if (!fetched.ok) {
+                setStatusBanner(`CSV 재로드 실패: ${fetched.error || "오류"}`, "error");
+                return;
+            }
+
+            stopBlinking();
+            exitEditModeOnly(true);
+            applyRecordsToStack(fetched.records);
+            setStatusBanner(
+                `[${activeMasterId}] CSV 다시읽기 완료 · 스택 ${sendStack.length}건 초기화`,
+                "success"
+            );
+            playBeep("info");
+        };
 
         // -------------------------------------------------------------
         // 작업 스택 관리 폼 숨기기 / 펼치기
@@ -1293,7 +1363,7 @@
             sortSendStackByTreeId();
             const headers = ["master_id", "no", "species", "quantity", "lat", "lng", "finished"];
             const rows = sendStack.map(item => [
-                escapeCSVCell(item.master_id || ""),
+                escapeCSVCell(item.master_id || (activeMasterId !== "default" ? activeMasterId : "")),
                 escapeCSVCell(item.tree_id),
                 escapeCSVCell(item.species),
                 escapeCSVCell(item.quantity),
@@ -1322,29 +1392,32 @@
         // -------------------------------------------------------------
         // 스택 관리 (로드 / 저장 / 업서트 / 삭제 / 비우기)
         // -------------------------------------------------------------
+        function parseRawStackArray(rawJson) {
+            const parsed = rawJson ? JSON.parse(rawJson) : [];
+            if (!Array.isArray(parsed)) return [];
+            return parsed
+                .map(item => {
+                    const treeId = normalizeTreeNoKey(item.tree_id ?? item.no);
+                    const latVal = extractLat(item);
+                    const lngVal = extractLng(item);
+                    return {
+                        master_id: item.master_id || "",
+                        tree_id: treeId,
+                        species: item.species || "-",
+                        quantity: parseInt(item.quantity, 10) || 1,
+                        finished: parseBooleanFlag(item.finished),
+                        lat: Number.isFinite(latVal) ? latVal : null,
+                        lng: Number.isFinite(lngVal) ? lngVal : null,
+                        saved_at: item.saved_at || ""
+                    };
+                })
+                .filter(item => item.tree_id !== "");
+        }
+
         function loadSendStackFromStorage() {
             try {
-                const raw = localStorage.getItem(STACK_STORAGE_KEY);
-                const parsed = raw ? JSON.parse(raw) : [];
-                sendStack = Array.isArray(parsed)
-                    ? parsed
-                        .map(item => {
-                            const treeId = normalizeTreeNoKey(item.tree_id ?? item.no);
-                            const latVal = extractLat(item);
-                            const lngVal = extractLng(item);
-                            return {
-                                master_id: item.master_id || "",
-                                tree_id: treeId,
-                                species: item.species || "-",
-                                quantity: parseInt(item.quantity, 10) || 1,
-                                finished: parseBooleanFlag(item.finished),
-                                lat: Number.isFinite(latVal) ? latVal : null,
-                                lng: Number.isFinite(lngVal) ? lngVal : null,
-                                saved_at: item.saved_at || ""
-                            };
-                        })
-                        .filter(item => item.tree_id !== "")
-                    : [];
+                const raw = localStorage.getItem(stackStorageKey);
+                sendStack = parseRawStackArray(raw);
             } catch (e) {
                 sendStack = [];
             }
@@ -1357,7 +1430,7 @@
         function persistSendStack(syncOptions = {}) {
             sortSendStackByTreeId();
             try {
-                localStorage.setItem(STACK_STORAGE_KEY, JSON.stringify(sendStack));
+                localStorage.setItem(stackStorageKey, JSON.stringify(sendStack));
             } catch (e) {
                 console.error("스택 저장 실패:", e);
             }
@@ -1381,7 +1454,7 @@
             const lngVal = parseCoord(payload.lng);
 
             const entry = {
-                master_id: payload.master_id || (existing ? existing.master_id : ""),
+                master_id: payload.master_id || (existing ? existing.master_id : (activeMasterId !== "default" ? activeMasterId : "")),
                 tree_id: targetKey,
                 species: payload.species || (existing ? existing.species : "-"),
                 quantity: parseInt(payload.quantity, 10) || 1,
@@ -1534,7 +1607,7 @@
                 alert("스택에 쌓인 데이터가 없습니다.");
                 return;
             }
-            if (!confirm(`스택에 쌓인 ${sendStack.length}건을 모두 비우시겠습니까?`)) {
+            if (!confirm(`[${activeMasterId}] 스택에 쌓인 ${sendStack.length}건을 모두 비우시겠습니까?`)) {
                 return;
             }
 
@@ -2561,7 +2634,9 @@
         };
 
         // -------------------------------------------------------------
-        // 초기 설정: 지도 초기화 후 csv 파라미터가 있으면 데이터 유무와 관계없이 CSV 파싱 → 스택 생성
+        // 초기 설정:
+        // 1) master_id 기준 localStorage에 작업 데이터가 이미 존재하면 CSV 재파싱 생략
+        // 2) 해당 master_id의 localStorage가 비어 있을 때만 CSV를 최초 파싱하여 스택 생성
         // -------------------------------------------------------------
         updateRouteButtonUI();
 
@@ -2595,40 +2670,68 @@
             async function renderInitialData() {
                 map.relayout();
 
-                // 1. 스택 목록의 기존 데이터 존재 여부에 관계없이 ?csv=... 파일이 지정되어 있으면 무조건 CSV를 파싱해 스택 목록을 생성
-                if (csvParamUrl) {
-                    const csvRes = await loadCsvAndPopulateStack(csvParamUrl);
-                    if (csvRes.ok) {
-                        const stackRows = buildRowsFromSendStack();
-                        renderMarkersFromRows(stackRows, { centerMap: true });
-                        renderNumberRouteLine();
-                        setStatusBanner(
-                            `CSV(${csvParamUrl}) 파싱 완료 · 스택 ${sendStack.length}건 생성, 원번호 마커 ${markerList.length}개 및 동선선 표시`,
-                            "normal"
-                        );
-                        return;
-                    }
-                }
-
-                // 2. csv 파라미터가 없거나 로드 실패 시 기존 로컬 스토리지 스택이 있다면 표시
+                // 1. 먼저 현재 master_id 기준 localStorage 스택 확인
                 loadSendStackFromStorage();
+
                 if (sendStack.length > 0) {
                     const stackRows = buildRowsFromSendStack();
                     if (stackRows.length > 0) {
                         renderMarkersFromRows(stackRows, { centerMap: true });
                         renderNumberRouteLine();
                         setStatusBanner(
-                            `기존 스택 ${sendStack.length}건 로드 · 원번호 마커 ${markerList.length}개 및 동선선 표시`,
+                            `[${activeMasterId}] 기존 작업 내역 ${sendStack.length}건 로드 완료 (CSV 재파싱 생략)`,
                             "normal"
                         );
                         return;
                     }
                 }
 
+                // 2. 현재 master_id에 저장된 데이터가 비어 있을 때만 CSV를 파싱하여 최초 스택 구성
+                if (csvParamUrl) {
+                    const fetched = await fetchCsvRecords(csvParamUrl);
+                    if (fetched.ok) {
+                        const csvMasterId = fetched.records.find(r => r.master_id)?.master_id;
+
+                        // URL에 master_id가 없었고 CSV 내부에 master_id가 있는 경우, 해당 master_id의 기존 저장 데이터 재확인
+                        if (!urlMasterId && csvMasterId && csvMasterId !== activeMasterId) {
+                            setActiveMasterId(csvMasterId);
+                            loadSendStackFromStorage();
+
+                            if (sendStack.length > 0) {
+                                const existingRows = buildRowsFromSendStack();
+                                if (existingRows.length > 0) {
+                                    renderMarkersFromRows(existingRows, { centerMap: true });
+                                    renderNumberRouteLine();
+                                    setStatusBanner(
+                                        `[${activeMasterId}] 기존 작업 내역 ${sendStack.length}건 로드 완료 (CSV 재파싱 생략)`,
+                                        "normal"
+                                    );
+                                    return;
+                                }
+                            }
+                        }
+
+                        // 최초 작업 시작: CSV 파싱 결과로 스택 생성
+                        applyRecordsToStack(fetched.records);
+                        const stackRows = buildRowsFromSendStack();
+                        renderMarkersFromRows(stackRows, { centerMap: true });
+                        renderNumberRouteLine();
+                        setStatusBanner(
+                            `[${activeMasterId}] 최초 CSV 파싱 완료 · 스택 ${sendStack.length}건 생성`,
+                            "success"
+                        );
+                        return;
+                    } else {
+                        setStatusBanner(`CSV(${csvParamUrl}) 불러오기 실패: ${fetched.error || "오류"}`, "error");
+                        return;
+                    }
+                }
+
+                // 3. CSV 파라미터도 없고 기존 데이터도 없는 초기 상태
                 map.setCenter(initialCenter);
                 updateWorkStatusBoard();
                 renderStackDrawer();
-                setStatusBanner('CSV 파일 경로(?csv=...)를 지정하면 스택 목록과 원번호·동선선이 자동 생성됩니다.', "normal");
+                setStatusBanner('CSV 파일 경로(?csv=...)를 지정하면 최초 1회 스택 목록과 원번호·동선선이 생성됩니다.', "normal");
             }
 
             renderInitialData();
