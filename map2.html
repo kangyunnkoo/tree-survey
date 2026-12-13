@@ -476,23 +476,34 @@
             cursor: pointer;
         }
 
-        /* 원번호 배지 */
+        /* 원번호 배지 + 오른쪽 (주수) 표시 (원 중심이 좌표 기준점이 되도록 배치) */
+        .tree-badge-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+        }
         .tree-number-badge {
             display: flex;
             align-items: center;
             justify-content: center;
-            min-width: 20px;
-            height: 20px;
-            padding: 0 5px;
             border-radius: 999px;
             color: #ffffff;
-            font-size: 11px;
             font-weight: bold;
             border: 1.5px solid #ffffff;
             box-shadow: 0 1px 4px rgba(0,0,0,0.35);
-            cursor: pointer;
-            user-select: none;
             box-sizing: border-box;
+            flex-shrink: 0;
+        }
+        .tree-qty-label {
+            margin-left: 2px;
+            font-weight: 700;
+            color: #1d4ed8;
+            line-height: 1;
+            text-shadow: 0 0 2px #ffffff, 0 0 2px #ffffff;
+            pointer-events: none;
         }
 
         .my-location-badge {
@@ -919,6 +930,7 @@
                 sortStack();
                 const validCoords = [];
                 const fontPx = Math.max(9, Math.round(markerSizePx * 0.52));
+                const qtyFontPx = Math.max(8, Math.round(markerSizePx * 0.45));
 
                 sendStack.forEach(item => {
                     const lat = parseFloat(item.lat);
@@ -927,20 +939,34 @@
 
                     const pos = new kakao.maps.LatLng(lat, lng);
                     validCoords.push(pos);
+                    const qtyVal = parseInt(item.quantity, 10) || 1;
+
+                    const wrap = document.createElement("div");
+                    wrap.className = "tree-badge-wrap";
+                    wrap.title = `No.${item.tree_id} (${item.species || "-"}, ${qtyVal}주)`;
+                    wrap.addEventListener("click", () => window.openTreeActionPopup(item));
 
                     const badge = document.createElement("div");
                     badge.className = "tree-number-badge";
                     badge.style.backgroundColor = getBadgeColor(item);
                     badge.style.minWidth = `${markerSizePx}px`;
                     badge.style.height = `${markerSizePx}px`;
+                    badge.style.padding = markerSizePx >= 24 ? "0 6px" : "0 4px";
                     badge.style.fontSize = `${fontPx}px`;
                     badge.textContent = item.tree_id;
-                    badge.title = `No.${item.tree_id} (${item.species || "-"}, ${item.quantity}주)`;
-                    badge.addEventListener("click", () => window.openTreeActionPopup(item));
 
+                    const qtyLabel = document.createElement("span");
+                    qtyLabel.className = "tree-qty-label";
+                    qtyLabel.style.fontSize = `${qtyFontPx}px`;
+                    qtyLabel.textContent = `(${qtyVal})`;
+
+                    wrap.appendChild(badge);
+                    wrap.appendChild(qtyLabel);
+
+                    // 원의 높이(markerSizePx)와 전체 래퍼 높이가 동일하므로 yAnchor: 0.5가 원의 수직 중심에 정확히 맞음
                     const overlay = new kakao.maps.CustomOverlay({
                         position: pos,
-                        content: badge,
+                        content: wrap,
                         xAnchor: 0.5,
                         yAnchor: 0.5,
                         zIndex: 4,
