@@ -498,18 +498,17 @@
             flex-shrink: 0;
         }
         .tree-qty-label {
-            margin-left: 3px;
-            padding: 1px 4px;
-            border-radius: 4px;
+            margin-left: 1px;
+            padding: 0 2px;
+            border-radius: 3px;
             font-weight: 800;
             color: #0f172a;
-            background-color: rgba(255, 255, 255, 0.9);
-            border: 1px solid rgba(15, 23, 42, 0.16);
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+            background-color: rgba(255, 255, 255, 0.45);
+            border: 1px solid rgba(15, 23, 42, 0.14);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
             line-height: 1.1;
             pointer-events: none;
         }
-
         .my-location-badge {
             width: 14px;
             height: 14px;
@@ -955,7 +954,7 @@
                     badge.style.backgroundColor = getBadgeColor(item);
                     badge.style.minWidth = `${markerSizePx}px`;
                     badge.style.height = `${markerSizePx}px`;
-                    badge.style.padding = markerSizePx >= 24 ? "0 6px" : "0 4px";
+                    badge.style.padding = markerSizePx >= 24 ? "0 4px" : "0 2px";
                     badge.style.fontSize = `${fontPx}px`;
                     badge.textContent = item.tree_id;
 
