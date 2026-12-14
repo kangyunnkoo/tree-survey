@@ -647,7 +647,7 @@
     </div>
 
     <script>
-        kakao.maps.load(function() {
+        kakao.maps.load(async function() {
             const params = new URLSearchParams(window.location.search);
             const currentMasterId = (params.get("master_id") || "").trim();
             const titleParam = params.get("title");
@@ -860,33 +860,49 @@
                 }
             }
 
-            function initStackFromCsvParamIfMasterEmpty() {
+            function resolveCsvFilePath(rawCsvParam) {
+                const trimmed = String(rawCsvParam || "").trim();
+                if (!trimmed) return "";
+
+                try {
+                    if (/%[0-9A-Fa-f]{2}/.test(trimmed) && !trimmed.includes("://")) {
+                        return decodeURIComponent(trimmed);
+                    }
+                } catch (e) {
+                    return trimmed;
+                }
+                return trimmed;
+            }
+
+            async function initStackFromCsvPathIfMasterEmpty() {
                 if (hasMasterStack(currentMasterId)) {
                     return false;
                 }
 
-                const rawCsvParam = params.get("csv");
-                if (!rawCsvParam || !rawCsvParam.trim()) {
+                const csvPath = resolveCsvFilePath(params.get("csv"));
+                if (!csvPath) {
                     return false;
                 }
 
-                let decodedCsv = rawCsvParam;
                 try {
-                    if (/%[0-9A-Fa-f]{2}/.test(decodedCsv)) {
-                        decodedCsv = decodeURIComponent(decodedCsv);
+                    const response = await fetch(csvPath, { cache: "no-store" });
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
                     }
-                } catch (e) {
-                    decodedCsv = rawCsvParam;
-                }
 
-                const parsedItems = parseCsvToStackItems(decodedCsv);
-                if (!parsedItems.length) {
+                    const csvText = await response.text();
+                    const parsedItems = parseCsvToStackItems(csvText);
+                    if (!parsedItems.length) {
+                        return false;
+                    }
+
+                    sendStack = parsedItems;
+                    saveStackToStorage();
+                    return true;
+                } catch (err) {
+                    console.error("CSV 파일 불러오기 실패:", csvPath, err);
                     return false;
                 }
-
-                sendStack = parsedItems;
-                saveStackToStorage();
-                return true;
             }
 
             function normalizeSpecies(species) {
@@ -1278,7 +1294,7 @@
             };
 
             loadStackFromStorage();
-            initStackFromCsvParamIfMasterEmpty();
+            await initStackFromCsvPathIfMasterEmpty();
             refreshAll();
 
             setTimeout(() => {
