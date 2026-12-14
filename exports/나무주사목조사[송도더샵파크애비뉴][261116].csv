@@ -1,4 +1,4 @@
-master_id,no,species,quantiry,lat,lng,finished
+master_id,no,species,quantity,lat,lng,finished
 41b795c3b2a880acaf06e25deb87b63e,1,장송,1,37.385142785130675,126.63602716064719,false
 41b795c3b2a880acaf06e25deb87b63e,2,장송,2,37.384988379805165,126.63562705500433,false
 41b795c3b2a880acaf06e25deb87b63e,3,장송,2,37.38444058278118,126.63621968788533,false
