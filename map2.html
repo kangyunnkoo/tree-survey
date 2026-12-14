@@ -503,12 +503,13 @@
             border-radius: 3px;
             font-weight: 800;
             color: #0f172a;
-            background-color: rgba(255, 255, 255, 0.25);
+            background-color: rgba(255, 255, 255, 0.45);
             border: 1px solid rgba(15, 23, 42, 0.14);
             box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
             line-height: 1.1;
             pointer-events: none;
         }
+
         .my-location-badge {
             width: 14px;
             height: 14px;
@@ -648,7 +649,7 @@
     <script>
         kakao.maps.load(function() {
             const params = new URLSearchParams(window.location.search);
-            const masterId = (params.get("master_id") || "").trim();
+            const currentMasterId = (params.get("master_id") || "").trim();
             const titleParam = params.get("title");
             if (titleParam && titleParam.trim()) {
                 document.title = `${titleParam.trim()} 나무주사위치도`;
@@ -666,9 +667,7 @@
                 level: 1
             });
 
-            const STACK_STORAGE_KEY = masterId
-                ? `tree_work_send_stack_${masterId}`
-                : "tree_work_send_stack";
+            const STACK_STORAGE_KEY = "tree_work_send_stack_" + (currentMasterId || "default");
 
             let sendStack = [];
             let overlays = [];
@@ -684,6 +683,28 @@
             let isGpsActive = false;
             let gpsWatchId = null;
             let myLocationOverlay = null;
+
+            function normalizeMasterId(val) {
+                return String(val ?? "").trim();
+            }
+
+            function getMasterScopedStack(items, targetMasterId = currentMasterId) {
+                if (!Array.isArray(items)) return [];
+                const targetKey = normalizeMasterId(targetMasterId);
+
+                if (!targetKey) {
+                    return items.filter(item => {
+                        const itemMaster = normalizeMasterId(item && item.master_id);
+                        return itemMaster === "" || itemMaster === "default";
+                    });
+                }
+
+                return items.filter(item => normalizeMasterId(item && item.master_id) === targetKey);
+            }
+
+            function hasMasterStack(targetMasterId = currentMasterId) {
+                return getMasterScopedStack(sendStack, targetMasterId).length > 0;
+            }
 
             function compareNoAsc(aNo, bNo) {
                 const aStr = String(aNo ?? "").trim();
@@ -783,9 +804,10 @@
                     const latRaw = colIdx.lat >= 0 ? parseFloat(row[colIdx.lat]) : NaN;
                     const lngRaw = colIdx.lng >= 0 ? parseFloat(row[colIdx.lng]) : NaN;
                     const qtyRaw = colIdx.quantity >= 0 ? parseInt(row[colIdx.quantity], 10) : 1;
+                    const rowMaster = colIdx.master_id >= 0 ? normalizeMasterId(row[colIdx.master_id]) : "";
 
                     items.push({
-                        master_id: colIdx.master_id >= 0 ? String(row[colIdx.master_id] ?? "").trim() : masterId,
+                        master_id: currentMasterId || rowMaster || "default",
                         tree_id: noVal,
                         species: colIdx.species >= 0 ? (String(row[colIdx.species] ?? "").trim() || "-") : "-",
                         quantity: !Number.isNaN(qtyRaw) ? qtyRaw : 1,
@@ -796,17 +818,25 @@
                     });
                 }
 
-                return items;
+                return getMasterScopedStack(items, currentMasterId);
             }
 
             function loadStackFromStorage() {
                 try {
-                    let raw = localStorage.getItem(STACK_STORAGE_KEY);
-                    if (!raw && masterId) {
-                        raw = localStorage.getItem(`tree_injection_offline_stack_${masterId}`) || localStorage.getItem("tree_work_send_stack");
-                    }
+                    const raw = localStorage.getItem(STACK_STORAGE_KEY);
                     const parsed = raw ? JSON.parse(raw) : [];
-                    sendStack = Array.isArray(parsed) ? parsed : [];
+                    const normalized = Array.isArray(parsed)
+                        ? parsed.map(item => ({
+                            ...item,
+                            master_id: normalizeMasterId(item && item.master_id) || (currentMasterId || "default"),
+                            tree_id: String(item && item.tree_id !== undefined ? item.tree_id : "").trim(),
+                            species: (item && item.species) ? String(item.species).trim() : "-",
+                            quantity: parseInt(item && item.quantity, 10) || 1,
+                            finished: Boolean(item && item.finished)
+                        })).filter(item => item.tree_id !== "")
+                        : [];
+
+                    sendStack = getMasterScopedStack(normalized, currentMasterId);
                 } catch (e) {
                     sendStack = [];
                 }
@@ -815,6 +845,14 @@
 
             function saveStackToStorage() {
                 sortStack();
+                sendStack = getMasterScopedStack(
+                    sendStack.map(item => ({
+                        ...item,
+                        master_id: currentMasterId || "default"
+                    })),
+                    currentMasterId
+                );
+
                 try {
                     localStorage.setItem(STACK_STORAGE_KEY, JSON.stringify(sendStack));
                 } catch (e) {
@@ -822,10 +860,15 @@
                 }
             }
 
-            function initStackFromCsvParamIfEmpty() {
-                if (sendStack.length > 0) return false;
+            function initStackFromCsvParamIfMasterEmpty() {
+                if (hasMasterStack(currentMasterId)) {
+                    return false;
+                }
+
                 const rawCsvParam = params.get("csv");
-                if (!rawCsvParam || !rawCsvParam.trim()) return false;
+                if (!rawCsvParam || !rawCsvParam.trim()) {
+                    return false;
+                }
 
                 let decodedCsv = rawCsvParam;
                 try {
@@ -837,7 +880,9 @@
                 }
 
                 const parsedItems = parseCsvToStackItems(decodedCsv);
-                if (!parsedItems.length) return false;
+                if (!parsedItems.length) {
+                    return false;
+                }
 
                 sendStack = parsedItems;
                 saveStackToStorage();
@@ -900,6 +945,7 @@
                 if (idx >= 0) {
                     sendStack[idx] = {
                         ...sendStack[idx],
+                        master_id: currentMasterId || "default",
                         quantity: parsedQty,
                         finished: Boolean(isFinished),
                         saved_at: new Date().toISOString()
@@ -966,7 +1012,6 @@
                     wrap.appendChild(badge);
                     wrap.appendChild(qtyLabel);
 
-                    // 원의 높이(markerSizePx)와 전체 래퍼 높이가 동일하므로 yAnchor: 0.5가 원의 수직 중심에 정확히 맞음
                     const overlay = new kakao.maps.CustomOverlay({
                         position: pos,
                         content: wrap,
@@ -1218,7 +1263,7 @@
                 const lines = [
                     headers.join(","),
                     ...sendStack.map(it => [
-                        esc(it.master_id || masterId),
+                        esc(it.master_id || currentMasterId || "default"),
                         esc(it.tree_id),
                         esc(it.species),
                         esc(it.quantity),
@@ -1233,7 +1278,7 @@
             };
 
             loadStackFromStorage();
-            initStackFromCsvParamIfEmpty();
+            initStackFromCsvParamIfMasterEmpty();
             refreshAll();
 
             setTimeout(() => {
