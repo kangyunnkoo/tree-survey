@@ -34,6 +34,29 @@
             cursor: crosshair;
         }
 
+        /* 항공사진 시차 주의 안내 배지 */
+        #satellite-parallax-banner {
+            display: none;
+            position: fixed;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 28;
+            background: rgba(120, 53, 15, 0.94);
+            color: #fef3c7;
+            border: 1px solid #f59e0b;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+            white-space: nowrap;
+            pointer-events: none;
+        }
+        #satellite-parallax-banner.open {
+            display: block;
+        }
+
         /* 위치 찍기 안내 배지 */
         #pick-guide-banner {
             display: none;
@@ -361,6 +384,12 @@
             white-space: nowrap;
         }
         .btn-pick-loc.active { background: #0d47a1; color: #ffffff; }
+        .btn-pick-loc:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            border-color: #cbd5e1;
+            cursor: not-allowed;
+        }
         .popup-status-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
         .btn-mark-done { height: 36px; border: none; border-radius: 7px; background: #dc2626; color: #ffffff; font-size: 12px; font-weight: 700; cursor: pointer; }
         .btn-mark-done:hover { background: #b91c1c; }
@@ -417,6 +446,7 @@
 </head>
 <body>
     <div id="map-wrapper">
+        <div id="satellite-parallax-banner">항공사진은 건물 기울기(시차)로 실제 위치와 달라 보일 수 있습니다</div>
         <div id="pick-guide-banner">지도에서 새 위치를 터치하세요</div>
 
         <div id="top-right-controls">
@@ -611,16 +641,31 @@
 
             function applyMapTypeMode() {
                 if (!map) return;
-                const typeId = mapTypeMode === "hybrid"
-                    ? kakao.maps.MapTypeId.HYBRID
-                    : kakao.maps.MapTypeId.ROADMAP;
-                map.setMapTypeId(typeId);
+                const isHybrid = mapTypeMode === "hybrid";
+                map.setMapTypeId(isHybrid ? kakao.maps.MapTypeId.HYBRID : kakao.maps.MapTypeId.ROADMAP);
+
+                if (isHybrid && isPickingLocation) {
+                    isHidingPopupForLocationPick = false;
+                    setPickLocationMode(false);
+                    const popup = document.getElementById("tree-action-popup");
+                    if (popup && activePopupTreeId !== null) popup.classList.add("open");
+                }
 
                 const btn = document.getElementById("satellite-btn");
                 if (btn) {
-                    const isOn = mapTypeMode === "hybrid";
-                    btn.classList.toggle("active", isOn);
-                    btn.textContent = isOn ? "ON" : "OFF";
+                    btn.classList.toggle("active", isHybrid);
+                    btn.textContent = isHybrid ? "ON" : "OFF";
+                }
+
+                const banner = document.getElementById("satellite-parallax-banner");
+                if (banner) {
+                    banner.classList.toggle("open", isHybrid);
+                }
+
+                const pickLocBtn = document.getElementById("btn-pick-loc");
+                if (pickLocBtn) {
+                    pickLocBtn.disabled = isHybrid;
+                    pickLocBtn.title = isHybrid ? "항공사진 모드에서는 위치 찍기가 비활성화됩니다." : "";
                 }
             }
 
@@ -826,6 +871,10 @@
             }
 
             window.togglePickLocationMode = function() {
+                if (mapTypeMode === "hybrid") {
+                    alert("항공사진 모드에서는 건물 시차 오차를 막기 위해 위치 찍기가 비활성화됩니다. 일반지도로 전환해 주세요.");
+                    return;
+                }
                 const nextActive = !isPickingLocation;
                 setPickLocationMode(nextActive);
 
@@ -914,6 +963,7 @@
                     map.setCenter(new kakao.maps.LatLng(item.lat, item.lng));
                 }
 
+                applyMapTypeMode();
                 document.getElementById("tree-action-popup").classList.add("open");
                 if (isSettingsOpen) window.toggleSettingsPopover(false);
                 if (isStackDrawerOpen) window.toggleStackDrawer(false);
@@ -937,6 +987,7 @@
                 document.getElementById("btn-popup-delete").style.display = "none";
                 updatePopupStateBadge(false);
 
+                applyMapTypeMode();
                 document.getElementById("tree-action-popup").classList.add("open");
                 if (isSettingsOpen) window.toggleSettingsPopover(false);
                 if (isStackDrawerOpen) window.toggleStackDrawer(false);
@@ -951,6 +1002,10 @@
 
             window.acceptCreateNewTree = function() {
                 document.getElementById("confirm-create-modal").classList.remove("open");
+                if (mapTypeMode === "hybrid") {
+                    pendingNewCoord = null;
+                    return;
+                }
                 if (!pendingNewCoord) return;
                 openCreateTreePopup(pendingNewCoord.lat, pendingNewCoord.lng);
                 pendingNewCoord = null;
@@ -1046,6 +1101,13 @@
 
             kakao.maps.event.addListener(map, "click", function(mouseEvent) {
                 const latLng = mouseEvent.latLng;
+                if (mapTypeMode === "hybrid") {
+                    if (isPickingLocation) {
+                        isHidingPopupForLocationPick = false;
+                        setPickLocationMode(false);
+                    }
+                    return;
+                }
                 if (isPickingLocation) {
                     document.getElementById("popup-lat").value = latLng.getLat().toFixed(6);
                     document.getElementById("popup-lng").value = latLng.getLng().toFixed(6);
