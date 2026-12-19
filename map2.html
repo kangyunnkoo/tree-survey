@@ -448,6 +448,10 @@
                 <button type="button" class="settings-close-btn" onclick="toggleSettingsPopover(false)">✕</button>
             </div>
             <div class="settings-row">
+                <span>항공사진</span>
+                <button id="satellite-btn" class="menu-action-btn" type="button" onclick="toggleSatelliteMode()">OFF</button>
+            </div>
+            <div class="settings-row">
                 <span>2배확대</span>
                 <button id="zoom-btn" class="menu-action-btn" type="button" onclick="toggleZoom()">OFF</button>
             </div>
@@ -589,6 +593,7 @@
             let routePolyline = null;
             let isRouteLineVisible = true;
             let isZoomed2x = false;
+            let mapTypeMode = "roadmap"; // "roadmap" | "hybrid"
             let markerSizePx = 20;
             let isSettingsOpen = false;
             let isStackDrawerOpen = false;
@@ -603,6 +608,26 @@
             let isGpsActive = false;
             let gpsWatchId = null;
             let myLocationOverlay = null;
+
+            function applyMapTypeMode() {
+                if (!map) return;
+                const typeId = mapTypeMode === "hybrid"
+                    ? kakao.maps.MapTypeId.HYBRID
+                    : kakao.maps.MapTypeId.ROADMAP;
+                map.setMapTypeId(typeId);
+
+                const btn = document.getElementById("satellite-btn");
+                if (btn) {
+                    const isOn = mapTypeMode === "hybrid";
+                    btn.classList.toggle("active", isOn);
+                    btn.textContent = isOn ? "ON" : "OFF";
+                }
+            }
+
+            window.toggleSatelliteMode = function() {
+                mapTypeMode = (mapTypeMode === "hybrid") ? "roadmap" : "hybrid";
+                applyMapTypeMode();
+            };
 
             function normalizeMasterId(val) { return String(val ?? "").trim(); }
 
@@ -806,7 +831,6 @@
 
                 const popup = document.getElementById("tree-action-popup");
                 if (nextActive) {
-                    // 위치를 찍는 동안 팝업을 숨겨 지도를 가리지 않도록 처리
                     isHidingPopupForLocationPick = true;
                     if (popup) popup.classList.remove("open");
                 } else {
@@ -1257,6 +1281,7 @@
 
             loadStackFromStorage();
             await initStackFromCsvPathIfMasterEmpty();
+            applyMapTypeMode();
             refreshAll();
 
             if (!hasCenterLat && !hasCenterLng && sendStack.length > 0) {
@@ -1266,6 +1291,7 @@
 
             setTimeout(() => {
                 map.relayout();
+                applyMapTypeMode();
                 if (hasCenterLat && hasCenterLng) map.setCenter(initialCenter);
             }, 200);
         });
