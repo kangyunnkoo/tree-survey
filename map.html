@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>수목 위치도</title>
   <style>
-    /* 화면 전체를 가득 채우고 스크롤 제거 (배경을 흰색으로 수정하여 까만 화면 방지) */
+    /* 화면 전체를 가득 채우고 스크롤 제거 (배경을 흰색으로 유지해 까만 화면 방지) */
     html, body {
       margin: 0;
       padding: 0;
@@ -34,21 +34,12 @@
       transition: transform 0.3s ease;
     }
 
-    /* 3D 뷰어 컨테이너 (2D 회전/확대 transform과 분리) */
-    #view-3d {
-      display: none;
-      position: absolute;
-      inset: 0;
-      z-index: 5;
-      background: #dbeafe;
-    }
-
     /* 우측 상단 컨트롤 버튼 및 옵션 그룹 스타일 (세로 배치) */
     .control-group {
       position: absolute;
       top: 15px;
       right: 15px;
-      z-index: 20;
+      z-index: 10;
       display: flex;
       flex-direction: column;
       align-items: flex-end;
@@ -92,45 +83,7 @@
       color: white;
       border-color: #0d47a1;
     }
-
-    /* 3D 선택 수목 정보 카드 */
-    #info-3d {
-      display: none;
-      position: absolute;
-      top: 15px;
-      left: 15px;
-      z-index: 20;
-      width: 240px;
-      background: rgba(255, 255, 255, 0.96);
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 12px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-      font-size: 13px;
-      color: #1f2937;
-    }
-
-    #info-3d-close {
-      position: absolute;
-      top: 8px;
-      right: 10px;
-      border: none;
-      background: transparent;
-      font-size: 18px;
-      cursor: pointer;
-      color: #6b7280;
-    }
   </style>
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-      }
-    }
-  </script>
-
   <!-- 카카오맵 JS SDK -->
   <script type="text/javascript" src="//dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6"></script>
 </head>
@@ -138,7 +91,6 @@
   <div id="map-wrapper">
     <!-- 우측 상단 제어 버튼 및 옵션 영역 (위에서 아래로 세로 배치) -->
     <div class="control-group">
-      <button id="view3d-btn" class="map-btn" onclick="toggle3DView()">3D 보기 (OFF)</button>
       <button id="zoom-btn" class="map-btn" onclick="toggleZoom()">원래 화면 (OFF)</button>
       <button id="rotate-btn" class="map-btn" onclick="rotateMap()">↻ 90° 회전 (0°)</button>
       <select id="marker-size-select" class="map-select" onchange="changeMarkerSize()">
@@ -148,14 +100,7 @@
         <option value="32">원크기: 아주 크게</option>
       </select>
     </div>
-
-    <div id="info-3d">
-      <button id="info-3d-close" onclick="close3DInfo()">×</button>
-      <div id="info-3d-body"></div>
-    </div>
-
     <div id="map"></div>
-    <div id="view-3d"></div>
   </div>
 
   <script>
@@ -176,9 +121,8 @@
     };
     const map = new kakao.maps.Map(mapContainer, mapOption);
 
-    // 생성된 마커 객체 추적 배열 및 2D/3D 공용 데이터
+    // 생성된 마커 객체 추적 배열
     const markerList = [];
-    let loadedTreeData = [];
 
     // InfoWindow 추적 관리
     let currentInfoWindow = null;
@@ -206,9 +150,9 @@
     });
 
     // -------------------------------------------------------------
-    // 3. 2배 확대 / 원래 화면 토글 제어
+    // 3. 2배 확대 / 원래 화면 토글 제어 (초기 1배 화면)
     // -------------------------------------------------------------
-    let isZoomed2X = false; // 기본값 1배(원래 화면) 상태
+    let isZoomed2X = false;
 
     function toggleZoom() {
       const visualCenter = map.getCenter();
@@ -227,10 +171,8 @@
         zoomBtn.classList.remove("active");
       }
 
-      // 배율 변경에 맞추어 마커 크기 재조정
       updateMarkersRotation(currentAngle, isZoomed2X);
 
-      // 화면 크기 변경 후 레이아웃 재배치 및 중심 좌표 유지
       setTimeout(() => {
         map.relayout();
         map.setCenter(visualCenter);
@@ -243,27 +185,22 @@
     let currentAngle = 0;
 
     function rotateMap() {
-      // 회전 직전 사용자가 보고 있던 실제 중심 좌표 저장
       const visualCenter = map.getCenter();
 
       currentAngle = (currentAngle + 90) % 360;
       const mapEl = document.getElementById("map");
 
-      // CSS 변수로 지도 회전 적용
       mapEl.style.setProperty("--map-rotate", `${currentAngle}deg`);
       document.getElementById("rotate-btn").textContent = `↻ 90° 회전 (${currentAngle}°)`;
 
-      // 회전 상태일 때는 오동작 방지를 위해 기본 드래그 비활성화, 0도 복귀 시 드래그 재활성화
       if (currentAngle !== 0) {
         map.setDraggable(false);
       } else {
         map.setDraggable(true);
       }
 
-      // 회전 각도 및 현재 줌 배율에 맞춰 모든 마커 재렌더링
       updateMarkersRotation(currentAngle, isZoomed2X);
 
-      // 회전 트랜지션 완료 후 화면 중앙 위치 유지
       setTimeout(() => {
         map.relayout();
         map.setCenter(visualCenter);
@@ -273,7 +210,7 @@
     // -------------------------------------------------------------
     // 5. 원숫자 사이즈 변경 제어
     // -------------------------------------------------------------
-    let targetScreenSize = 20; // 기본 화면상 크기 (px)
+    let targetScreenSize = 20;
 
     function changeMarkerSize() {
       const selectEl = document.getElementById("marker-size-select");
@@ -281,7 +218,6 @@
       updateMarkersRotation(currentAngle, isZoomed2X);
     }
 
-    // 마커 역회전 및 크기 일괄 업데이트
     function updateMarkersRotation(mapAngle, zoomed2X) {
       markerList.forEach(item => {
         const newImage = createNumberMarker(item.no, mapAngle, zoomed2X);
@@ -294,7 +230,7 @@
     // -------------------------------------------------------------
     function createNumberMarker(num, mapAngle = 0, zoomed2X = false) {
       const displaySize = zoomed2X ? targetScreenSize / 2 : targetScreenSize;
-      const scale = 2; // 고해상도 레티나 보정
+      const scale = 2;
 
       const canvas = document.createElement("canvas");
       canvas.width = displaySize * scale;
@@ -303,23 +239,19 @@
       const ctx = canvas.getContext("2d");
       ctx.scale(scale, scale);
 
-      // Canvas 중심 기준 지도 회전각의 역방향(-mapAngle) 회전
       ctx.translate(displaySize / 2, displaySize / 2);
       const rad = (-mapAngle * Math.PI) / 180;
       ctx.rotate(rad);
 
-      // 원형 배경 (딥 블루)
       ctx.fillStyle = "#0d47a1";
       ctx.beginPath();
       ctx.arc(0, 0, displaySize / 2, 0, Math.PI * 2);
       ctx.fill();
 
-      // 테두리 (흰색)
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 0.8;
       ctx.stroke();
 
-      // 텍스트 출력
       ctx.fillStyle = "#ffffff";
       const fontSize = displaySize * 0.52;
       ctx.font = `bold ${fontSize}px 'Malgun Gothic', Arial, sans-serif`;
@@ -370,9 +302,10 @@
 
     async function drawMarkers() {
       const data = await loadCSV();
-      loadedTreeData = data.filter(row => !isNaN(row.lat) && !isNaN(row.lng));
 
-      loadedTreeData.forEach((row) => {
+      data.forEach((row) => {
+        if (isNaN(row.lat) || isNaN(row.lng)) return;
+
         const markerImage = createNumberMarker(row.no, currentAngle, isZoomed2X);
         const marker = new kakao.maps.Marker({
           position: new kakao.maps.LatLng(row.lat, row.lng),
@@ -402,56 +335,6 @@
           }
         });
       });
-
-      if (is3DView && window.__render3DTrees) {
-        window.__render3DTrees(loadedTreeData);
-      }
-    }
-
-    // -------------------------------------------------------------
-    // 8. 2D / 3D 보기 전환
-    // -------------------------------------------------------------
-    let is3DView = false;
-
-    function toggle3DView() {
-      is3DView = !is3DView;
-      const btn = document.getElementById("view3d-btn");
-      const view3d = document.getElementById("view-3d");
-      const zoomBtn = document.getElementById("zoom-btn");
-      const rotateBtn = document.getElementById("rotate-btn");
-      const sizeSelect = document.getElementById("marker-size-select");
-
-      if (is3DView) {
-        btn.textContent = "3D 보기 (ON)";
-        btn.classList.add("active");
-        mapContainer.style.visibility = "hidden";
-        view3d.style.display = "block";
-        zoomBtn.disabled = true;
-        rotateBtn.disabled = true;
-        sizeSelect.disabled = true;
-
-        if (window.__initAndRender3D) {
-          window.__initAndRender3D(loadedTreeData);
-        }
-      } else {
-        btn.textContent = "3D 보기 (OFF)";
-        btn.classList.remove("active");
-        view3d.style.display = "none";
-        close3DInfo();
-        mapContainer.style.visibility = "visible";
-        zoomBtn.disabled = false;
-        rotateBtn.disabled = false;
-        sizeSelect.disabled = false;
-
-        setTimeout(() => {
-          map.relayout();
-          map.setCenter(map.getCenter());
-        }, 150);
-      }
-    }
-
-    function close3DInfo() {
-      document.getElementById("info-3d").style.display = "none";
     }
 
     // 초기 레이아웃 재배치 및 지정된 파라미터 중심좌표 고정
@@ -461,185 +344,6 @@
     }, 200);
 
     drawMarkers();
-  </script>
-
-  <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-    let initialized = false;
-    let scene, camera, renderer, controls, treeGroup;
-    let clickableMeshes = [];
-
-    function getStatusColor(status = '') {
-      if (status.includes('위험') || status.includes('고사')) return 0xdc2626;
-      if (status.includes('주의') || status.includes('불량')) return 0xf59e0b;
-      return 0x2e7d32;
-    }
-
-    function latLngToXZ(lat, lng, refLat, refLng) {
-      return {
-        x: (lng - refLng) * 111320 * Math.cos(refLat * Math.PI / 180),
-        z: -(lat - refLat) * 111320
-      };
-    }
-
-    function createLabelSprite(text, hex) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 128;
-      canvas.height = 128;
-      const ctx = canvas.getContext('2d');
-
-      ctx.beginPath();
-      ctx.arc(64, 64, 48, 0, Math.PI * 2);
-      ctx.fillStyle = hex;
-      ctx.fill();
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 50px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(String(text || ''), 64, 68);
-
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas) }));
-      sprite.scale.set(2.2, 2.2, 1);
-      return sprite;
-    }
-
-    function initThree() {
-      const host = document.getElementById('view-3d');
-      scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xdbeafe);
-      scene.fog = new THREE.Fog(0xdbeafe, 80, 260);
-
-      camera = new THREE.PerspectiveCamera(50, host.clientWidth / host.clientHeight, 0.1, 1000);
-      camera.position.set(0, 32, 48);
-
-      renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(host.clientWidth, host.clientHeight);
-      renderer.setPixelRatio(window.devicePixelRatio);
-      host.innerHTML = '';
-      host.appendChild(renderer.domElement);
-
-      controls = new OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
-      controls.maxPolarAngle = Math.PI / 2 - 0.03;
-
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x8fa382, 0.95));
-      const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
-      dirLight.position.set(30, 50, 25);
-      scene.add(dirLight);
-
-      const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(320, 320),
-        new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.9 })
-      );
-      ground.rotation.x = -Math.PI / 2;
-      scene.add(ground);
-
-      const grid = new THREE.GridHelper(320, 64, 0x9ca3af, 0xd1d5db);
-      grid.position.y = 0.02;
-      scene.add(grid);
-
-      treeGroup = new THREE.Group();
-      scene.add(treeGroup);
-
-      const raycaster = new THREE.Raycaster();
-      const pointer = new THREE.Vector2();
-
-      renderer.domElement.addEventListener('pointerdown', (e) => {
-        const rect = renderer.domElement.getBoundingClientRect();
-        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(pointer, camera);
-
-        const hits = raycaster.intersectObjects(clickableMeshes, false);
-        if (hits.length > 0) {
-          const t = hits[0].object.userData;
-          document.getElementById('info-3d-body').innerHTML = `
-            <div style="font-weight:700; margin-bottom:4px;">#${t.no} ${t.name || ''}</div>
-            <div>상태: <b>${t.status || '-'}</b></div>
-            <div>좌표: ${t.lat}, ${t.lng}</div>
-          `;
-          document.getElementById('info-3d').style.display = 'block';
-        }
-      });
-
-      window.addEventListener('resize', () => {
-        if (!renderer || !host.clientWidth || !host.clientHeight) return;
-        camera.aspect = host.clientWidth / host.clientHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(host.clientWidth, host.clientHeight);
-      });
-
-      function animate() {
-        requestAnimationFrame(animate);
-        controls.update();
-        renderer.render(scene, camera);
-      }
-      animate();
-      initialized = true;
-    }
-
-    function renderTrees(trees) {
-      if (!treeGroup) return;
-      while (treeGroup.children.length > 0) treeGroup.remove(treeGroup.children[0]);
-      clickableMeshes = [];
-      if (!trees || trees.length === 0) return;
-
-      const refLat = trees.reduce((s, t) => s + t.lat, 0) / trees.length;
-      const refLng = trees.reduce((s, t) => s + t.lng, 0) / trees.length;
-
-      trees.forEach((t) => {
-        const { x, z } = latLngToXZ(t.lat, t.lng, refLat, refLng);
-        const group = new THREE.Group();
-        group.position.set(x, 0, z);
-
-        const col = getStatusColor(t.status);
-        const hex = '#' + col.toString(16).padStart(6, '0');
-
-        const trunk = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.28, 0.42, 4.0, 8),
-          new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.9 })
-        );
-        trunk.position.y = 2.0;
-        trunk.userData = t;
-        group.add(trunk);
-        clickableMeshes.push(trunk);
-
-        const crown = new THREE.Mesh(
-          new THREE.ConeGeometry(2.3, 4.6, 10),
-          new THREE.MeshStandardMaterial({ color: col, roughness: 0.75 })
-        );
-        crown.position.y = 6.2;
-        crown.userData = t;
-        group.add(crown);
-        clickableMeshes.push(crown);
-
-        const label = createLabelSprite(t.no, hex);
-        label.position.y = 9.8;
-        label.userData = t;
-        group.add(label);
-        clickableMeshes.push(label);
-
-        treeGroup.add(group);
-      });
-    }
-
-    window.__render3DTrees = renderTrees;
-    window.__initAndRender3D = (trees) => {
-      if (!initialized) initThree();
-      const host = document.getElementById('view-3d');
-      if (host.clientWidth && host.clientHeight) {
-        camera.aspect = host.clientWidth / host.clientHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(host.clientWidth, host.clientHeight);
-      }
-      renderTrees(trees);
-    };
   </script>
 </body>
 </html>
