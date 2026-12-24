@@ -1,170 +1,30 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html>
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>수목 위치도 (2D · 인쇄 · 3D 통합)</title>
+  <meta charset="utf-8">
+  <title>수목 위치도</title>
   <style>
-    * { box-sizing: border-box; }
-
+    /* 화면 전체를 가득 채우고 스크롤 제거 (배경을 흰색으로 수정하여 까만 화면 방지) */
     html, body {
       margin: 0;
       padding: 0;
-      width: 100%;
-      min-height: 100vh;
-      font-family: 'Malgun Gothic', Arial, sans-serif;
-      background: #f4f6f8;
-      color: #222;
-      text-align: center;
-    }
-
-    .app-shell {
-      padding: 16px;
-      max-width: 1600px;
-      margin: 0 auto;
-    }
-
-    .topbar-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
-
-    h2 {
-      margin: 0;
-      font-size: 1.25rem;
-    }
-
-    .mode-switch {
-      display: inline-flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-
-    .mode-btn {
-      padding: 8px 14px;
-      border-radius: 6px;
-      border: 1px solid #1565c0;
-      background: #ffffff;
-      color: #1565c0;
-      font-weight: 700;
-      font-size: 0.92rem;
-      cursor: pointer;
-    }
-
-    .mode-btn.active {
-      background: #1565c0;
-      color: #ffffff;
-    }
-
-    .csv-upload-label {
-      padding: 8px 12px;
-      border-radius: 6px;
-      background: #37474f;
-      color: #ffffff;
-      font-size: 0.88rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    #csv-file-input { display: none; }
-
-    /* 2D 용지/뷰 크기 컨트롤러 */
-    .size-control-group {
-      margin-bottom: 14px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      background: #ffffff;
-      padding: 10px 14px;
-      border-radius: 8px;
-      border: 1px solid #d0d7de;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-    }
-
-    .size-control-group label {
-      font-size: 0.9rem;
-      font-weight: 700;
-      color: #333;
-    }
-
-    .size-control-group select,
-    .size-control-group input[type="number"] {
-      padding: 6px 10px;
-      font-size: 0.9rem;
-      border-radius: 5px;
-      border: 1px solid #bbb;
-      background: #fff;
-    }
-
-    .size-control-group input[type="number"] {
-      width: 76px;
-      text-align: center;
-    }
-
-    .size-control-group input[type="range"] {
-      width: 120px;
-      cursor: pointer;
-    }
-
-    .size-badge {
-      font-size: 0.84rem;
-      font-weight: 700;
-      color: #0d47a1;
-      background: #e8f0fe;
-      padding: 4px 9px;
-      border-radius: 999px;
-    }
-
-    .apply-btn {
-      padding: 6px 12px;
-      font-size: 0.88rem;
-      background: #546e7a;
-      color: #fff;
-      border: none;
-      border-radius: 5px;
-      cursor: pointer;
-      font-weight: 700;
-    }
-
-    .apply-btn:hover { background: #37474f; }
-
-    /* 인쇄 래퍼 & 2D 프레임 */
-    #print-wrapper {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
-
-    #map-container {
-      width: 636px;
-      height: 900px;
-      max-width: 100%;
-      margin: 0 auto;
-      border: 2px solid #222;
-      border-radius: 8px;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
-      background: #ffffff;
-      position: relative;
+      width: 100vw;
+      height: 100vh;
       overflow: hidden;
-      transition: width 0.2s ease, height 0.2s ease;
+      background-color: #ffffff;
     }
 
-    #map-center-stage {
-      position: relative;
+    #map-wrapper {
       width: 100%;
       height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      position: relative;
+      overflow: hidden;
     }
 
+    /* 
+      100% 크기에서 scale(줌 배율) 및 회전 적용
+      transform-origin: center center로 정중앙 기준 변형
+    */
     #map {
       width: 100%;
       height: 100%;
@@ -173,62 +33,17 @@
       transition: transform 0.3s ease;
     }
 
-    .center-crosshair {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 18px;
-      height: 18px;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-      z-index: 15;
-      opacity: 0.45;
-    }
-    .center-crosshair::before,
-    .center-crosshair::after {
-      content: "";
-      position: absolute;
-      background: #d32f2f;
-    }
-    .center-crosshair::before {
-      top: 50%; left: 0; width: 100%; height: 1.5px; transform: translateY(-50%);
-    }
-    .center-crosshair::after {
-      left: 50%; top: 0; height: 100%; width: 1.5px; transform: translateX(-50%);
-    }
-
-    .site-name-box {
-      display: none;
-      position: absolute;
-      top: 14px;
-      left: 14px;
-      z-index: 20;
-      background: rgba(255, 255, 255, 0.96);
-      color: #111827;
-      border: 2px solid #1f2937;
-      border-radius: 6px;
-      padding: 7px 14px;
-      font-size: 16px;
-      font-weight: 800;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
-      max-width: 70%;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      pointer-events: none;
-    }
-
-    /* 2D 우측 상단 컨트롤 그룹 */
+    /* 우측 상단 컨트롤 버튼 및 옵션 그룹 스타일 (세로 배치) */
     .control-group {
       position: absolute;
-      top: 14px;
-      right: 14px;
-      z-index: 25;
+      top: 15px;
+      right: 15px;
+      z-index: 10;
       display: flex;
       flex-direction: column;
       align-items: flex-end;
       gap: 8px;
-      width: 172px;
+      width: 170px;
     }
 
     .map-btn, .map-select {
@@ -238,351 +53,111 @@
       padding: 8px 12px;
       border-radius: 6px;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: bold;
       cursor: pointer;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-      width: 100%;
-      text-align: center;
+      user-select: none;
       outline: none;
+      width: 100%;
+      box-sizing: border-box;
+      text-align: center;
     }
 
-    .map-btn:hover, .map-select:hover { background: #f0f0f0; }
+    .map-select {
+      text-align-last: center;
+      appearance: none;
+      background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23333' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 14px;
+      padding-right: 25px;
+    }
+
+    .map-btn:hover, .map-select:hover {
+      background: #f0f0f0;
+    }
+
     .map-btn.active {
       background-color: #0d47a1;
-      color: #ffffff;
+      color: white;
       border-color: #0d47a1;
     }
-
-    /* 3D 뷰어 영역 */
-    #view-3d-section {
-      display: none;
-      position: relative;
-      width: 100%;
-      height: 78vh;
-      min-height: 520px;
-      border: 2px solid #222;
-      border-radius: 8px;
-      overflow: hidden;
-      background: #dbeafe;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
-    }
-
-    #three-canvas-host {
-      width: 100%;
-      height: 100%;
-    }
-
-    .legend-3d {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      z-index: 10;
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      background: rgba(255, 255, 255, 0.92);
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 700;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-    }
-
-    .dot {
-      display: inline-block;
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      margin-right: 4px;
-    }
-
-    #tree-info-panel {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      width: 290px;
-      z-index: 15;
-      background: rgba(255, 255, 255, 0.97);
-      border-radius: 12px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
-      padding: 16px;
-      text-align: left;
-      display: none;
-    }
-
-    #tree-info-panel img {
-      width: 100%;
-      height: 165px;
-      object-fit: cover;
-      border-radius: 8px;
-      margin-bottom: 10px;
-      background: #e5e7eb;
-    }
-
-    #tree-info-panel h3 { margin: 0 0 6px 0; font-size: 16px; }
-    .status-badge {
-      display: inline-block;
-      padding: 2px 9px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      color: #fff;
-      margin-bottom: 10px;
-    }
-    .panel-meta { font-size: 13px; color: #374151; line-height: 1.65; }
-    #panel-close {
-      position: absolute;
-      top: 10px;
-      right: 12px;
-      border: none;
-      background: transparent;
-      font-size: 20px;
-      cursor: pointer;
-      color: #6b7280;
-    }
-
-    /* 하단 인쇄 버튼 */
-    .btn-group {
-      margin-top: 18px;
-      display: flex;
-      justify-content: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .action-btn {
-      padding: 12px 24px;
-      font-size: 1rem;
-      background-color: #2e7d32;
-      color: #fff;
-      border: none;
-      border-radius: 6px;
-      cursor: pointer;
-      font-weight: 700;
-    }
-    .action-btn:hover { background-color: #1b5e20; }
-    .landscape-btn { background-color: #1565c0; }
-    .landscape-btn:hover { background-color: #0d47a1; }
-
-    p.guide-text {
-      color: #555;
-      margin: 10px 0 0 0;
-      font-size: 0.9rem;
-    }
-
-    @media print {
-      @page { margin: 6mm; }
-      html, body {
-        margin: 0 !important;
-        padding: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        background: #ffffff !important;
-        overflow: hidden !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      body > * { display: none !important; }
-      .app-shell { display: block !important; padding: 0 !important; max-width: none !important; }
-      .app-shell > *:not(#print-wrapper) { display: none !important; }
-      .control-group, .center-crosshair { display: none !important; }
-
-      #print-wrapper {
-        display: flex !important;
-        position: relative !important;
-        width: 100% !important;
-        height: 100vh !important;
-        align-items: center !important;
-        justify-content: center !important;
-        overflow: hidden !important;
-      }
-
-      #map-container {
-        width: var(--print-w, 100%) !important;
-        height: var(--print-h, 100%) !important;
-        max-width: 100% !important;
-        border: 1.5px solid #222 !important;
-        box-shadow: none !important;
-        transition: none !important;
-      }
-
-      #map-center-stage {
-        position: absolute !important;
-        top: 50% !important;
-        left: 50% !important;
-        width: var(--stage-w, 100%) !important;
-        height: var(--stage-h, 100%) !important;
-        transform: translate(-50%, -50%) !important;
-      }
-
-      .site-name-box {
-        top: 10px !important;
-        left: 10px !important;
-        font-size: 14pt !important;
-        box-shadow: none !important;
-      }
-    }
   </style>
-
-  <style id="print-page-style">
-    @page { size: A4 portrait; margin: 6mm; }
-  </style>
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-      }
-    }
-  </script>
-
   <!-- 카카오맵 JS SDK -->
-  <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6"></script>
+  <script type="text/javascript" src="//dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6"></script>
 </head>
 <body>
-  <div class="app-shell">
-    <div class="topbar-header">
-      <h2 id="page-title">📍 아파트 수목조사용 지도</h2>
-      <div class="mode-switch">
-        <button id="btn-mode-2d" class="mode-btn active" type="button" onclick="switchViewMode('2d')">2D 지도·인쇄</button>
-        <button id="btn-mode-3d" class="mode-btn" type="button" onclick="switchViewMode('3d')">3D 수목 미리보기</button>
-        <label class="csv-upload-label" for="csv-file-input">CSV 불러오기</label>
-        <input type="file" id="csv-file-input" accept=".csv" />
-      </div>
-    </div>
-
-    <!-- 2D 용지/뷰 크기 컨트롤 -->
-    <div id="controls-2d" class="size-control-group">
-      <label for="paperSize">📄 용지:</label>
-      <select id="paperSize" onchange="rebuildViewByPaperAndOrientation()">
-        <option value="A4" selected>A4</option>
-        <option value="A3">A3</option>
+  <div id="map-wrapper">
+    <!-- 우측 상단 제어 버튼 및 옵션 영역 (위에서 아래로 세로 배치) -->
+    <div class="control-group">
+      <button id="zoom-btn" class="map-btn active" onclick="toggleZoom()">2배 확대 (ON)</button>
+      <button id="rotate-btn" class="map-btn" onclick="rotateMap()">↻ 90° 회전 (0°)</button>
+      <select id="marker-size-select" class="map-select" onchange="changeMarkerSize()">
+        <option value="16">원크기: 작게</option>
+        <option value="20" selected>원크기: 보통</option>
+        <option value="26">원크기: 크게</option>
+        <option value="32">원크기: 아주 크게</option>
       </select>
-
-      <label for="viewOrientation">🧭 방향:</label>
-      <select id="viewOrientation" onchange="rebuildViewByPaperAndOrientation()">
-        <option value="portrait" selected>세로 방향</option>
-        <option value="landscape">가로 방향</option>
-      </select>
-
-      <label for="viewScaleRange">🔎 뷰 크기:</label>
-      <input type="range" id="viewScaleRange" min="50" max="200" step="5" value="100" oninput="handleScaleChange(this.value)">
-      <span id="viewScaleLabel" class="size-badge">100%</span>
-
-      <label for="customWidth">가로(px):</label>
-      <input type="number" id="customWidth" value="636" min="250" max="3000">
-
-      <label for="customHeight">세로(px):</label>
-      <input type="number" id="customHeight" value="900" min="250" max="3000">
-
-      <button class="apply-btn" type="button" onclick="applyManualDimensions()">직접 크기 적용</button>
-      <button class="apply-btn" type="button" onclick="rebuildViewByPaperAndOrientation()">용지 비율 초기화</button>
     </div>
-
-    <!-- 2D 인쇄 래퍼 -->
-    <div id="print-wrapper">
-      <div id="map-container">
-        <div id="site-name-left" class="site-name-box"></div>
-        <div class="center-crosshair" title="프레임 중심"></div>
-
-        <div class="control-group">
-          <button id="zoom-btn" class="map-btn active" type="button" onclick="toggleZoom()">2배 확대 (ON)</button>
-          <button id="rotate-btn" class="map-btn" type="button" onclick="rotateMap()">↻ 90° 회전 (0°)</button>
-          <select id="marker-size-select" class="map-select" onchange="changeMarkerSize()">
-            <option value="16">원크기: 작게</option>
-            <option value="20" selected>원크기: 보통</option>
-            <option value="26">원크기: 크게</option>
-            <option value="32">원크기: 아주 크게</option>
-          </select>
-        </div>
-
-        <div id="map-center-stage">
-          <div id="map"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 3D 수목 미리보기 영역 -->
-    <section id="view-3d-section" aria-label="3D 수목 미리보기">
-      <div class="legend-3d">
-        <span><i class="dot" style="background:#2e7d32"></i>정상</span>
-        <span><i class="dot" style="background:#f59e0b"></i>주의</span>
-        <span><i class="dot" style="background:#dc2626"></i>위험·고사</span>
-        <span style="color:#6b7280;">| 마우스 드래그: 회전 · 휠: 줌 · 클릭: 상세</span>
-      </div>
-
-      <aside id="tree-info-panel">
-        <button id="panel-close" type="button" title="닫기">×</button>
-        <img id="panel-img" src="" alt="수목 사진" />
-        <h3 id="panel-title"></h3>
-        <span id="panel-badge" class="status-badge"></span>
-        <div id="panel-meta" class="panel-meta"></div>
-      </aside>
-
-      <div id="three-canvas-host"></div>
-    </section>
-
-    <div id="print-actions" class="btn-group">
-      <button class="action-btn" type="button" onclick="printMap('portrait')">📱 세로 방향 인쇄 / PDF</button>
-      <button class="action-btn landscape-btn" type="button" onclick="printMap('landscape')">🖥️ 가로 방향 인쇄 / PDF</button>
-    </div>
-    <p class="guide-text">
-      2D 모드에서 프레임·줌·회전을 맞춘 뒤 인쇄하거나, 상단 [3D 수목 미리보기]로 같은 CSV 수목 배치를 입체로 확인하세요.
-    </p>
+    <div id="map"></div>
   </div>
 
   <script>
+    // -------------------------------------------------------------
+    // 1. URL 파라미터 파싱 및 지도 초기화
+    // -------------------------------------------------------------
     const params = new URLSearchParams(window.location.search);
     const csvUrl = params.get("csv");
-    const centerLat = parseFloat(params.get("centerLat")) || 37.5665;
+    const centerLat = parseFloat(params.get("centerLat")) || 37.5665; // 기본값: 서울시청
     const centerLng = parseFloat(params.get("centerLng")) || 126.9780;
-    const initialLevel = parseInt(params.get("level"), 10) || 1;
-    const siteName = (params.get("name") || "").trim();
-
-    const leftNameBox = document.getElementById("site-name-left");
-    if (siteName) {
-      leftNameBox.textContent = siteName;
-      leftNameBox.style.display = "block";
-      document.title = `${siteName} - 수목 위치도`;
-      document.getElementById("page-title").textContent = `📍 ${siteName} 수목 위치도`;
-    }
 
     const initialCenter = new kakao.maps.LatLng(centerLat, centerLng);
-    const mapContainer = document.getElementById("map-container");
-    const mapCenterStage = document.getElementById("map-center-stage");
-    const mapEl = document.getElementById("map");
 
-    const map = new kakao.maps.Map(mapEl, {
+    const mapContainer = document.getElementById("map");
+    const mapOption = {
       center: initialCenter,
-      level: initialLevel
-    });
+      level: 1
+    };
+    const map = new kakao.maps.Map(mapContainer, mapOption);
 
+    // 생성된 마커 객체 추적 배열
     const markerList = [];
-    let loadedTreeData = [];
+
+    // InfoWindow 추적 관리
     let currentInfoWindow = null;
 
-    kakao.maps.event.addListener(map, "click", () => {
+    kakao.maps.event.addListener(map, 'click', function() {
       if (currentInfoWindow) {
         currentInfoWindow.close();
         currentInfoWindow = null;
       }
     });
 
+    // -------------------------------------------------------------
+    // 2. 확대/축소(Zoom) 시 화면 중심 고정 보정
+    // -------------------------------------------------------------
     let zoomStartCenter = null;
-    kakao.maps.event.addListener(map, "zoom_start", () => { zoomStartCenter = map.getCenter(); });
-    kakao.maps.event.addListener(map, "zoom_changed", () => {
-      if (zoomStartCenter) map.setCenter(zoomStartCenter);
+
+    kakao.maps.event.addListener(map, 'zoom_start', function() {
+      zoomStartCenter = map.getCenter();
     });
 
-    // 2D 확대 / 회전 / 원크기 제어
-    let isZoomed2X = true;
-    let currentAngle = 0;
-    let targetScreenSize = 20;
+    kakao.maps.event.addListener(map, 'zoom_changed', function() {
+      if (zoomStartCenter) {
+        map.setCenter(zoomStartCenter);
+      }
+    });
+
+    // -------------------------------------------------------------
+    // 3. 2배 확대 / 원래 화면 토글 제어
+    // -------------------------------------------------------------
+    let isZoomed2X = true; // 기본값 2배 확대 상태
 
     function toggleZoom() {
       const visualCenter = map.getCenter();
+      const mapEl = document.getElementById("map");
       const zoomBtn = document.getElementById("zoom-btn");
+
       isZoomed2X = !isZoomed2X;
 
       if (isZoomed2X) {
@@ -595,117 +170,168 @@
         zoomBtn.classList.remove("active");
       }
 
+      // 배율 변경에 맞추어 마커 크기 재조정
       updateMarkersRotation(currentAngle, isZoomed2X);
+
+      // 화면 크기 변경 후 레이아웃 재배치 및 중심 좌표 유지
       setTimeout(() => {
         map.relayout();
         map.setCenter(visualCenter);
       }, 300);
     }
+
+    // -------------------------------------------------------------
+    // 4. 지도 회전 및 마커 역회전 제어
+    // -------------------------------------------------------------
+    let currentAngle = 0;
 
     function rotateMap() {
+      // 회전 직전 사용자가 보고 있던 실제 중심 좌표 저장
       const visualCenter = map.getCenter();
+
       currentAngle = (currentAngle + 90) % 360;
+      const mapEl = document.getElementById("map");
+      
+      // CSS 변수로 지도 회전 적용
       mapEl.style.setProperty("--map-rotate", `${currentAngle}deg`);
       document.getElementById("rotate-btn").textContent = `↻ 90° 회전 (${currentAngle}°)`;
-      map.setDraggable(currentAngle === 0);
 
+      // 회전 상태일 때는 오동작 방지를 위해 기본 드래그 비활성화, 0도 복귀 시 드래그 재활성화
+      if (currentAngle !== 0) {
+        map.setDraggable(false);
+      } else {
+        map.setDraggable(true);
+      }
+
+      // 회전 각도 및 현재 줌 배율에 맞춰 모든 마커 재렌더링
       updateMarkersRotation(currentAngle, isZoomed2X);
+
+      // 회전 트랜지션 완료 후 화면 중앙 위치 유지
       setTimeout(() => {
         map.relayout();
         map.setCenter(visualCenter);
       }, 300);
     }
 
+    // -------------------------------------------------------------
+    // 5. 원숫자 사이즈 변경 제어
+    // -------------------------------------------------------------
+    let targetScreenSize = 20; // 기본 화면상 크기 (px)
+
     function changeMarkerSize() {
-      targetScreenSize = parseInt(document.getElementById("marker-size-select").value, 10) || 20;
+      const selectEl = document.getElementById("marker-size-select");
+      targetScreenSize = parseInt(selectEl.value, 10);
       updateMarkersRotation(currentAngle, isZoomed2X);
     }
 
+    // 마커 역회전 및 크기 일괄 업데이트
     function updateMarkersRotation(mapAngle, zoomed2X) {
       markerList.forEach(item => {
-        item.marker.setImage(createNumberMarker(item.no, mapAngle, zoomed2X));
+        const newImage = createNumberMarker(item.no, mapAngle, zoomed2X);
+        item.marker.setImage(newImage);
       });
     }
 
+    // -------------------------------------------------------------
+    // 6. 역회전 및 줌 배율 대응 마커 이미지 생성 (Canvas)
+    // -------------------------------------------------------------
     function createNumberMarker(num, mapAngle = 0, zoomed2X = true) {
       const displaySize = zoomed2X ? targetScreenSize / 2 : targetScreenSize;
-      const scale = 2;
+      const scale = 2; // 고해상도 레티나 보정
+
       const canvas = document.createElement("canvas");
       canvas.width = displaySize * scale;
       canvas.height = displaySize * scale;
 
       const ctx = canvas.getContext("2d");
       ctx.scale(scale, scale);
-      ctx.translate(displaySize / 2, displaySize / 2);
-      ctx.rotate((-mapAngle * Math.PI) / 180);
 
+      // Canvas 중심 기준 지도 회전각의 역방향(-mapAngle) 회전
+      ctx.translate(displaySize / 2, displaySize / 2);
+      const rad = (-mapAngle * Math.PI) / 180;
+      ctx.rotate(rad);
+
+      // 원형 배경 (딥 블루)
       ctx.fillStyle = "#0d47a1";
       ctx.beginPath();
       ctx.arc(0, 0, displaySize / 2, 0, Math.PI * 2);
       ctx.fill();
 
+      // 테두리 (흰색)
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 0.8;
       ctx.stroke();
 
+      // 텍스트 출력
       ctx.fillStyle = "#ffffff";
-      ctx.font = `bold ${displaySize * 0.52}px 'Malgun Gothic', Arial, sans-serif`;
+      const fontSize = displaySize * 0.52;
+      ctx.font = `bold ${fontSize}px 'Malgun Gothic', Arial, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
+
       ctx.fillText(num, 0, 0.2);
 
       const imageSize = new kakao.maps.Size(displaySize, displaySize);
-      const imageOption = { offset: new kakao.maps.Point(displaySize / 2, displaySize / 2) };
+      const imageOption = {
+        offset: new kakao.maps.Point(displaySize / 2, displaySize / 2)
+      };
+
       return new kakao.maps.MarkerImage(canvas.toDataURL("image/png"), imageSize, imageOption);
     }
 
-    // CSV 파싱 (CRLF 및 따옴표 대응)
-    function parseCSVText(text) {
-      const clean = text.replace(/^\uFEFF/, "").trim();
-      if (!clean) return [];
-      const lines = clean.split(/\r?\n/);
-      const headers = splitCSVLine(lines[0]).map(h => h.trim().toLowerCase());
-
-      return lines.slice(1).map(line => {
-        const cols = splitCSVLine(line);
-        const obj = {};
-        headers.forEach((h, i) => { obj[h] = (cols[i] ?? "").trim(); });
-
-        return {
-          no: obj.no || obj.tree_id || cols[0] || "",
-          name: obj.name || obj.species || cols[1] || "수종 미기재",
-          status: obj.status || cols[2] || "정상",
-          lat: parseFloat(obj.lat ?? cols[3]),
-          lng: parseFloat(obj.lng ?? cols[4]),
-          dbh: obj.dbh || "",
-          memo: obj.memo || "",
-          photo_url: obj.photo_url || obj.photo || ""
-        };
-      }).filter(t => !isNaN(t.lat) && !isNaN(t.lng));
+    // -------------------------------------------------------------
+    // 7. CSV 데이터 로드 및 마커 생성
+    // -------------------------------------------------------------
+    function parseCSV(text) {
+      const rows = text.trim().split("\n").map(line => {
+        const matches = line.match(/("([^"]|"")*"|[^,]+)(?=,|$)/g);
+        return matches ? matches.map(s => s.replace(/^"|"$/g, "")) : [];
+      });
+      return rows;
     }
 
-    function splitCSVLine(line) {
-      const matches = line.match(/("([^"]|"")*"|[^,]*)(?=,|$)/g);
-      return matches ? matches.map(s => s.replace(/^"|"$/g, "").replace(/""/g, '"')) : [];
+    async function loadCSV() {
+      if (!csvUrl) return [];
+      try {
+        const res = await fetch(csvUrl);
+        if (!res.ok) throw new Error("Network response was not ok");
+        const text = await res.text();
+        const rows = parseCSV(text);
+
+        return rows.slice(1).map(r => ({
+          no: r[0],
+          name: r[1],
+          status: r[2],
+          lat: parseFloat(r[3]),
+          lng: parseFloat(r[4])
+        }));
+      } catch (e) {
+        console.error("CSV 로드 실패:", e);
+        return [];
+      }
     }
 
-    function clearMarkers() {
-      markerList.forEach(item => item.marker.setMap(null));
-      markerList.length = 0;
-    }
+    async function drawMarkers() {
+      const data = await loadCSV();
 
-    function render2DMarkers(data) {
-      clearMarkers();
-      data.forEach(row => {
+      data.forEach((row) => {
+        if (isNaN(row.lat) || isNaN(row.lng)) return;
+        
+        const markerImage = createNumberMarker(row.no, currentAngle, isZoomed2X);
         const marker = new kakao.maps.Marker({
           position: new kakao.maps.LatLng(row.lat, row.lng),
-          image: createNumberMarker(row.no, currentAngle, isZoomed2X),
-          map
+          image: markerImage,
+          map: map
         });
-        markerList.push({ no: row.no, marker });
+
+        // 추적 목록에 저장
+        markerList.push({
+          no: row.no,
+          marker: marker
+        });
 
         const infowindow = new kakao.maps.InfoWindow({
-          content: `<div style="padding:5px;white-space:nowrap;">${row.no}. ${row.name} - ${row.status}</div>`
+          content: `<div style="padding:5px; white-space:nowrap;">${row.name}-${row.status}</div>`
         });
 
         kakao.maps.event.addListener(marker, "click", () => {
@@ -713,7 +339,9 @@
             infowindow.close();
             currentInfoWindow = null;
           } else {
-            if (currentInfoWindow) currentInfoWindow.close();
+            if (currentInfoWindow) {
+              currentInfoWindow.close();
+            }
             infowindow.open(map, marker);
             currentInfoWindow = infowindow;
           }
@@ -721,361 +349,13 @@
       });
     }
 
-    async function loadInitialTrees() {
-      if (csvUrl) {
-        try {
-          const res = await fetch(csvUrl);
-          if (res.ok) {
-            loadedTreeData = parseCSVText(await res.text());
-          }
-        } catch (err) {
-          console.error("CSV 로드 실패:", err);
-        }
-      }
-
-      if (loadedTreeData.length === 0) {
-        loadedTreeData = [
-          { no: "1", name: "장송", status: "정상", lat: centerLat + 0.00008, lng: centerLng + 0.00010, dbh: "30", memo: "샘플 데이터", photo_url: "https://picsum.photos/id/10/400/300" },
-          { no: "2", name: "반송", status: "주의", lat: centerLat + 0.00018, lng: centerLng - 0.00006, dbh: "24", memo: "샘플 데이터", photo_url: "https://picsum.photos/id/11/400/300" },
-          { no: "3", name: "조형수", status: "위험", lat: centerLat - 0.00012, lng: centerLng + 0.00014, dbh: "19", memo: "샘플 데이터", photo_url: "https://picsum.photos/id/12/400/300" }
-        ];
-      }
-
-      render2DMarkers(loadedTreeData);
-    }
-
-    document.getElementById("csv-file-input").addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const parsed = parseCSVText(ev.target.result);
-        if (parsed.length > 0) {
-          loadedTreeData = parsed;
-          render2DMarkers(loadedTreeData);
-          if (window.__render3DTrees) window.__render3DTrees(loadedTreeData);
-        }
-      };
-      reader.readAsText(file, "UTF-8");
-    });
-
-    // 용지/방향 기반 뷰 크기 & 인쇄 동기화
-    function getPaperDimensionsMm(paper, orientation) {
-      const sizes = { A4: { w: 210, h: 297 }, A3: { w: 297, h: 420 } };
-      const base = sizes[paper] || sizes.A4;
-      const pageW = orientation === "landscape" ? Math.max(base.w, base.h) : Math.min(base.w, base.h);
-      const pageH = orientation === "landscape" ? Math.min(base.w, base.h) : Math.max(base.w, base.h);
-      return { pageW, pageH, printableW: Math.max(50, pageW - 12), printableH: Math.max(50, pageH - 12) };
-    }
-
-    function computeViewFramePx(paper, orientation, scalePercent = 100) {
-      const { printableW, printableH } = getPaperDimensionsMm(paper, orientation);
-      const ratio = printableW / printableH;
-      const longSide = 900 * (Math.max(50, parseInt(scalePercent, 10) || 100) / 100);
-      return ratio >= 1
-        ? { width: Math.max(250, Math.round(longSide)), height: Math.max(250, Math.round(longSide / ratio)) }
-        : { width: Math.max(250, Math.round(longSide * ratio)), height: Math.max(250, Math.round(longSide)) };
-    }
-
-    function applyFrameSize(w, h) {
-      const parsedW = Math.max(250, parseInt(w, 10) || 636);
-      const parsedH = Math.max(250, parseInt(h, 10) || 900);
-      const currentCenter = map.getCenter();
-      document.getElementById("customWidth").value = parsedW;
-      document.getElementById("customHeight").value = parsedH;
-      mapContainer.style.width = parsedW + "px";
-      mapContainer.style.height = parsedH + "px";
-      setTimeout(() => { map.relayout(); map.setCenter(currentCenter); }, 200);
-    }
-
-    function rebuildViewByPaperAndOrientation() {
-      const paper = document.getElementById("paperSize").value || "A4";
-      const orientation = document.getElementById("viewOrientation").value || "portrait";
-      const scalePercent = parseInt(document.getElementById("viewScaleRange").value, 10) || 100;
-      document.getElementById("viewScaleLabel").textContent = `${scalePercent}%`;
-      const { width, height } = computeViewFramePx(paper, orientation, scalePercent);
-      applyFrameSize(width, height);
-    }
-
-    function handleScaleChange(val) {
-      document.getElementById("viewScaleLabel").textContent = `${val}%`;
-      rebuildViewByPaperAndOrientation();
-    }
-
-    function applyManualDimensions() {
-      applyFrameSize(document.getElementById("customWidth").value, document.getElementById("customHeight").value);
-    }
-
-    let activePrintOrientation = "portrait";
-    let isPreparingPrint = false;
-
-    function syncPrintLayout(paper, orientation) {
-      const currentCenter = map.getCenter();
-      const currentW = mapContainer.clientWidth || 636;
-      const currentH = mapContainer.clientHeight || 900;
-      const aspectRatio = currentW / currentH;
-      const { printableW, printableH } = getPaperDimensionsMm(paper, orientation);
-      const paperRatio = printableW / printableH;
-
-      let targetWmm, targetHmm;
-      if (aspectRatio > paperRatio) {
-        targetWmm = printableW;
-        targetHmm = printableW / aspectRatio;
-      } else {
-        targetHmm = printableH;
-        targetWmm = printableH * aspectRatio;
-      }
-
-      mapContainer.style.setProperty("--print-w", `${targetWmm.toFixed(2)}mm`);
-      mapContainer.style.setProperty("--print-h", `${targetHmm.toFixed(2)}mm`);
-      mapCenterStage.style.setProperty("--stage-w", `${currentW}px`);
-      mapCenterStage.style.setProperty("--stage-h", `${currentH}px`);
+    // 초기 레이아웃 재배치 및 지정된 파라미터 중심좌표 고정
+    setTimeout(() => {
       map.relayout();
-      map.setCenter(currentCenter);
-    }
+      map.setCenter(initialCenter);
+    }, 200);
 
-    function resetPrintedSize() {
-      if (isPreparingPrint) return;
-      const currentCenter = map.getCenter();
-      mapContainer.style.removeProperty("--print-w");
-      mapContainer.style.removeProperty("--print-h");
-      mapCenterStage.style.removeProperty("--stage-w");
-      mapCenterStage.style.removeProperty("--stage-h");
-      map.relayout();
-      map.setCenter(currentCenter);
-    }
-
-    window.addEventListener("beforeprint", () => {
-      const paper = document.getElementById("paperSize").value || "A4";
-      document.getElementById("print-page-style").textContent = `@page { size: ${paper} ${activePrintOrientation}; margin: 6mm; }`;
-      syncPrintLayout(paper, activePrintOrientation);
-    });
-    window.addEventListener("afterprint", resetPrintedSize);
-
-    function printMap(orientation) {
-      switchViewMode("2d");
-      isPreparingPrint = true;
-      activePrintOrientation = orientation === "landscape" ? "landscape" : "portrait";
-      const paper = document.getElementById("paperSize").value || "A4";
-      document.getElementById("print-page-style").textContent = `@page { size: ${paper} ${activePrintOrientation}; margin: 6mm; }`;
-      syncPrintLayout(paper, activePrintOrientation);
-
-      setTimeout(() => {
-        window.print();
-        setTimeout(() => { isPreparingPrint = false; resetPrintedSize(); }, 500);
-      }, 250);
-    }
-
-    // 2D / 3D 모드 전환
-    function switchViewMode(mode) {
-      const is3D = mode === "3d";
-      document.getElementById("btn-mode-2d").classList.toggle("active", !is3D);
-      document.getElementById("btn-mode-3d").classList.toggle("active", is3D);
-      document.getElementById("controls-2d").style.display = is3D ? "none" : "flex";
-      document.getElementById("print-wrapper").style.display = is3D ? "none" : "flex";
-      document.getElementById("print-actions").style.display = is3D ? "none" : "flex";
-      document.getElementById("view-3d-section").style.display = is3D ? "block" : "none";
-
-      if (is3D && window.__initAndRender3D) {
-        window.__initAndRender3D(loadedTreeData);
-      } else {
-        setTimeout(() => { map.relayout(); map.setCenter(map.getCenter()); }, 150);
-      }
-    }
-
-    rebuildViewByPaperAndOrientation();
-    setTimeout(() => { map.relayout(); map.setCenter(initialCenter); }, 200);
-    loadInitialTrees();
-  </script>
-
-  <!-- Three.js 3D 수목 뷰어 모듈 -->
-  <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-    let initialized = false;
-    let scene, camera, renderer, controls, treeGroup;
-    let clickableMeshes = [];
-
-    function statusColor(status = '') {
-      if (status.includes('위험') || status.includes('고사')) return 0xdc2626;
-      if (status.includes('주의') || status.includes('불량')) return 0xf59e0b;
-      return 0x2e7d32;
-    }
-
-    function latLngToXZ(lat, lng, refLat, refLng) {
-      return {
-        x: (lng - refLng) * 111320 * Math.cos(refLat * Math.PI / 180),
-        z: -(lat - refLat) * 111320
-      };
-    }
-
-    function createLabelSprite(text, hex) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 128; canvas.height = 128;
-      const ctx = canvas.getContext('2d');
-      ctx.beginPath();
-      ctx.arc(64, 64, 48, 0, Math.PI * 2);
-      ctx.fillStyle = hex;
-      ctx.fill();
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 50px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, 64, 68);
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas) }));
-      sprite.scale.set(2.2, 2.2, 1);
-      return sprite;
-    }
-
-    function initThree() {
-      const host = document.getElementById('three-canvas-host');
-      scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xdbeafe);
-      scene.fog = new THREE.Fog(0xdbeafe, 70, 260);
-
-      camera = new THREE.PerspectiveCamera(50, host.clientWidth / host.clientHeight, 0.1, 1000);
-      camera.position.set(0, 34, 52);
-
-      renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(host.clientWidth, host.clientHeight);
-      renderer.setPixelRatio(window.devicePixelRatio);
-      renderer.shadowMap.enabled = true;
-      host.innerHTML = '';
-      host.appendChild(renderer.domElement);
-
-      controls = new OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
-      controls.maxPolarAngle = Math.PI / 2 - 0.03;
-
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x8fa382, 0.95));
-      const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
-      dirLight.position.set(30, 50, 25);
-      dirLight.castShadow = true;
-      scene.add(dirLight);
-
-      const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(320, 320),
-        new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.9 })
-      );
-      ground.rotation.x = -Math.PI / 2;
-      ground.receiveShadow = true;
-      scene.add(ground);
-
-      const grid = new THREE.GridHelper(320, 64, 0x9ca3af, 0xd1d5db);
-      grid.position.y = 0.02;
-      scene.add(grid);
-
-      treeGroup = new THREE.Group();
-      scene.add(treeGroup);
-
-      const raycaster = new THREE.Raycaster();
-      const pointer = new THREE.Vector2();
-      const panel = document.getElementById('tree-info-panel');
-
-      renderer.domElement.addEventListener('pointerdown', (e) => {
-        const rect = renderer.domElement.getBoundingClientRect();
-        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(pointer, camera);
-        const hits = raycaster.intersectObjects(clickableMeshes, false);
-        if (hits.length > 0) {
-          const t = hits[0].object.userData;
-          const colorHex = '#' + statusColor(t.status).toString(16).padStart(6, '0');
-          document.getElementById('panel-title').textContent = `[#${t.no}] ${t.name}`;
-          const badge = document.getElementById('panel-badge');
-          badge.textContent = t.status;
-          badge.style.background = colorHex;
-          document.getElementById('panel-img').src = t.photo_url || 'https://placehold.co/400x300?text=No+Photo';
-          document.getElementById('panel-meta').innerHTML = `
-            <div><b>흉고직경(DBH):</b> ${t.dbh || '-'} cm</div>
-            <div><b>좌표:</b> ${t.lat}, ${t.lng}</div>
-            <div><b>비고:</b> ${t.memo || '-'}</div>
-          `;
-          panel.style.display = 'block';
-        }
-      });
-
-      document.getElementById('panel-close').addEventListener('click', () => { panel.style.display = 'none'; });
-
-      window.addEventListener('resize', () => {
-        if (!renderer || !host.clientWidth) return;
-        camera.aspect = host.clientWidth / host.clientHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(host.clientWidth, host.clientHeight);
-      });
-
-      function animate() {
-        requestAnimationFrame(animate);
-        controls.update();
-        renderer.render(scene, camera);
-      }
-      animate();
-      initialized = true;
-    }
-
-    function renderTrees(trees) {
-      if (!treeGroup) return;
-      while (treeGroup.children.length > 0) treeGroup.remove(treeGroup.children[0]);
-      clickableMeshes = [];
-      if (!trees || trees.length === 0) return;
-
-      const refLat = trees.reduce((s, t) => s + t.lat, 0) / trees.length;
-      const refLng = trees.reduce((s, t) => s + t.lng, 0) / trees.length;
-
-      trees.forEach(t => {
-        const { x, z } = latLngToXZ(t.lat, t.lng, refLat, refLng);
-        const group = new THREE.Group();
-        group.position.set(x, 0, z);
-
-        const col = statusColor(t.status);
-        const hex = '#' + col.toString(16).padStart(6, '0');
-        const trunkH = t.name.includes('반송') ? 2.2 : 4.2;
-
-        const trunk = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.28, 0.42, trunkH, 8),
-          new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.9 })
-        );
-        trunk.position.y = trunkH / 2;
-        trunk.castShadow = true;
-        trunk.userData = t;
-        group.add(trunk);
-        clickableMeshes.push(trunk);
-
-        const crownGeo = t.name.includes('장송')
-          ? new THREE.ConeGeometry(2.4, 5.0, 10)
-          : new THREE.SphereGeometry(2.2, 12, 10);
-        const crown = new THREE.Mesh(crownGeo, new THREE.MeshStandardMaterial({ color: col, roughness: 0.75 }));
-        crown.position.y = trunkH + 1.8;
-        crown.castShadow = true;
-        crown.userData = t;
-        group.add(crown);
-        clickableMeshes.push(crown);
-
-        const label = createLabelSprite(String(t.no), hex);
-        label.position.y = crown.position.y + 3.3;
-        label.userData = t;
-        group.add(label);
-        clickableMeshes.push(label);
-
-        treeGroup.add(group);
-      });
-    }
-
-    window.__render3DTrees = renderTrees;
-    window.__initAndRender3D = (trees) => {
-      if (!initialized) initThree();
-      const host = document.getElementById('three-canvas-host');
-      if (host.clientWidth && host.clientHeight) {
-        camera.aspect = host.clientWidth / host.clientHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(host.clientWidth, host.clientHeight);
-      }
-      renderTrees(trees);
-    };
+    drawMarkers();
   </script>
 </body>
 </html>
