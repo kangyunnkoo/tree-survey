@@ -92,39 +92,57 @@
             justify-content: space-between;
         }
 
-        /* 우측 상단 통합 메뉴판 버튼 & 드롭다운 */
-        #menu-container {
+        /* 우측 상단: 설정 아이콘 + 현재 위치 아이콘 나란히 배치 */
+        #top-controls {
             position: absolute;
             top: 12px;
             right: 12px;
             z-index: 20;
             display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            gap: 6px;
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
             user-select: none;
         }
-        #menu-toggle-btn {
+        .icon-action-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
             background: rgba(255, 255, 255, 0.97);
-            color: #212529;
             border: 1px solid #ced4da;
-            border-radius: 8px;
-            padding: 8px 13px;
-            font-size: 13px;
-            font-weight: 800;
-            cursor: pointer;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+            font-size: 20px;
             display: flex;
             align-items: center;
-            gap: 6px;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+            padding: 0;
         }
-        #menu-toggle-btn.open {
+        #settings-btn {
+            color: #343a40;
+        }
+        #settings-btn.open {
             background: #212529;
             color: #ffffff;
             border-color: #212529;
         }
+        #compass-btn {
+            color: #1c7ed6;
+            border: 2px solid #1c7ed6;
+        }
+        #compass-btn.active {
+            background: #1c7ed6;
+            color: #ffffff;
+        }
+
+        /* 설정 메뉴판 팝오버 */
         #menu-popover {
             display: none;
+            position: absolute;
+            top: 64px;
+            right: 12px;
+            z-index: 22;
             width: 230px;
             background: rgba(255, 255, 255, 0.98);
             border: 1px solid #ced4da;
@@ -134,6 +152,7 @@
             box-sizing: border-box;
             flex-direction: column;
             gap: 6px;
+            user-select: none;
         }
         #menu-popover.open {
             display: flex;
@@ -192,7 +211,7 @@
         #offline-stack-drawer {
             display: none;
             position: absolute;
-            top: 58px;
+            top: 64px;
             right: 250px;
             z-index: 25;
             width: 300px;
@@ -288,33 +307,6 @@
             color: #868e96;
             text-align: center;
             padding: 10px 0;
-        }
-
-        /* 오른쪽 중앙 나침반 토글 버튼 스타일 */
-        #compass-btn {
-            position: absolute;
-            top: 50%;
-            right: 12px;
-            transform: translateY(-50%);
-            z-index: 10;
-            background: #ffffff;
-            color: #1c7ed6;
-            border: 2px solid #1c7ed6;
-            width: 48px;
-            height: 48px;
-            border-radius: 50%;
-            font-size: 20px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
-            user-select: none;
-            transition: background-color 0.2s, color 0.2s;
-        }
-        #compass-btn.active {
-            background: #1c7ed6;
-            color: #ffffff;
         }
 
         /* 원번호 마커 */
@@ -519,31 +511,34 @@
             </div>
         </div>
 
-        <!-- 우측 상단 통합 메뉴판 -->
-        <div id="menu-container">
-            <button id="menu-toggle-btn" type="button" onclick="toggleMenuPopover()">☰ 메뉴</button>
-            <div id="menu-popover">
-                <div class="menu-status-line">
-                    <span>오프라인 스택</span>
-                    <span><b id="stack-count">0</b>건</span>
-                </div>
-                <button id="zoom-toggle-btn" class="menu-item-btn" type="button" onclick="toggleZoomMode()">
-                    <span>🔍 2배 확대</span>
-                    <span id="zoom-state-text">OFF</span>
-                </button>
-                <button class="menu-item-btn list-btn" type="button" onclick="toggleOfflineStackDrawer()">
-                    <span>📋 스택 목록</span>
-                    <span>열기</span>
-                </button>
-                <button class="menu-item-btn csv-btn" type="button" onclick="copyOfflineStackAsCSV()">
-                    <span>📄 CSV 복사</span>
-                    <span>클립보드</span>
-                </button>
-                <button class="menu-item-btn danger-btn" type="button" onclick="clearOfflineStack()">
-                    <span>🗑️ 스택 비우기</span>
-                    <span>초기화</span>
-                </button>
+        <!-- 우측 상단: 설정 아이콘 + 현재 위치 아이콘 나란히 배치 -->
+        <div id="top-controls">
+            <button id="settings-btn" class="icon-action-btn" type="button" onclick="toggleMenuPopover()" title="설정 메뉴">⚙️</button>
+            <button id="compass-btn" class="icon-action-btn" type="button" onclick="toggleCompassMode()" title="실시간 시선 방향 및 현재 위치 토글">🧭</button>
+        </div>
+
+        <!-- 설정 메뉴판 팝오버 -->
+        <div id="menu-popover">
+            <div class="menu-status-line">
+                <span>오프라인 스택</span>
+                <span><b id="stack-count">0</b>건</span>
             </div>
+            <button id="zoom-toggle-btn" class="menu-item-btn" type="button" onclick="toggleZoomMode()">
+                <span>🔍 2배 확대</span>
+                <span id="zoom-state-text">OFF</span>
+            </button>
+            <button class="menu-item-btn list-btn" type="button" onclick="toggleOfflineStackDrawer()">
+                <span>📋 스택 목록</span>
+                <span>열기</span>
+            </button>
+            <button class="menu-item-btn csv-btn" type="button" onclick="copyOfflineStackAsCSV()">
+                <span>📄 CSV 복사</span>
+                <span>클립보드</span>
+            </button>
+            <button class="menu-item-btn danger-btn" type="button" onclick="clearOfflineStack()">
+                <span>🗑️ 스택 비우기</span>
+                <span>초기화</span>
+            </button>
         </div>
 
         <!-- 오프라인 스택 목록 창 -->
@@ -555,8 +550,6 @@
             <div id="offline-stack-list"></div>
         </div>
 
-        <!-- 오른쪽 중앙 나침반 방향 토글 버튼 -->
-        <button id="compass-btn" onclick="toggleCompassMode()" title="실시간 시선 방향 및 위치 표시 토글">🧭</button>
         <div id="map"></div>
     </div>
 
@@ -646,10 +639,10 @@
             const stackBadgeMap = new Map();
             let lastTreeNumber = 0;
 
-            // 메뉴판 토글
+            // 설정 메뉴판 토글
             window.toggleMenuPopover = function(forceOpen) {
                 isMenuOpen = typeof forceOpen === "boolean" ? forceOpen : !isMenuOpen;
-                const btn = document.getElementById("menu-toggle-btn");
+                const btn = document.getElementById("settings-btn");
                 const popover = document.getElementById("menu-popover");
                 if (btn) btn.classList.toggle("open", isMenuOpen);
                 if (popover) popover.classList.toggle("open", isMenuOpen);
@@ -658,7 +651,6 @@
                 }
             };
 
-            // 팝업 열기 / 닫기
             function openFormModal() {
                 document.getElementById("form-modal-backdrop").classList.add("open");
             }
@@ -1142,7 +1134,7 @@
             });
 
             mapContainer.addEventListener('click', function(e) {
-                if (e.target.closest('#menu-container') || e.target.closest('#offline-stack-drawer') || e.target.closest('#work-qty-panel') || e.target.closest('#compass-btn')) {
+                if (e.target.closest('#top-controls') || e.target.closest('#menu-popover') || e.target.closest('#offline-stack-drawer') || e.target.closest('#work-qty-panel')) {
                     return;
                 }
                 if (isMenuOpen) toggleMenuPopover(false);
