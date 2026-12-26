@@ -40,26 +40,154 @@
             transform: scale(2);
         }
 
-        #zoom-toggle-btn {
+        /* 우측 상단 컨트롤: [설정 아이콘] [실시간 아이콘] [스택 버튼] */
+        #top-right-controls {
             position: absolute;
             top: 12px;
-            left: 12px;
-            z-index: 10;
-            background: #ffffff;
-            color: #333333;
-            border: 1px solid #cccccc;
-            padding: 8px 12px;
-            border-radius: 6px;
-            font-size: 13px;
-            font-weight: bold;
-            cursor: pointer;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+            right: 12px;
+            z-index: 25;
+            display: flex;
+            align-items: center;
+            gap: 6px;
             user-select: none;
         }
-        #zoom-toggle-btn.active {
+        .icon-ctrl-btn {
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            background: rgba(255, 255, 255, 0.96);
+            color: #1e293b;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 16px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+            transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+        }
+        .icon-ctrl-btn:hover { background: #f8fafc; }
+        .icon-ctrl-btn.active {
+            background: #1c7ed6;
+            color: #ffffff;
+            border-color: #1864ab;
+        }
+        .stack-info-btn {
+            height: 34px;
+            padding: 0 10px;
+            background: rgba(255, 255, 255, 0.96);
+            color: #0f172a;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+            white-space: nowrap;
+        }
+        .stack-info-btn:hover { background: #f8fafc; }
+        .stack-info-btn.active {
+            background: #d9480f;
+            color: #ffffff;
+            border-color: #b03a0c;
+        }
+
+        /* 설정 팝업 메뉴판 */
+        #settings-popover {
+            display: none;
+            position: absolute;
+            top: 52px;
+            right: 12px;
+            z-index: 30;
+            width: 224px;
+            max-width: calc(100vw - 24px);
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
+            padding: 10px;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        #settings-popover.open {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+        .settings-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            font-weight: 800;
+            color: #0f172a;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .settings-close-btn {
+            border: none;
+            background: transparent;
+            color: #64748b;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            padding: 0 4px;
+        }
+        .settings-menu-btn {
+            width: 100%;
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #0f172a;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-sizing: border-box;
+        }
+        .settings-menu-btn:active { opacity: 0.85; }
+        .settings-menu-btn.notion-btn {
+            background: #343a40;
+            color: #ffffff;
+            border-color: #212529;
+        }
+        .settings-menu-btn.route-btn {
+            background: #2b8a3e;
+            color: #ffffff;
+            border-color: #237032;
+        }
+        .settings-menu-btn.zoom-btn.active {
             background: #007bff;
             color: #ffffff;
             border-color: #0056b3;
+        }
+        .settings-menu-btn.line-toggle-btn {
+            background: #f3f0ff;
+            color: #5f3dc4;
+            border-color: #d0bfff;
+        }
+        .settings-menu-btn.line-toggle-btn.active {
+            background: #5f3dc4;
+            color: #ffffff;
+            border-color: #4c2fa3;
+        }
+        .settings-menu-btn.print-mode-btn {
+            background: #0b7285;
+            color: #ffffff;
+            border-color: #095c6b;
+        }
+        .settings-menu-btn.print-mode-btn.active {
+            background: #c92a2a;
+            color: #ffffff;
+            border-color: #a51d1d;
         }
 
         /* 좌측 하단: 수종별 작업주수 집계 패널 */
@@ -155,74 +283,6 @@
             border-radius: 4px;
             background: #e7f5ff;
             color: #1864ab;
-        }
-
-        /* 우측 상단 스택 제어 박스 */
-        #network-mode-box {
-            position: absolute;
-            top: 12px;
-            right: 12px;
-            z-index: 10;
-            background: rgba(255, 255, 255, 0.96);
-            border: 1px solid #ced4da;
-            border-radius: 8px;
-            padding: 6px 8px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-            user-select: none;
-            max-width: 330px;
-        }
-        .stack-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 4px;
-            font-size: 11px;
-            color: #495057;
-            flex-wrap: wrap;
-        }
-        .btn-mini {
-            width: auto;
-            height: 24px;
-            padding: 0 6px;
-            font-size: 11px;
-            font-weight: bold;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            color: #ffffff;
-            background-color: #1c7ed6;
-        }
-        .btn-mini:active { opacity: 0.85; }
-        .btn-mini.notion-btn {
-            background-color: #343a40;
-        }
-        .btn-mini.list-btn {
-            background-color: #d9480f;
-        }
-        .btn-mini.route-btn {
-            background-color: #2b8a3e;
-        }
-        .btn-mini.line-toggle-btn {
-            background-color: #5f3dc4;
-            opacity: 0.55;
-        }
-        .btn-mini.line-toggle-btn.active {
-            opacity: 1;
-            box-shadow: 0 0 0 1px #3b228c inset;
-        }
-        .btn-mini.print-mode-btn {
-            background-color: #0b7285;
-        }
-        .btn-mini.print-mode-btn.active {
-            background-color: #c92a2a;
-            box-shadow: 0 0 0 1px #7f1d1d inset;
-        }
-        .btn-mini.clear {
-            background-color: #868e96;
-            padding: 0 5px;
         }
 
         /* 노션 JSON 가져오기 모달 */
@@ -330,7 +390,7 @@
         #print-toolbar {
             display: none;
             position: absolute;
-            top: 56px;
+            top: 12px;
             left: 12px;
             z-index: 12;
             background: rgba(255, 255, 255, 0.98);
@@ -393,26 +453,12 @@
             cursor: pointer;
             color: #ffffff;
         }
-        .btn-finish-poly {
-            background-color: #2b8a3e;
-        }
-        .btn-cancel-vertex {
-            background-color: #e67700;
-        }
-        .btn-cancel-vertex:disabled {
-            background-color: #adb5bd;
-            cursor: not-allowed;
-        }
-        .btn-reset-poly {
-            background-color: #868e96;
-        }
-        .btn-exec-print {
-            background-color: #1864ab;
-        }
-        .btn-exec-print:disabled {
-            background-color: #adb5bd;
-            cursor: not-allowed;
-        }
+        .btn-finish-poly { background-color: #2b8a3e; }
+        .btn-cancel-vertex { background-color: #e67700; }
+        .btn-cancel-vertex:disabled { background-color: #adb5bd; cursor: not-allowed; }
+        .btn-reset-poly { background-color: #868e96; }
+        .btn-exec-print { background-color: #1864ab; }
+        .btn-exec-print:disabled { background-color: #adb5bd; cursor: not-allowed; }
 
         .poly-vertex-dot {
             width: 12px;
@@ -449,17 +495,17 @@
         #offline-stack-drawer {
             display: none;
             position: absolute;
-            top: 66px;
+            top: 52px;
             right: 12px;
-            z-index: 15;
-            width: 300px;
+            z-index: 30;
+            width: 320px;
             max-width: calc(100vw - 24px);
-            max-height: 220px;
+            max-height: 280px;
             background: #ffffff;
             border: 1px solid #adb5bd;
-            border-radius: 8px;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
-            padding: 8px;
+            border-radius: 10px;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+            padding: 10px;
             box-sizing: border-box;
             overflow-y: auto;
         }
@@ -467,12 +513,36 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 6px;
             font-size: 12px;
-            font-weight: bold;
+            font-weight: 800;
             color: #212529;
-            padding-bottom: 6px;
-            margin-bottom: 6px;
+            padding-bottom: 7px;
+            margin-bottom: 7px;
             border-bottom: 1px solid #e9ecef;
+        }
+        .stack-drawer-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .btn-drawer-action {
+            border: none;
+            border-radius: 4px;
+            padding: 4px 7px;
+            font-size: 10.5px;
+            font-weight: 700;
+            cursor: pointer;
+            color: #ffffff;
+            white-space: nowrap;
+        }
+        .btn-drawer-csv { background: #1c7ed6; }
+        .btn-drawer-clear { background: #868e96; }
+        .btn-drawer-close {
+            background: #fff5f5;
+            color: #c92a2a;
+            border: 1px solid #ffc9c9;
         }
         .stack-item-row {
             display: flex;
@@ -537,33 +607,7 @@
             font-size: 11px;
             color: #868e96;
             text-align: center;
-            padding: 10px 0;
-        }
-
-        #compass-btn {
-            position: absolute;
-            top: 50%;
-            right: 12px;
-            transform: translateY(-50%);
-            z-index: 10;
-            background: #ffffff;
-            color: #1c7ed6;
-            border: 2px solid #1c7ed6;
-            width: 48px;
-            height: 48px;
-            border-radius: 50%;
-            font-size: 20px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
-            user-select: none;
-            transition: background-color 0.2s, color 0.2s;
-        }
-        #compass-btn.active {
-            background: #1c7ed6;
-            color: #ffffff;
+            padding: 12px 0;
         }
 
         /* 원번호 중심이 위치 중심이 되도록 배치하는 래퍼 (원 크기 18px 기준 절반 -9px) */
@@ -596,7 +640,6 @@
             overflow: hidden;
             padding: 0 1px;
         }
-        /* 원번호 폰트 크기(8pt)보다 2pt 작은 6pt, blue 색상으로 오른쪽에 표시 */
         .tree-qty-label {
             position: absolute;
             left: 100%;
@@ -636,7 +679,7 @@
             top: -5px;
         }
 
-        /* 하단 입력 패널 (한 줄 레이아웃에 맞게 높이 조정) */
+        /* 하단 입력 패널 */
         #panel {
             width: 100%;
             height: 132px;
@@ -678,7 +721,6 @@
         }
         #panel.collapsed #panel-body { display: none; }
 
-        /* 모든 입력 요소를 한 줄(flex-row)로 배치 */
         .input-row-inline {
             display: flex;
             gap: 6px;
@@ -753,7 +795,7 @@
             display: inline-block;
         }
 
-        /* 🖨️ 출력모드 인쇄 시 용지 외곽선에 맞춰 중심 기준으로 출력 */
+        /* 인쇄 시 용지 외곽선에 맞춰 중심 기준으로 출력 */
         @media print {
             @page {
                 margin: 0;
@@ -771,12 +813,11 @@
             }
 
             #panel,
-            #zoom-toggle-btn,
+            #top-right-controls,
+            #settings-popover,
             #print-toolbar,
-            #network-mode-box,
             #offline-stack-drawer,
             #notion-import-modal,
-            #compass-btn,
             #work-qty-panel,
             .poly-vertex-dot,
             .print-frame-tag {
@@ -824,7 +865,56 @@
 </head>
 <body>
     <div id="map-wrapper">
-        <button id="zoom-toggle-btn">🔍 2배 확대 ON/OFF</button>
+        <!-- 우측 상단 컨트롤: [설정 아이콘] [실시간 아이콘] [스택 버튼] -->
+        <div id="top-right-controls">
+            <button type="button" id="settings-btn" class="icon-ctrl-btn" onclick="toggleSettingsPopover()" title="설정 메뉴">⚙️</button>
+            <button type="button" id="compass-btn" class="icon-ctrl-btn" onclick="toggleCompassMode()" title="실시간 시선 방향 및 위치 표시 토글">🧭</button>
+            <button type="button" id="stack-btn" class="stack-info-btn" onclick="toggleOfflineStackDrawer()">
+                <span>스택</span>
+                <span id="stack-count">0</span>
+            </button>
+        </div>
+
+        <!-- 설정 팝업 메뉴판 -->
+        <div id="settings-popover">
+            <div class="settings-header">
+                <span>메뉴 설정</span>
+                <button type="button" class="settings-close-btn" onclick="toggleSettingsPopover(false)">✕</button>
+            </div>
+            <button type="button" class="settings-menu-btn notion-btn" onclick="openNotionImportModal(); toggleSettingsPopover(false);">
+                <span>📥 노션 JSON</span>
+                <span>열기</span>
+            </button>
+            <button type="button" id="zoom-toggle-btn" class="settings-menu-btn zoom-btn">
+                <span>🔍 2배 확대</span>
+                <span id="zoom-state-label">OFF</span>
+            </button>
+            <button type="button" class="settings-menu-btn route-btn" onclick="adjustNumbersByDistance(); toggleSettingsPopover(false);">
+                <span>🔢 번호조정</span>
+                <span>거리순</span>
+            </button>
+            <button type="button" id="route-toggle-btn" class="settings-menu-btn line-toggle-btn active" onclick="toggleRoutePolyline()">
+                <span>〰️ 동선 선</span>
+                <span id="route-state-label">ON</span>
+            </button>
+            <button type="button" id="print-mode-btn" class="settings-menu-btn print-mode-btn" onclick="togglePrintMode(); toggleSettingsPopover(false);">
+                <span>🖨️ 출력모드</span>
+                <span id="print-mode-state-label">OFF</span>
+            </button>
+        </div>
+
+        <!-- 오프라인 스택 목록 팝오버 -->
+        <div id="offline-stack-drawer">
+            <div class="stack-drawer-header">
+                <span>스택 목록 (번호순)</span>
+                <div class="stack-drawer-actions">
+                    <button type="button" class="btn-drawer-action btn-drawer-csv" onclick="copyOfflineStackAsCSV()">CSV 복사</button>
+                    <button type="button" class="btn-drawer-action btn-drawer-clear" onclick="clearOfflineStack()">비우기</button>
+                    <button type="button" class="btn-drawer-action btn-drawer-close" onclick="toggleOfflineStackDrawer(false)">닫기</button>
+                </div>
+            </div>
+            <div id="offline-stack-list"></div>
+        </div>
 
         <!-- 출력모드 툴바 -->
         <div id="print-toolbar">
@@ -903,29 +993,6 @@
             </div>
         </div>
 
-        <div id="network-mode-box">
-            <div class="stack-row">
-                <span>스택: <b id="stack-count">0</b>건</span>
-                <button type="button" class="btn-mini notion-btn" onclick="openNotionImportModal()" title="노션 계산형 속성 JSON 배열로 스택 생성">노션 JSON</button>
-                <button type="button" id="print-mode-btn" class="btn-mini print-mode-btn" onclick="togglePrintMode()">출력모드</button>
-                <button type="button" class="btn-mini list-btn" onclick="toggleOfflineStackDrawer()">목록</button>
-                <button type="button" class="btn-mini route-btn" onclick="adjustNumbersByDistance()" title="1번 출발, 직전 번호 기준 가장 가까운 다음 위치로 순차 번호조정">번호조정</button>
-                <button type="button" id="route-toggle-btn" class="btn-mini line-toggle-btn active" onclick="toggleRoutePolyline()" title="번호순 동선 선 표시 켜기/끄기">동선 선 ON</button>
-                <button type="button" class="btn-mini" onclick="copyOfflineStackAsCSV()">CSV 복사</button>
-                <button type="button" class="btn-mini clear" onclick="clearOfflineStack()" title="오프라인 스택 비우기">비움</button>
-            </div>
-        </div>
-
-        <!-- 오프라인 스택 목록 창 -->
-        <div id="offline-stack-drawer">
-            <div class="stack-drawer-header">
-                <span>오프라인 스택 목록 (번호순)</span>
-                <button type="button" class="btn-row-del" onclick="toggleOfflineStackDrawer(false)">닫기</button>
-            </div>
-            <div id="offline-stack-list"></div>
-        </div>
-
-        <button id="compass-btn" onclick="toggleCompassMode()" title="실시간 시선 방향 및 위치 표시 토글">🧭</button>
         <div id="map"></div>
     </div>
 
@@ -958,7 +1025,6 @@
         </div>
 
         <div id="panel-body">
-            <!-- 번호, 수종, 주수를 한 줄로 배치 -->
             <div class="input-row-inline">
                 <input type="text" id="treeId" placeholder="번호" style="flex: 0.7;">
                 
@@ -1006,6 +1072,7 @@
             let selectedCoords = null;
             let editingOriginalTreeId = null;
             let isZoomed = false;
+            let isSettingsOpen = false;
             let isStackDrawerOpen = false;
             let isPreparingPrint = false;
             let savedMapStateBeforePrint = null;
@@ -1031,6 +1098,23 @@
             const zoomBtn = document.getElementById("zoom-toggle-btn");
             const compassBtn = document.getElementById("compass-btn");
             const mapWrapper = document.getElementById("map-wrapper");
+
+            // 설정 팝업 메뉴판 토글
+            window.toggleSettingsPopover = function(forceOpen) {
+                if (typeof forceOpen === "boolean") {
+                    isSettingsOpen = forceOpen;
+                } else {
+                    isSettingsOpen = !isSettingsOpen;
+                }
+                const popover = document.getElementById("settings-popover");
+                const settingsBtn = document.getElementById("settings-btn");
+                if (popover) popover.classList.toggle("open", isSettingsOpen);
+                if (settingsBtn) settingsBtn.classList.toggle("active", isSettingsOpen);
+
+                if (isSettingsOpen && isStackDrawerOpen) {
+                    toggleOfflineStackDrawer(false);
+                }
+            };
 
             function getBadgeBackgroundColorBySpecies(species) {
                 const normalized = String(species || "").trim();
@@ -1137,13 +1221,14 @@
 
             function syncRouteToggleButtonUI() {
                 const btn = document.getElementById("route-toggle-btn");
+                const label = document.getElementById("route-state-label");
                 if (!btn) return;
                 if (isRouteVisible) {
                     btn.classList.add("active");
-                    btn.textContent = "동선 선 ON";
+                    if (label) label.textContent = "ON";
                 } else {
                     btn.classList.remove("active");
-                    btn.textContent = "동선 선 OFF";
+                    if (label) label.textContent = "OFF";
                 }
             }
 
@@ -1473,22 +1558,19 @@
             window.togglePrintMode = function() {
                 isPrintMode = !isPrintMode;
                 const modeBtn = document.getElementById("print-mode-btn");
+                const modeStateLabel = document.getElementById("print-mode-state-label");
                 const toolbar = document.getElementById("print-toolbar");
 
                 if (isPrintMode) {
-                    if (modeBtn) {
-                        modeBtn.classList.add("active");
-                        modeBtn.textContent = "출력모드 ON";
-                    }
+                    if (modeBtn) modeBtn.classList.add("active");
+                    if (modeStateLabel) modeStateLabel.textContent = "ON";
                     if (toolbar) toolbar.classList.add("visible");
                     updatePrintBadgeScaleLabel();
                     updatePrintOrientationButtonUI();
                 } else {
                     resetPrintedSize();
-                    if (modeBtn) {
-                        modeBtn.classList.remove("active");
-                        modeBtn.textContent = "출력모드";
-                    }
+                    if (modeBtn) modeBtn.classList.remove("active");
+                    if (modeStateLabel) modeStateLabel.textContent = "OFF";
                     if (toolbar) toolbar.classList.remove("visible");
 
                     polygonVertices = [];
@@ -1648,7 +1730,7 @@
                     if (directParsed && Array.isArray(directParsed.items)) return directParsed.items;
                     if (directParsed && Array.isArray(directParsed.data)) return directParsed.data;
                 } catch (_) {
-                    // 앞뒤 설명 문구 또는 이스케이프가 포함된 경우 배열 구간 추출 시도
+                    // 배열 구간 추출 시도
                 }
 
                 const startIdx = trimmed.indexOf("[");
@@ -1767,7 +1849,7 @@
                 );
             };
 
-            // 번호 자동 생성 상태 관리 (기존 최대 tree_id + 1)
+            // 번호 자동 생성 상태 관리
             const LAST_NUM_KEY = "tree_injection_last_number_" + (masterId || "default");
             let lastTreeNumber = 0;
 
@@ -1840,11 +1922,7 @@
             function setEditModeUI(isEditing) {
                 const cancelBtn = document.getElementById("cancelEditBtn");
                 if (cancelBtn) {
-                    if (isEditing) {
-                        cancelBtn.classList.add("visible");
-                    } else {
-                        cancelBtn.classList.remove("visible");
-                    }
+                    cancelBtn.classList.toggle("visible", Boolean(isEditing));
                 }
             }
 
@@ -2059,9 +2137,7 @@
                 const isNumA = !isNaN(numA) && String(numA) === idA;
                 const isNumB = !isNaN(numB) && String(numB) === idB;
 
-                if (isNumA && isNumB) {
-                    return numA - numB;
-                }
+                if (isNumA && isNumB) return numA - numB;
                 if (isNumA && !isNumB) return -1;
                 if (!isNumA && isNumB) return 1;
                 return idA.localeCompare(idB, "ko", { numeric: true });
@@ -2167,10 +2243,15 @@
                 }
 
                 const drawer = document.getElementById("offline-stack-drawer");
+                const stackBtn = document.getElementById("stack-btn");
                 if (drawer) {
                     drawer.style.display = isStackDrawerOpen ? "block" : "none";
                 }
+                if (stackBtn) {
+                    stackBtn.classList.toggle("active", isStackDrawerOpen);
+                }
                 if (isStackDrawerOpen) {
+                    if (isSettingsOpen) toggleSettingsPopover(false);
                     renderOfflineStackDrawer();
                 }
             };
@@ -2448,15 +2529,16 @@
             zoomBtn.addEventListener("click", function() {
                 isZoomed = !isZoomed;
                 const currentCenter = map.getCenter();
+                const zoomStateLabel = document.getElementById("zoom-state-label");
                 
                 if (isZoomed) {
                     mapContainer.classList.add("zoomed");
                     zoomBtn.classList.add("active");
-                    zoomBtn.textContent = "🔍 2배 확대 [켜짐]";
+                    if (zoomStateLabel) zoomStateLabel.textContent = "ON";
                 } else {
                     mapContainer.classList.remove("zoomed");
                     zoomBtn.classList.remove("active");
-                    zoomBtn.textContent = "🔍 2배 확대 ON/OFF";
+                    if (zoomStateLabel) zoomStateLabel.textContent = "OFF";
                 }
 
                 setTimeout(() => {
