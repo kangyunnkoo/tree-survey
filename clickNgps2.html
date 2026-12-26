@@ -290,7 +290,7 @@
             display: none;
             position: fixed;
             inset: 0;
-            z-index: 50;
+            z-index: 60;
             background: rgba(0, 0, 0, 0.45);
             align-items: center;
             justify-content: center;
@@ -679,76 +679,92 @@
             top: -5px;
         }
 
-        /* 하단 입력 패널 */
-        #panel {
-            width: 100%;
-            height: 132px;
-            flex-shrink: 0;
+        /* 팝업 입력폼 (하단 고정 대신 선택/클릭 시 표시) */
+        #input-popup-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            background: rgba(15, 23, 42, 0.28);
+        }
+        #input-popup-backdrop.open {
+            display: block;
+        }
+        #input-form-popup {
+            display: none;
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 45;
+            width: 340px;
+            max-width: calc(100vw - 24px);
             background: #ffffff;
-            border-top: 1px solid #ccc;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.28);
+            overflow: hidden;
             box-sizing: border-box;
-            position: relative;
-            z-index: 10;
+        }
+        #input-form-popup.open {
             display: flex;
             flex-direction: column;
-            transition: height 0.3s ease;
         }
-        #panel.collapsed { height: 36px; }
-
-        #panel-toggle-bar {
-            height: 36px;
-            background: #f1f3f5;
+        #popup-header-bar {
+            height: 38px;
+            background: #f1f5f9;
             display: flex;
             align-items: center;
             justify-content: space-between;
             padding: 0 12px;
             font-size: 13px;
-            font-weight: bold;
-            color: #495057;
-            cursor: pointer;
-            border-bottom: 1px solid #dee2e6;
+            font-weight: 800;
+            color: #1e293b;
+            border-bottom: 1px solid #e2e8f0;
             user-select: none;
         }
-
-        #panel-body {
-            flex: 1;
-            padding: 8px 10px;
+        #popup-close-btn {
+            border: none;
+            background: transparent;
+            color: #64748b;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            padding: 0 4px;
+            line-height: 1;
+        }
+        #popup-body {
+            padding: 12px;
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
-            overflow: hidden;
+            gap: 9px;
             box-sizing: border-box;
         }
-        #panel.collapsed #panel-body { display: none; }
-
         .input-row-inline {
             display: flex;
             gap: 6px;
             align-items: center;
         }
-        
         .combo-box { 
             display: flex; 
-            flex: 1.2; 
+            flex: 1.3; 
             gap: 3px; 
         }
-
-        input, select { 
+        #input-form-popup input,
+        #input-form-popup select { 
             width: 100%; 
             height: 36px; 
             font-size: 13px; 
             border-radius: 6px; 
-            border: 1px solid #ddd; 
+            border: 1px solid #cbd5e1; 
             box-sizing: border-box; 
             padding: 0 8px;
         }
-        input[readonly] { 
-            background-color: #f5f5f5; 
-            color: #666; 
-            height: 34px; 
-            font-size: 11px; 
+        #input-form-popup input[readonly] { 
+            background-color: #f8fafc; 
+            color: #475569; 
+            font-size: 11.5px; 
         }
-
         .select-quick {
             width: 36px; 
             min-width: 36px; 
@@ -758,18 +774,15 @@
             border-color: #ced4da; 
             cursor: pointer;
         }
-
         .action-row-inline {
             display: flex;
             gap: 6px;
             align-items: center;
         }
-
         .btn-save { 
             flex: 1;
-            width: 100%; 
             height: 38px; 
-            font-size: 14px;
+            font-size: 13.5px;
             background-color: #d9480f; 
             color: white; 
             font-weight: bold; 
@@ -777,14 +790,13 @@
             border-radius: 6px; 
             cursor: pointer;
         }
-
         .btn-cancel-edit {
             display: none;
-            width: 84px;
+            width: 82px;
             flex-shrink: 0;
             height: 38px;
-            font-size: 13px;
-            background-color: #6c757d;
+            font-size: 12.5px;
+            background-color: #64748b;
             color: #ffffff;
             font-weight: bold;
             border: none;
@@ -812,7 +824,8 @@
                 print-color-adjust: exact;
             }
 
-            #panel,
+            #input-popup-backdrop,
+            #input-form-popup,
             #top-right-controls,
             #settings-popover,
             #print-toolbar,
@@ -1017,14 +1030,18 @@
             </div>
         </div>
     </div>
-    
-    <div id="panel" class="">
-        <div id="panel-toggle-bar" onclick="togglePanel()">
-            <span>🌳 나무주사목 조사 입력폼</span>
-            <span id="toggle-arrow">▲ 폼 숨기기</span>
+
+    <!-- 입력폼 팝업 백드롭 (바깥 클릭 시 닫기) -->
+    <div id="input-popup-backdrop" onclick="closeInputPopup()"></div>
+
+    <!-- 팝업 입력폼 (지도 클릭 / 원번호 클릭 / 목록 선택 시 표시) -->
+    <div id="input-form-popup" role="dialog" aria-modal="true" aria-labelledby="popup-form-title">
+        <div id="popup-header-bar">
+            <span id="popup-form-title">🌳 나무주사목 조사 입력폼</span>
+            <button type="button" id="popup-close-btn" onclick="closeInputPopup()" title="닫기">✕</button>
         </div>
 
-        <div id="panel-body">
+        <div id="popup-body">
             <div class="input-row-inline">
                 <input type="text" id="treeId" placeholder="번호" style="flex: 0.7;">
                 
@@ -1074,6 +1091,7 @@
             let isZoomed = false;
             let isSettingsOpen = false;
             let isStackDrawerOpen = false;
+            let isInputPopupOpen = false;
             let isPreparingPrint = false;
             let savedMapStateBeforePrint = null;
 
@@ -1099,6 +1117,34 @@
             const compassBtn = document.getElementById("compass-btn");
             const mapWrapper = document.getElementById("map-wrapper");
 
+            function openInputPopup(titleText) {
+                const backdrop = document.getElementById("input-popup-backdrop");
+                const popup = document.getElementById("input-form-popup");
+                const titleEl = document.getElementById("popup-form-title");
+                if (titleEl && titleText) titleEl.textContent = titleText;
+                if (backdrop) backdrop.classList.add("open");
+                if (popup) popup.classList.add("open");
+                isInputPopupOpen = true;
+                if (isSettingsOpen) toggleSettingsPopover(false);
+                if (isStackDrawerOpen) toggleOfflineStackDrawer(false);
+            }
+
+            window.closeInputPopup = function() {
+                const backdrop = document.getElementById("input-popup-backdrop");
+                const popup = document.getElementById("input-form-popup");
+                if (backdrop) backdrop.classList.remove("open");
+                if (popup) popup.classList.remove("open");
+                isInputPopupOpen = false;
+
+                if (activeMarker) {
+                    activeMarker.setMap(null);
+                    activeMarker = null;
+                }
+                editingOriginalTreeId = null;
+                selectedCoords = null;
+                setEditModeUI(false);
+            };
+
             // 설정 팝업 메뉴판 토글
             window.toggleSettingsPopover = function(forceOpen) {
                 if (typeof forceOpen === "boolean") {
@@ -1114,16 +1160,15 @@
                 if (isSettingsOpen && isStackDrawerOpen) {
                     toggleOfflineStackDrawer(false);
                 }
+                if (isSettingsOpen && isInputPopupOpen) {
+                    closeInputPopup();
+                }
             };
 
             function getBadgeBackgroundColorBySpecies(species) {
                 const normalized = String(species || "").trim();
-                if (normalized === "조형수") {
-                    return "#008080";
-                }
-                if (normalized === "반송") {
-                    return "#6a1b9a";
-                }
+                if (normalized === "조형수") return "#008080";
+                if (normalized === "반송") return "#6a1b9a";
                 return "#d9480f";
             }
 
@@ -1158,11 +1203,7 @@
             }
 
             function getScopeTotals() {
-                let totalQty = 0;
-                let jangsongQty = 0;
-                let landscapeQty = 0;
-                let bansoQty = 0;
-                let includedCount = 0;
+                let totalQty = 0, jangsongQty = 0, landscapeQty = 0, bansoQty = 0, includedCount = 0;
 
                 createdLocationRecords.forEach(rec => {
                     if (!isItemIncludedForPrintScope(rec)) return;
@@ -1171,13 +1212,9 @@
                     const sp = String(rec.species || "").trim();
                     totalQty += qty;
 
-                    if (sp === "조형수") {
-                        landscapeQty += qty;
-                    } else if (sp === "반송") {
-                        bansoQty += qty;
-                    } else {
-                        jangsongQty += qty;
-                    }
+                    if (sp === "조형수") landscapeQty += qty;
+                    else if (sp === "반송") bansoQty += qty;
+                    else jangsongQty += qty;
                 });
 
                 return { totalQty, jangsongQty, landscapeQty, bansoQty, includedCount };
@@ -1237,13 +1274,9 @@
                     routePolyline.setMap(null);
                     routePolyline = null;
                 }
-
-                if (!isRouteVisible) {
-                    return;
-                }
+                if (!isRouteVisible) return;
 
                 sortOfflineStackInPlace();
-
                 const orderedCoords = offlineStack
                     .filter(item => {
                         const num = parsePositiveTreeNum(item && item.tree_id);
@@ -1254,9 +1287,7 @@
                     })
                     .map(item => new kakao.maps.LatLng(item.lat, item.lng));
 
-                if (orderedCoords.length < 2) {
-                    return;
-                }
+                if (orderedCoords.length < 2) return;
 
                 routePolyline = new kakao.maps.Polyline({
                     path: orderedCoords,
@@ -1284,25 +1315,17 @@
                     if (p.lng > maxLng) maxLng = p.lng;
                 });
                 const midLat = (minLat + maxLat) / 2;
-                const widthMeters = calculateDistanceMeters(midLat, minLng, midLat, maxLng);
-                const heightMeters = calculateDistanceMeters(minLat, minLng, maxLat, minLng);
                 return {
-                    minLat,
-                    maxLat,
-                    minLng,
-                    maxLng,
-                    widthMeters,
-                    heightMeters,
+                    minLat, maxLat, minLng, maxLng,
+                    widthMeters: calculateDistanceMeters(midLat, minLng, midLat, maxLng),
+                    heightMeters: calculateDistanceMeters(minLat, minLng, maxLat, minLng),
                     centerLat: (minLat + maxLat) / 2,
                     centerLng: (minLng + maxLng) / 2
                 };
             }
 
             function getPaperDimensionsMm(paper, orientation) {
-                const sizes = {
-                    A4: { w: 210, h: 297 },
-                    A3: { w: 297, h: 420 }
-                };
+                const sizes = { A4: { w: 210, h: 297 }, A3: { w: 297, h: 420 } };
                 const base = sizes[paper] || sizes.A4;
                 const pageW = orientation === 'landscape' ? Math.max(base.w, base.h) : Math.min(base.w, base.h);
                 const pageH = orientation === 'landscape' ? Math.min(base.w, base.h) : Math.max(base.w, base.h);
@@ -1335,20 +1358,15 @@
 
                 if (cancelVertexBtn) {
                     cancelVertexBtn.disabled = !hasSelectedVertex;
-                    cancelVertexBtn.textContent = hasSelectedVertex
-                        ? `점 #${selectedVertexIndex + 1} 취소`
-                        : "선택 점 취소";
+                    cancelVertexBtn.textContent = hasSelectedVertex ? `점 #${selectedVertexIndex + 1} 취소` : "선택 점 취소";
                 }
-
                 if (!printBtn) return;
 
                 if (!hasActivePrintPolygon() || !printFrameBoundsData) {
                     printBtn.disabled = true;
                     printBtn.textContent = "🖨️ 다각형 완료 후 인쇄";
                     if (statusEl) {
-                        const selText = hasSelectedVertex
-                            ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b> ([선택 점 취소]로 삭제)`
-                            : " · 점을 눌러 선택 후 취소 가능";
+                        const selText = hasSelectedVertex ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b>` : " · 점을 눌러 선택 후 취소 가능";
                         statusEl.innerHTML = `<b>출력모드:</b> 지도에서 점을 찍어 영역을 만든 뒤 [다각형 완료]를 누르세요. (현재 <b>${polygonVertices.length}</b>점${selText})`;
                     }
                     return;
@@ -1358,62 +1376,30 @@
                 printBtn.textContent = "🖨️ 최소사각형 인쇄/PDF";
 
                 let insideCount = 0;
-                offlineStack.forEach(it => {
-                    if (isItemIncludedForPrintScope(it)) insideCount += 1;
-                });
+                offlineStack.forEach(it => { if (isItemIncludedForPrintScope(it)) insideCount += 1; });
 
-                const badgeScaleSel = document.getElementById("printBadgeScale");
-                const badgePct = badgeScaleSel ? badgeScaleSel.value : "75";
-
+                const badgePct = (document.getElementById("printBadgeScale") && document.getElementById("printBadgeScale").value) || "75";
                 if (statusEl) {
                     const selText = hasSelectedVertex ? ` · <b>점 #${selectedVertexIndex + 1} 선택됨</b>` : "";
-                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 내부 수목 <b>${insideCount}</b>개소 · 원번호 <b>${badgePct}%</b> · 출력 시 경계선 미표시${selText}`;
+                    statusEl.innerHTML = `<b>최소 사각형 확정 (${polygonVertices.length}점):</b> 내부 수목 <b>${insideCount}</b>개소 · 원번호 <b>${badgePct}%</b>${selText}`;
                 }
             }
 
             function clearPolygonMapOverlays() {
-                if (printPolygon) {
-                    printPolygon.setMap(null);
-                    printPolygon = null;
-                }
-                if (printDraftPolyline) {
-                    printDraftPolyline.setMap(null);
-                    printDraftPolyline = null;
-                }
-                if (printFrameRectangle) {
-                    printFrameRectangle.setMap(null);
-                    printFrameRectangle = null;
-                }
-                if (printFrameLabelOverlay) {
-                    printFrameLabelOverlay.setMap(null);
-                    printFrameLabelOverlay = null;
-                }
+                if (printPolygon) { printPolygon.setMap(null); printPolygon = null; }
+                if (printDraftPolyline) { printDraftPolyline.setMap(null); printDraftPolyline = null; }
+                if (printFrameRectangle) { printFrameRectangle.setMap(null); printFrameRectangle = null; }
+                if (printFrameLabelOverlay) { printFrameLabelOverlay.setMap(null); printFrameLabelOverlay = null; }
                 vertexOverlays.forEach(ov => ov.setMap(null));
                 vertexOverlays = [];
             }
 
             function setPrintBoundaryOverlaysVisible(visible) {
                 if (!visible) {
-                    if (printPolygon) {
-                        printPolygon.setMap(null);
-                        printPolygon = null;
-                    }
-                    if (printFrameRectangle) {
-                        printFrameRectangle.setMap(null);
-                        printFrameRectangle = null;
-                    }
-                    if (printFrameLabelOverlay) {
-                        printFrameLabelOverlay.setMap(null);
-                        printFrameLabelOverlay = null;
-                    }
-                    vertexOverlays.forEach(ov => ov.setMap(null));
-                    vertexOverlays = [];
+                    clearPolygonMapOverlays();
                     return;
                 }
-
-                if (polygonVertices.length > 0) {
-                    renderPolygonOverlay();
-                }
+                if (polygonVertices.length > 0) renderPolygonOverlay();
             }
 
             function selectPolygonVertex(idx) {
@@ -1424,11 +1410,9 @@
 
             function renderPolygonOverlay() {
                 clearPolygonMapOverlays();
-
                 if (selectedVertexIndex !== null && (selectedVertexIndex < 0 || selectedVertexIndex >= polygonVertices.length)) {
                     selectedVertexIndex = null;
                 }
-
                 if (polygonVertices.length === 0) {
                     printFrameBoundsData = null;
                     updatePrintOrientationButtonUI();
@@ -1436,31 +1420,21 @@
                 }
 
                 const kakaoPath = polygonVertices.map(p => new kakao.maps.LatLng(p.lat, p.lng));
-
                 polygonVertices.forEach((p, idx) => {
                     const dot = document.createElement("div");
                     dot.className = "poly-vertex-dot" + (selectedVertexIndex === idx ? " selected" : "");
-                    dot.title = `점 #${idx + 1} (눌러서 선택/해제 후 취소 가능)`;
-
                     function onVertexClick(e) {
-                        if (e) {
-                            if (e.stopPropagation) e.stopPropagation();
-                            if (e.preventDefault) e.preventDefault();
-                        }
+                        if (e) { e.stopPropagation(); e.preventDefault(); }
                         selectPolygonVertex(idx);
                     }
-
                     dot.addEventListener("click", onVertexClick);
                     dot.addEventListener("touchend", onVertexClick);
-                    dot.addEventListener("mousedown", function(e) { e.stopPropagation(); });
-                    dot.addEventListener("touchstart", function(e) { e.stopPropagation(); });
+                    dot.addEventListener("mousedown", e => e.stopPropagation());
+                    dot.addEventListener("touchstart", e => e.stopPropagation());
 
                     const ov = new kakao.maps.CustomOverlay({
                         position: new kakao.maps.LatLng(p.lat, p.lng),
-                        content: dot,
-                        xAnchor: 0.5,
-                        yAnchor: 0.5,
-                        zIndex: 6
+                        content: dot, xAnchor: 0.5, yAnchor: 0.5, zIndex: 6
                     });
                     ov.setMap(map);
                     vertexOverlays.push(ov);
@@ -1468,61 +1442,40 @@
 
                 if (isPolygonCompleted && kakaoPath.length >= 3) {
                     printPolygon = new kakao.maps.Polygon({
-                        path: kakaoPath,
-                        strokeWeight: 2,
-                        strokeColor: '#0b7285',
-                        strokeOpacity: 0.88,
-                        strokeStyle: 'solid',
-                        fillColor: '#22b8cf',
-                        fillOpacity: 0.12,
-                        zIndex: 1
+                        path: kakaoPath, strokeWeight: 2, strokeColor: '#0b7285', strokeOpacity: 0.88,
+                        strokeStyle: 'solid', fillColor: '#22b8cf', fillOpacity: 0.12, zIndex: 1
                     });
                     printPolygon.setMap(map);
 
                     printFrameBoundsData = getMinimumBoundingFrame(polygonVertices);
-                    const sw = new kakao.maps.LatLng(printFrameBoundsData.minLat, printFrameBoundsData.minLng);
-                    const ne = new kakao.maps.LatLng(printFrameBoundsData.maxLat, printFrameBoundsData.maxLng);
-                    const rectBounds = new kakao.maps.LatLngBounds(sw, ne);
-
+                    const rectBounds = new kakao.maps.LatLngBounds(
+                        new kakao.maps.LatLng(printFrameBoundsData.minLat, printFrameBoundsData.minLng),
+                        new kakao.maps.LatLng(printFrameBoundsData.maxLat, printFrameBoundsData.maxLng)
+                    );
                     printFrameRectangle = new kakao.maps.Rectangle({
-                        bounds: rectBounds,
-                        strokeWeight: 3,
-                        strokeColor: '#1864ab',
-                        strokeOpacity: 0.95,
-                        strokeStyle: 'dash',
-                        fillColor: '#339af0',
-                        fillOpacity: 0.05,
-                        zIndex: 2
+                        bounds: rectBounds, strokeWeight: 3, strokeColor: '#1864ab', strokeOpacity: 0.95,
+                        strokeStyle: 'dash', fillColor: '#339af0', fillOpacity: 0.05, zIndex: 2
                     });
                     printFrameRectangle.setMap(map);
 
                     const frameTagEl = document.createElement("div");
                     frameTagEl.className = "print-frame-tag";
                     frameTagEl.textContent = "최소 사각형 출력범위";
-
                     printFrameLabelOverlay = new kakao.maps.CustomOverlay({
                         position: new kakao.maps.LatLng(printFrameBoundsData.maxLat, printFrameBoundsData.minLng),
-                        content: frameTagEl,
-                        xAnchor: 0,
-                        yAnchor: 1.15,
-                        zIndex: 7
+                        content: frameTagEl, xAnchor: 0, yAnchor: 1.15, zIndex: 7
                     });
                     printFrameLabelOverlay.setMap(map);
                 } else {
                     printFrameBoundsData = null;
                     if (kakaoPath.length >= 2) {
                         printDraftPolyline = new kakao.maps.Polyline({
-                            path: kakaoPath,
-                            strokeWeight: 2,
-                            strokeColor: '#0b7285',
-                            strokeOpacity: 0.85,
-                            strokeStyle: 'dash',
-                            zIndex: 4
+                            path: kakaoPath, strokeWeight: 2, strokeColor: '#0b7285', strokeOpacity: 0.85,
+                            strokeStyle: 'dash', zIndex: 4
                         });
                         printDraftPolyline.setMap(map);
                     }
                 }
-
                 updatePrintOrientationButtonUI();
             }
 
@@ -1534,24 +1487,17 @@
             }
 
             window.removeSelectedVertex = function() {
-                if (
-                    typeof selectedVertexIndex !== "number" ||
-                    selectedVertexIndex < 0 ||
-                    selectedVertexIndex >= polygonVertices.length
-                ) {
+                if (typeof selectedVertexIndex !== "number" || selectedVertexIndex < 0 || selectedVertexIndex >= polygonVertices.length) {
                     alert("먼저 지도에서 취소할 점을 선택해 주세요.");
                     return;
                 }
-
                 polygonVertices.splice(selectedVertexIndex, 1);
                 selectedVertexIndex = null;
                 printFrameBoundsData = null;
-
                 if (isPolygonCompleted) {
                     isPolygonCompleted = false;
                     applyPolygonScopeFilter();
                 }
-
                 renderPolygonOverlay();
             };
 
@@ -1572,7 +1518,6 @@
                     if (modeBtn) modeBtn.classList.remove("active");
                     if (modeStateLabel) modeStateLabel.textContent = "OFF";
                     if (toolbar) toolbar.classList.remove("visible");
-
                     polygonVertices = [];
                     selectedVertexIndex = null;
                     isPolygonCompleted = false;
@@ -1605,19 +1550,15 @@
 
             function syncPrintLayoutForMinimumRectangle(paper, orientation) {
                 if (!printFrameBoundsData) return;
-
                 if (!savedMapStateBeforePrint) {
-                    savedMapStateBeforePrint = {
-                        center: map.getCenter(),
-                        level: map.getLevel()
-                    };
+                    savedMapStateBeforePrint = { center: map.getCenter(), level: map.getLevel() };
                 }
-
                 setPrintBoundaryOverlaysVisible(false);
 
-                const sw = new kakao.maps.LatLng(printFrameBoundsData.minLat, printFrameBoundsData.minLng);
-                const ne = new kakao.maps.LatLng(printFrameBoundsData.maxLat, printFrameBoundsData.maxLng);
-                const rectBounds = new kakao.maps.LatLngBounds(sw, ne);
+                const rectBounds = new kakao.maps.LatLngBounds(
+                    new kakao.maps.LatLng(printFrameBoundsData.minLat, printFrameBoundsData.minLng),
+                    new kakao.maps.LatLng(printFrameBoundsData.maxLat, printFrameBoundsData.maxLng)
+                );
                 const rectCenter = new kakao.maps.LatLng(printFrameBoundsData.centerLat, printFrameBoundsData.centerLng);
 
                 map.relayout();
@@ -1626,18 +1567,13 @@
 
                 const frameW = Math.max(1, mapContainer.clientWidth || 636);
                 const frameH = Math.max(1, mapContainer.clientHeight || 900);
-
                 const mmPerPx = 25.4 / 96;
-                const frameWmm = frameW * mmPerPx;
-                const frameHmm = frameH * mmPerPx;
                 const { pageW, pageH } = getPaperDimensionsMm(paper, orientation);
-                const coverScale = Math.max(pageW / frameWmm, pageH / frameHmm);
+                const coverScale = Math.max(pageW / (frameW * mmPerPx), pageH / (frameH * mmPerPx));
                 const badgeScale = getPrintBadgeScaleValue();
 
                 const styleTag = document.getElementById('print-page-style');
-                if (styleTag) {
-                    styleTag.innerHTML = `@page { size: ${paper} ${orientation}; margin: 0; }`;
-                }
+                if (styleTag) styleTag.innerHTML = `@page { size: ${paper} ${orientation}; margin: 0; }`;
 
                 mapContainer.style.setProperty('--print-frame-w', `${frameW}px`);
                 mapContainer.style.setProperty('--print-frame-h', `${frameH}px`);
@@ -1656,14 +1592,12 @@
                 mapContainer.style.removeProperty('--print-frame-w');
                 mapContainer.style.removeProperty('--print-frame-h');
                 mapContainer.style.removeProperty('--print-cover-scale');
-
                 map.relayout();
                 if (savedMapStateBeforePrint) {
                     map.setLevel(savedMapStateBeforePrint.level);
                     map.setCenter(savedMapStateBeforePrint.center);
                     savedMapStateBeforePrint = null;
                 }
-
                 setPrintBoundaryOverlaysVisible(true);
             }
 
@@ -1673,7 +1607,6 @@
                 const orientation = (document.getElementById('printOrientation') && document.getElementById('printOrientation').value) || 'portrait';
                 syncPrintLayoutForMinimumRectangle(paper, orientation);
             });
-
             window.addEventListener('afterprint', resetPrintedSize);
 
             window.executePrintFromPrintMode = function() {
@@ -1681,135 +1614,85 @@
                     alert("먼저 [다각형 완료]를 눌러 최소 사각형 출력범위를 설정해 주세요.");
                     return;
                 }
-
                 const paper = (document.getElementById('printPaperSize') && document.getElementById('printPaperSize').value) || 'A4';
                 const orientation = (document.getElementById('printOrientation') && document.getElementById('printOrientation').value) || 'portrait';
-
                 isPreparingPrint = true;
                 syncPrintLayoutForMinimumRectangle(paper, orientation);
-
                 setTimeout(() => {
                     window.print();
-                    setTimeout(() => {
-                        isPreparingPrint = false;
-                        resetPrintedSize();
-                    }, 500);
+                    setTimeout(() => { isPreparingPrint = false; resetPrintedSize(); }, 500);
                 }, 250);
             };
 
-            // 노션 계산형 속성 JSON 배열 파싱 및 스택 생성
+            // 노션 JSON 가져오기
             window.openNotionImportModal = function() {
                 const modal = document.getElementById("notion-import-modal");
                 const textarea = document.getElementById("notion-json-input");
                 if (modal) modal.classList.add("open");
-                if (textarea) {
-                    setTimeout(() => textarea.focus(), 50);
-                }
+                if (textarea) setTimeout(() => textarea.focus(), 50);
             };
-
             window.closeNotionImportModal = function() {
                 const modal = document.getElementById("notion-import-modal");
                 if (modal) modal.classList.remove("open");
             };
-
             window.handleNotionModalBackdropClick = function(event) {
-                if (event && event.target && event.target.id === "notion-import-modal") {
-                    closeNotionImportModal();
-                }
+                if (event && event.target && event.target.id === "notion-import-modal") closeNotionImportModal();
             };
 
             function extractJsonArrayFromText(rawText) {
                 const trimmed = String(rawText || "").trim();
-                if (!trimmed) {
-                    throw new Error("노션에서 복사한 JSON 배열 문자열을 입력해 주세요.");
-                }
-
+                if (!trimmed) throw new Error("노션에서 복사한 JSON 배열 문자열을 입력해 주세요.");
                 try {
                     const directParsed = JSON.parse(trimmed);
                     if (Array.isArray(directParsed)) return directParsed;
                     if (directParsed && Array.isArray(directParsed.items)) return directParsed.items;
                     if (directParsed && Array.isArray(directParsed.data)) return directParsed.data;
-                } catch (_) {
-                    // 배열 구간 추출 시도
-                }
-
+                } catch (_) {}
                 const startIdx = trimmed.indexOf("[");
                 const endIdx = trimmed.lastIndexOf("]");
-                if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
-                    throw new Error("유효한 JSON 배열([...]) 형식을 찾을 수 없습니다.");
-                }
-
-                const slice = trimmed.slice(startIdx, endIdx + 1);
-                const parsed = JSON.parse(slice);
-                if (!Array.isArray(parsed)) {
-                    throw new Error("파싱 결과가 배열 형태가 아닙니다.");
-                }
+                if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) throw new Error("유효한 JSON 배열([...]) 형식을 찾을 수 없습니다.");
+                const parsed = JSON.parse(trimmed.slice(startIdx, endIdx + 1));
+                if (!Array.isArray(parsed)) throw new Error("파싱 결과가 배열 형태가 아닙니다.");
                 return parsed;
             }
 
             window.importStackFromNotionJson = function() {
                 const textarea = document.getElementById("notion-json-input");
                 const overwriteCheckbox = document.getElementById("notion-overwrite-checkbox");
-                const rawInput = textarea ? textarea.value : "";
                 const shouldOverwrite = overwriteCheckbox ? overwriteCheckbox.checked : true;
 
                 let rawList;
-                try {
-                    rawList = extractJsonArrayFromText(rawInput);
-                } catch (err) {
-                    alert("JSON 파싱 오류: " + (err && err.message ? err.message : "올바른 JSON 형식이 아닙니다."));
-                    return;
-                }
-
-                if (rawList.length === 0) {
-                    alert("가져올 항목이 비어 있습니다.");
-                    return;
-                }
+                try { rawList = extractJsonArrayFromText(textarea ? textarea.value : ""); }
+                catch (err) { alert("JSON 파싱 오류: " + (err && err.message ? err.message : "올바른 JSON 형식이 아닙니다.")); return; }
+                if (rawList.length === 0) { alert("가져올 항목이 비어 있습니다."); return; }
 
                 const normalizedItems = [];
                 for (let i = 0; i < rawList.length; i++) {
                     const entry = rawList[i];
                     if (!entry || typeof entry !== "object") continue;
-
                     const rawNo = entry.no !== undefined ? entry.no : (entry.tree_id !== undefined ? entry.tree_id : (i + 1));
                     const treeIdStr = String(rawNo).trim();
                     const latVal = parseFloat(entry.lat);
                     const lngVal = parseFloat(entry.lng);
                     const qtyVal = parseInt(entry.quantity, 10);
                     const speciesStr = entry.species !== undefined && entry.species !== null ? String(entry.species).trim() : "";
-
-                    if (!treeIdStr || isNaN(latVal) || isNaN(lngVal)) {
-                        continue;
-                    }
+                    if (!treeIdStr || isNaN(latVal) || isNaN(lngVal)) continue;
 
                     normalizedItems.push({
-                        master_id: masterId,
-                        tree_id: treeIdStr,
-                        species: speciesStr,
+                        master_id: masterId, tree_id: treeIdStr, species: speciesStr,
                         quantity: (!isNaN(qtyVal) && qtyVal > 0) ? qtyVal : 1,
-                        lat: latVal,
-                        lng: lngVal,
-                        finished: Boolean(entry.finished),
+                        lat: latVal, lng: lngVal, finished: Boolean(entry.finished),
                         saved_at: new Date().toISOString()
                     });
                 }
-
-                if (normalizedItems.length === 0) {
-                    alert("번호(no)와 위경도(lat, lng)가 포함된 유효한 항목이 없습니다.");
-                    return;
-                }
+                if (normalizedItems.length === 0) { alert("번호(no)와 위경도(lat, lng)가 포함된 유효한 항목이 없습니다."); return; }
 
                 if (shouldOverwrite) {
                     offlineStack = normalizedItems;
                 } else {
                     const byIdMap = new Map();
-                    offlineStack.forEach(existing => {
-                        const k = String(existing.tree_id).trim();
-                        if (k) byIdMap.set(k, existing);
-                    });
-                    normalizedItems.forEach(incoming => {
-                        byIdMap.set(String(incoming.tree_id).trim(), incoming);
-                    });
+                    offlineStack.forEach(existing => { const k = String(existing.tree_id).trim(); if (k) byIdMap.set(k, existing); });
+                    normalizedItems.forEach(incoming => byIdMap.set(String(incoming.tree_id).trim(), incoming));
                     offlineStack = Array.from(byIdMap.values());
                 }
 
@@ -1817,18 +1700,9 @@
                 saveOfflineStackToStorage();
                 syncLastTreeNumberWithStack();
                 rebuildOfflineBadgesAndRecords();
+                normalizedItems.forEach(it => { if (it.species) learnNewOptions(it.species); });
 
-                normalizedItems.forEach(it => {
-                    if (it.species) learnNewOptions(it.species);
-                });
-
-                editingOriginalTreeId = null;
-                selectedCoords = null;
-                setEditModeUI(false);
-                if (activeMarker) {
-                    activeMarker.setMap(null);
-                    activeMarker = null;
-                }
+                closeInputPopup();
                 document.getElementById("quantity").value = "";
                 document.getElementById("species").value = "";
                 document.getElementById("coords").value = "";
@@ -1841,12 +1715,9 @@
 
                 closeNotionImportModal();
                 if (textarea) textarea.value = "";
-
-                alert(
-                    shouldOverwrite
-                        ? `노션 JSON에서 ${normalizedItems.length}건으로 스택을 새로 생성했습니다!`
-                        : `노션 JSON ${normalizedItems.length}건을 기존 스택에 병합했습니다! (총 ${offlineStack.length}건)`
-                );
+                alert(shouldOverwrite
+                    ? `노션 JSON에서 ${normalizedItems.length}건으로 스택을 새로 생성했습니다!`
+                    : `노션 JSON ${normalizedItems.length}건을 기존 스택에 병합했습니다! (총 ${offlineStack.length}건)`);
             };
 
             // 번호 자동 생성 상태 관리
@@ -1866,27 +1737,14 @@
                 });
                 if (maxInStack > 0) {
                     lastTreeNumber = maxInStack;
-                    try {
-                        localStorage.setItem(LAST_NUM_KEY, String(lastTreeNumber));
-                    } catch (e) {
-                        console.error("마지막 번호 동기화 오류:", e);
-                    }
+                    try { localStorage.setItem(LAST_NUM_KEY, String(lastTreeNumber)); } catch (e) {}
                 }
             }
 
             function getMaxExistingTreeNumber() {
                 let maxNum = lastTreeNumber;
-
-                createdLocationRecords.forEach((_, key) => {
-                    const n = parsePositiveTreeNum(key);
-                    if (n > maxNum) maxNum = n;
-                });
-
-                offlineStack.forEach(item => {
-                    const n = parsePositiveTreeNum(item && item.tree_id);
-                    if (n > maxNum) maxNum = n;
-                });
-
+                createdLocationRecords.forEach((_, key) => { const n = parsePositiveTreeNum(key); if (n > maxNum) maxNum = n; });
+                offlineStack.forEach(item => { const n = parsePositiveTreeNum(item && item.tree_id); if (n > maxNum) maxNum = n; });
                 return maxNum;
             }
 
@@ -1900,227 +1758,122 @@
                     const savedNum = localStorage.getItem(LAST_NUM_KEY);
                     const parsed = savedNum !== null ? parseInt(savedNum, 10) : 0;
                     lastTreeNumber = (!isNaN(parsed) && parsed >= 0) ? parsed : 0;
-                } catch (e) {
-                    lastTreeNumber = 0;
-                }
+                } catch (e) { lastTreeNumber = 0; }
             }
 
             function setNextAutoTreeNumber(submittedTreeId) {
                 const num = parsePositiveTreeNum(submittedTreeId);
                 if (num > lastTreeNumber) {
                     lastTreeNumber = num;
-                    try {
-                        localStorage.setItem(LAST_NUM_KEY, String(lastTreeNumber));
-                    } catch (e) {
-                        console.error("마지막 번호 저장 오류:", e);
-                    }
+                    try { localStorage.setItem(LAST_NUM_KEY, String(lastTreeNumber)); } catch (e) {}
                 }
-                const nextNum = getNextTreeNumber();
-                document.getElementById('treeId').value = String(nextNum);
+                document.getElementById('treeId').value = String(getNextTreeNumber());
             }
 
             function setEditModeUI(isEditing) {
                 const cancelBtn = document.getElementById("cancelEditBtn");
-                if (cancelBtn) {
-                    cancelBtn.classList.toggle("visible", Boolean(isEditing));
-                }
+                if (cancelBtn) cancelBtn.classList.toggle("visible", Boolean(isEditing));
             }
 
             window.cancelEditForm = function() {
-                editingOriginalTreeId = null;
-                selectedCoords = null;
-                setEditModeUI(false);
-
-                if (activeMarker) {
-                    activeMarker.setMap(null);
-                    activeMarker = null;
-                }
-
                 document.getElementById("quantity").value = "";
                 document.getElementById("species").value = "";
                 document.getElementById("coords").value = "";
                 document.getElementById("treeId").value = String(getNextTreeNumber());
+                closeInputPopup();
             };
 
             function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
                 const R = 6371000;
                 const toRad = deg => deg * Math.PI / 180;
-                const dLat = toRad(lat2 - lat1);
-                const dLng = toRad(lng2 - lng1);
-                const a =
-                    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-                    Math.sin(dLng / 2) * Math.sin(dLng / 2);
-                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-                return R * c;
+                const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+                const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+                return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
             }
 
             function buildNearestSequenceFromAnchor(anchorItem, candidates, startAssignedNum) {
                 const cleanAnchor = { ...anchorItem };
                 delete cleanAnchor.__isEditedAnchor;
                 cleanAnchor.tree_id = String(startAssignedNum);
-
-                const remaining = candidates.map(item => {
-                    const copy = { ...item };
-                    delete copy.__isEditedAnchor;
-                    return copy;
-                });
-
+                const remaining = candidates.map(item => { const copy = { ...item }; delete copy.__isEditedAnchor; return copy; });
                 const ordered = [cleanAnchor];
-                let prevPoint = cleanAnchor;
-                let currentNum = startAssignedNum + 1;
+                let prevPoint = cleanAnchor, currentNum = startAssignedNum + 1;
 
                 while (remaining.length > 0) {
-                    let nearestIdx = 0;
-                    let minDist = Infinity;
-
+                    let nearestIdx = 0, minDist = Infinity;
                     for (let i = 0; i < remaining.length; i++) {
-                        const cand = remaining[i];
-                        const dist = calculateDistanceMeters(
-                            prevPoint.lat,
-                            prevPoint.lng,
-                            cand.lat,
-                            cand.lng
-                        );
-                        if (dist < minDist) {
-                            minDist = dist;
-                            nearestIdx = i;
-                        }
+                        const dist = calculateDistanceMeters(prevPoint.lat, prevPoint.lng, remaining[i].lat, remaining[i].lng);
+                        if (dist < minDist) { minDist = dist; nearestIdx = i; }
                     }
-
-                    const nextItem = remaining.splice(nearestIdx, 1)[0];
-                    const numberedNextItem = {
-                        ...nextItem,
-                        tree_id: String(currentNum)
-                    };
-                    ordered.push(numberedNextItem);
-                    prevPoint = numberedNextItem;
+                    const nextItem = { ...remaining.splice(nearestIdx, 1)[0], tree_id: String(currentNum) };
+                    ordered.push(nextItem);
+                    prevPoint = nextItem;
                     currentNum += 1;
                 }
-
                 return ordered;
             }
 
             function reorderChainFromAnchor(items, startNum) {
                 const sorted = [...items].sort(compareTreeId);
                 const anchorTargetNum = Math.max(1, parsePositiveTreeNum(startNum) || 1);
-
-                const prefixItems = sorted.filter(item => {
-                    const n = parsePositiveTreeNum(item.tree_id);
-                    return n >= 1 && n < anchorTargetNum;
-                });
-
-                const pool = sorted.filter(item => {
-                    const n = parsePositiveTreeNum(item.tree_id);
-                    return !(n >= 1 && n < anchorTargetNum);
-                });
-
-                if (pool.length === 0) {
-                    return prefixItems.sort(compareTreeId);
-                }
+                const prefixItems = sorted.filter(item => { const n = parsePositiveTreeNum(item.tree_id); return n >= 1 && n < anchorTargetNum; });
+                const pool = sorted.filter(item => { const n = parsePositiveTreeNum(item.tree_id); return !(n >= 1 && n < anchorTargetNum); });
+                if (pool.length === 0) return prefixItems.sort(compareTreeId);
 
                 let anchorIdx = pool.findIndex(item => item.__isEditedAnchor === true);
-                if (anchorIdx === -1) {
-                    anchorIdx = pool.findIndex(item => parsePositiveTreeNum(item.tree_id) === anchorTargetNum);
-                }
-                if (anchorIdx === -1) {
-                    anchorIdx = 0;
-                }
+                if (anchorIdx === -1) anchorIdx = pool.findIndex(item => parsePositiveTreeNum(item.tree_id) === anchorTargetNum);
+                if (anchorIdx === -1) anchorIdx = 0;
 
                 const anchorItem = pool[anchorIdx];
                 const candidates = pool.filter((_, idx) => idx !== anchorIdx);
-                const orderedTail = buildNearestSequenceFromAnchor(anchorItem, candidates, anchorTargetNum);
-
-                return [...prefixItems, ...orderedTail].sort(compareTreeId);
+                return [...prefixItems, ...buildNearestSequenceFromAnchor(anchorItem, candidates, anchorTargetNum)].sort(compareTreeId);
             }
 
             function reorderLoweredNumberChain(items, newNum) {
                 const sorted = [...items].sort(compareTreeId);
                 const targetNewNum = Math.max(1, parsePositiveTreeNum(newNum) || 1);
-
-                const untouchedPrefix = sorted.filter(item => {
-                    const n = parsePositiveTreeNum(item.tree_id);
-                    return n >= 1 && n < targetNewNum;
-                });
-
-                let anchorItem = sorted.find(item => item.__isEditedAnchor === true);
-                if (!anchorItem) {
-                    anchorItem = sorted[0];
-                }
-
+                const untouchedPrefix = sorted.filter(item => { const n = parsePositiveTreeNum(item.tree_id); return n >= 1 && n < targetNewNum; });
+                const anchorItem = sorted.find(item => item.__isEditedAnchor === true) || sorted[0];
                 const candidatePool = sorted.filter(item => {
                     if (item === anchorItem) return false;
                     const n = parsePositiveTreeNum(item.tree_id);
                     return n >= targetNewNum || n === 0;
                 });
-
-                const reorderedFromNewNum = buildNearestSequenceFromAnchor(
-                    anchorItem,
-                    candidatePool,
-                    targetNewNum
-                );
-
-                return [...untouchedPrefix, ...reorderedFromNewNum].sort(compareTreeId);
+                return [...untouchedPrefix, ...buildNearestSequenceFromAnchor(anchorItem, candidatePool, targetNewNum)].sort(compareTreeId);
             }
 
             window.adjustNumbersByDistance = function() {
                 sortOfflineStackInPlace();
-
-                if (offlineStack.length < 2) {
-                    alert("번호를 조정하려면 스택에 2건 이상의 데이터가 필요합니다.");
-                    return;
-                }
-
+                if (offlineStack.length < 2) { alert("번호를 조정하려면 스택에 2건 이상의 데이터가 필요합니다."); return; }
                 offlineStack = reorderChainFromAnchor(offlineStack, 1);
                 saveOfflineStackToStorage();
                 syncLastTreeNumberWithStack();
                 rebuildOfflineBadgesAndRecords();
-
-                if (!editingOriginalTreeId) {
-                    document.getElementById("treeId").value = String(getNextTreeNumber());
-                }
-
+                if (!editingOriginalTreeId) document.getElementById("treeId").value = String(getNextTreeNumber());
                 alert(`1번을 시작으로 직전 번호 기준 가장 가까운 동선순으로 번호가 조정되었습니다! (총 ${offlineStack.length}건)`);
             };
 
             function applyEditedTreeIdWithDistanceCascade(newItem, prevEditId, isNumberChanged) {
                 sortOfflineStackInPlace();
-
                 const targetNum = parsePositiveTreeNum(newItem.tree_id);
                 const oldNum = parsePositiveTreeNum(prevEditId);
                 const newIdStr = String(newItem.tree_id).trim();
 
-                let others = offlineStack.filter(item => {
+                const others = offlineStack.filter(item => {
                     const idStr = String(item.tree_id).trim();
                     if (prevEditId && idStr === prevEditId) return false;
                     if (!isNumberChanged && idStr === newIdStr) return false;
                     return true;
                 });
-
-                const anchorEntry = {
-                    ...newItem,
-                    tree_id: newIdStr,
-                    __isEditedAnchor: true
-                };
-
-                others.push(anchorEntry);
+                others.push({ ...newItem, tree_id: newIdStr, __isEditedAnchor: true });
 
                 if (targetNum >= 1 && isNumberChanged) {
-                    if (oldNum >= 1 && targetNum < oldNum) {
-                        offlineStack = reorderLoweredNumberChain(others, targetNum);
-                    } else {
-                        offlineStack = reorderChainFromAnchor(others, targetNum);
-                    }
+                    offlineStack = (oldNum >= 1 && targetNum < oldNum)
+                        ? reorderLoweredNumberChain(others, targetNum)
+                        : reorderChainFromAnchor(others, targetNum);
                 } else {
-                    offlineStack = others
-                        .map(item => {
-                            const copy = { ...item };
-                            delete copy.__isEditedAnchor;
-                            return copy;
-                        })
-                        .sort(compareTreeId);
+                    offlineStack = others.map(item => { const copy = { ...item }; delete copy.__isEditedAnchor; return copy; }).sort(compareTreeId);
                 }
-
                 saveOfflineStackToStorage();
                 syncLastTreeNumberWithStack();
             }
@@ -2132,28 +1885,21 @@
             function compareTreeId(a, b) {
                 const idA = String(a && a.tree_id !== undefined ? a.tree_id : "").trim();
                 const idB = String(b && b.tree_id !== undefined ? b.tree_id : "").trim();
-                const numA = parseInt(idA, 10);
-                const numB = parseInt(idB, 10);
+                const numA = parseInt(idA, 10), numB = parseInt(idB, 10);
                 const isNumA = !isNaN(numA) && String(numA) === idA;
                 const isNumB = !isNaN(numB) && String(numB) === idB;
-
                 if (isNumA && isNumB) return numA - numB;
                 if (isNumA && !isNumB) return -1;
                 if (!isNumA && isNumB) return 1;
                 return idA.localeCompare(idB, "ko", { numeric: true });
             }
 
-            function sortOfflineStackInPlace() {
-                offlineStack.sort(compareTreeId);
-            }
+            function sortOfflineStackInPlace() { offlineStack.sort(compareTreeId); }
 
             function removeStackBadge(treeId) {
                 const key = String(treeId);
                 const overlay = stackBadgeMap.get(key);
-                if (overlay) {
-                    overlay.setMap(null);
-                    stackBadgeMap.delete(key);
-                }
+                if (overlay) { overlay.setMap(null); stackBadgeMap.delete(key); }
                 createdLocationRecords.delete(key);
                 refreshCreatedWorkQuantityPanel();
             }
@@ -2167,9 +1913,7 @@
                 sortOfflineStackInPlace();
                 offlineStack.forEach(item => {
                     if (typeof item.lat === "number" && typeof item.lng === "number" && !isNaN(item.lat) && !isNaN(item.lng)) {
-                        if (isItemIncludedForPrintScope(item)) {
-                            createCircleNumberMarker(item);
-                        }
+                        if (isItemIncludedForPrintScope(item)) createCircleNumberMarker(item);
                     }
                 });
                 renderRoutePolylineFromStack();
@@ -2178,14 +1922,11 @@
             function renderOfflineStackDrawer() {
                 const listEl = document.getElementById("offline-stack-list");
                 if (!listEl) return;
-
                 sortOfflineStackInPlace();
-
                 if (offlineStack.length === 0) {
                     listEl.innerHTML = '<div class="stack-empty-text">오프라인 스택에 쌓인 데이터가 없습니다.</div>';
                     return;
                 }
-
                 listEl.innerHTML = "";
                 offlineStack.forEach((item, index) => {
                     const row = document.createElement("div");
@@ -2193,17 +1934,8 @@
 
                     const textEl = document.createElement("div");
                     textEl.className = "stack-item-text";
-
-                    const rowNoSpan = document.createElement("span");
-                    rowNoSpan.className = "stack-row-no";
-                    rowNoSpan.textContent = `No.${item.tree_id}`;
-
-                    const detailSpan = document.createElement("span");
-                    detailSpan.textContent = `(${item.species || "-"}/${item.quantity}주)`;
-
-                    textEl.appendChild(rowNoSpan);
-                    textEl.appendChild(detailSpan);
-                    textEl.title = "눌러서 폼으로 불러와 수정";
+                    textEl.innerHTML = `<span class="stack-row-no">No.${item.tree_id}</span><span>(${item.species || "-"}/${item.quantity}주)</span>`;
+                    textEl.title = "눌러서 팝업 입력폼으로 불러와 수정";
                     textEl.addEventListener("click", () => editOfflineStackItem(index));
 
                     const actionsEl = document.createElement("div");
@@ -2213,19 +1945,13 @@
                     editBtn.type = "button";
                     editBtn.className = "btn-row-edit";
                     editBtn.textContent = "수정";
-                    editBtn.addEventListener("click", (e) => {
-                        e.stopPropagation();
-                        editOfflineStackItem(index);
-                    });
+                    editBtn.addEventListener("click", e => { e.stopPropagation(); editOfflineStackItem(index); });
 
                     const delBtn = document.createElement("button");
                     delBtn.type = "button";
                     delBtn.className = "btn-row-del";
                     delBtn.textContent = "삭제";
-                    delBtn.addEventListener("click", (e) => {
-                        e.stopPropagation();
-                        deleteOfflineStackItem(index);
-                    });
+                    delBtn.addEventListener("click", e => { e.stopPropagation(); deleteOfflineStackItem(index); });
 
                     actionsEl.appendChild(editBtn);
                     actionsEl.appendChild(delBtn);
@@ -2236,37 +1962,20 @@
             }
 
             window.toggleOfflineStackDrawer = function(forceOpen) {
-                if (typeof forceOpen === "boolean") {
-                    isStackDrawerOpen = forceOpen;
-                } else {
-                    isStackDrawerOpen = !isStackDrawerOpen;
-                }
-
+                isStackDrawerOpen = typeof forceOpen === "boolean" ? forceOpen : !isStackDrawerOpen;
                 const drawer = document.getElementById("offline-stack-drawer");
                 const stackBtn = document.getElementById("stack-btn");
-                if (drawer) {
-                    drawer.style.display = isStackDrawerOpen ? "block" : "none";
-                }
-                if (stackBtn) {
-                    stackBtn.classList.toggle("active", isStackDrawerOpen);
-                }
+                if (drawer) drawer.style.display = isStackDrawerOpen ? "block" : "none";
+                if (stackBtn) stackBtn.classList.toggle("active", isStackDrawerOpen);
                 if (isStackDrawerOpen) {
                     if (isSettingsOpen) toggleSettingsPopover(false);
+                    if (isInputPopupOpen) closeInputPopup();
                     renderOfflineStackDrawer();
                 }
             };
 
             function loadItemIntoFormForEdit(item) {
                 if (!item) return;
-
-                const panel = document.getElementById('panel');
-                const toggleArrow = document.getElementById('toggle-arrow');
-                if (panel && panel.classList.contains('collapsed')) {
-                    panel.classList.remove('collapsed');
-                    if (toggleArrow) toggleArrow.textContent = "▲ 폼 숨기기";
-                    setTimeout(() => { map.relayout(); }, 200);
-                }
-
                 editingOriginalTreeId = String(item.tree_id).trim();
                 setEditModeUI(true);
 
@@ -2278,22 +1987,19 @@
                     const latlng = new kakao.maps.LatLng(item.lat, item.lng);
                     selectedCoords = { lat: item.lat, lng: item.lng };
 
-                    if (!activeMarker) {
-                        activeMarker = new kakao.maps.Marker({ position: latlng, map: map });
-                    } else {
-                        activeMarker.setPosition(latlng);
-                        if (!activeMarker.getMap()) activeMarker.setMap(map);
-                    }
+                    if (!activeMarker) activeMarker = new kakao.maps.Marker({ position: latlng, map: map });
+                    else { activeMarker.setPosition(latlng); if (!activeMarker.getMap()) activeMarker.setMap(map); }
                     document.getElementById("coords").value = `선택 좌표: ${item.lat.toFixed(6)}, ${item.lng.toFixed(6)}`;
                     map.setCenter(latlng);
                 }
+
+                openInputPopup(`✏️ No.${item.tree_id} 수정`);
             }
 
             window.editOfflineStackItem = function(index) {
                 sortOfflineStackInPlace();
                 if (index < 0 || index >= offlineStack.length) return;
-                const item = offlineStack[index];
-                loadItemIntoFormForEdit(item);
+                loadItemIntoFormForEdit(offlineStack[index]);
             };
 
             window.deleteOfflineStackItem = function(index) {
@@ -2301,8 +2007,7 @@
                 if (index < 0 || index >= offlineStack.length) return;
                 const removed = offlineStack.splice(index, 1)[0];
                 if (editingOriginalTreeId && editingOriginalTreeId === String(removed.tree_id).trim()) {
-                    editingOriginalTreeId = null;
-                    setEditModeUI(false);
+                    closeInputPopup();
                 }
                 removeStackBadge(removed.tree_id);
                 saveOfflineStackToStorage();
@@ -2314,21 +2019,15 @@
                     const saved = localStorage.getItem(STORAGE_KEY);
                     offlineStack = saved ? JSON.parse(saved) : [];
                     if (!Array.isArray(offlineStack)) offlineStack = [];
-                } catch (e) {
-                    offlineStack = [];
-                }
+                } catch (e) { offlineStack = []; }
                 sortOfflineStackInPlace();
                 offlineStack.forEach(item => {
                     if (typeof item.lat === "number" && typeof item.lng === "number" && !isNaN(item.lat) && !isNaN(item.lng)) {
                         createCircleNumberMarker(item);
                     }
-                    if (item && item.species) {
-                        learnNewOptions(item.species);
-                    }
+                    if (item && item.species) learnNewOptions(item.species);
                     const n = parsePositiveTreeNum(item && item.tree_id);
-                    if (n > lastTreeNumber) {
-                        lastTreeNumber = n;
-                    }
+                    if (n > lastTreeNumber) lastTreeNumber = n;
                 });
                 updateStackCountUI();
                 renderOfflineStackDrawer();
@@ -2338,91 +2037,43 @@
 
             function saveOfflineStackToStorage() {
                 sortOfflineStackInPlace();
-                try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(offlineStack));
-                } catch (e) {
-                    console.error("스토리지 저장 오류:", e);
-                }
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(offlineStack)); } catch (e) {}
                 updateStackCountUI();
                 renderOfflineStackDrawer();
             }
 
             function updateStackCountUI() {
                 const countEl = document.getElementById("stack-count");
-                if (countEl) {
-                    countEl.innerText = offlineStack.length;
-                }
+                if (countEl) countEl.innerText = offlineStack.length;
             }
 
             function escapeCSVCell(val) {
                 if (val === null || val === undefined) return "";
                 const str = String(val);
-                if (str.includes('"') || str.includes(",") || str.includes("\n") || str.includes("\r")) {
-                    return '"' + str.replace(/"/g, '""') + '"';
-                }
-                return str;
+                return (str.includes('"') || str.includes(",") || str.includes("\n") || str.includes("\r"))
+                    ? '"' + str.replace(/"/g, '""') + '"' : str;
             }
 
             window.copyOfflineStackAsCSV = function() {
                 sortOfflineStackInPlace();
-                if (!offlineStack.length) {
-                    alert("복사할 오프라인 스택 데이터가 없습니다.");
-                    return;
-                }
-
+                if (!offlineStack.length) { alert("복사할 오프라인 스택 데이터가 없습니다."); return; }
                 const headers = ["master_id", "tree_id", "species", "quantity", "lat", "lng", "saved_at"];
                 const rows = offlineStack.map(item => [
-                    escapeCSVCell(item.master_id),
-                    escapeCSVCell(item.tree_id),
-                    escapeCSVCell(item.species),
-                    escapeCSVCell(item.quantity),
-                    escapeCSVCell(item.lat),
-                    escapeCSVCell(item.lng),
-                    escapeCSVCell(item.saved_at || "")
+                    escapeCSVCell(item.master_id), escapeCSVCell(item.tree_id), escapeCSVCell(item.species),
+                    escapeCSVCell(item.quantity), escapeCSVCell(item.lat), escapeCSVCell(item.lng), escapeCSVCell(item.saved_at || "")
                 ].join(","));
-
                 const csvText = [headers.join(","), ...rows].join("\n");
-
                 if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(csvText)
-                        .then(() => {
-                            alert(`오프라인 스택 ${offlineStack.length}건이 CSV 형식으로 클립보드에 복사되었습니다.\n텍스트 편집기 등에 붙여넣어 .csv 파일로 저장한 뒤 노션에 가져오세요.`);
-                        })
-                        .catch(() => {
-                            fallbackCopyText(csvText);
-                        });
-                } else {
-                    fallbackCopyText(csvText);
+                    navigator.clipboard.writeText(csvText).then(() => alert(`오프라인 스택 ${offlineStack.length}건이 CSV 형식으로 복사되었습니다.`));
                 }
             };
 
-            function fallbackCopyText(text) {
-                const textarea = document.createElement("textarea");
-                textarea.value = text;
-                textarea.style.position = "fixed";
-                textarea.style.opacity = "0";
-                document.body.appendChild(textarea);
-                textarea.focus();
-                textarea.select();
-                try {
-                    document.execCommand("copy");
-                    alert(`오프라인 스택 ${offlineStack.length}건이 CSV 형식으로 복사되었습니다.`);
-                } catch (err) {
-                    alert("클립보드 복사에 실패했습니다.");
-                }
-                document.body.removeChild(textarea);
-            }
-
             window.clearOfflineStack = function() {
-                if (!offlineStack.length) {
-                    alert("비울 오프라인 스택 데이터가 없습니다.");
-                    return;
-                }
+                if (!offlineStack.length) { alert("비울 오프라인 스택 데이터가 없습니다."); return; }
                 if (confirm(`저장된 오프라인 데이터 ${offlineStack.length}건을 모두 삭제하시겠습니까?`)) {
                     offlineStack.forEach(item => removeStackBadge(item.tree_id));
                     offlineStack = [];
-                    editingOriginalTreeId = null;
-                    setEditModeUI(false);
+                    closeInputPopup();
                     saveOfflineStackToStorage();
                     renderRoutePolylineFromStack();
                     alert("오프라인 스택이 비워졌습니다.");
@@ -2435,116 +2086,55 @@
 
             function updateMyLocation(lat, lng, heading) {
                 const locPosition = new kakao.maps.LatLng(lat, lng);
-
                 if (!myLocationOverlay) {
                     myLocationEl = document.createElement('div');
                     myLocationEl.className = 'my-location-badge';
-
                     myLocationOverlay = new kakao.maps.CustomOverlay({
-                        position: locPosition,
-                        content: myLocationEl,
-                        xAnchor: 0.5,
-                        yAnchor: 0.5,
-                        zIndex: 5
+                        position: locPosition, content: myLocationEl, xAnchor: 0.5, yAnchor: 0.5, zIndex: 5
                     });
                     myLocationOverlay.setMap(map);
                 } else {
                     myLocationOverlay.setPosition(locPosition);
                 }
-
-                if (heading !== null && !isNaN(heading) && myLocationEl) {
-                    myLocationEl.style.transform = `rotate(${heading}deg)`;
-                }
+                if (heading !== null && !isNaN(heading) && myLocationEl) myLocationEl.style.transform = `rotate(${heading}deg)`;
             }
 
             window.toggleCompassMode = function() {
                 isCompassActive = !isCompassActive;
-
                 if (isCompassActive) {
                     compassBtn.classList.add("active");
-                    
                     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-                        DeviceOrientationEvent.requestPermission().then(response => {
-                            if (response === 'granted') {
-                                window.addEventListener('deviceorientation', handleOrientation, true);
-                            }
-                        }).catch(console.error);
+                        DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') window.addEventListener('deviceorientation', handleOrientation, true); }).catch(console.error);
                     } else if (window.DeviceOrientationEvent) {
                         window.addEventListener('deviceorientation', handleOrientation, true);
                     }
-
                     if (navigator.geolocation) {
-                        watchId = navigator.geolocation.watchPosition(function(position) {
-                            const lat = position.coords.latitude;
-                            const lng = position.coords.longitude;
-                            updateMyLocation(lat, lng, null);
-                            map.setCenter(new kakao.maps.LatLng(lat, lng));
+                        watchId = navigator.geolocation.watchPosition(pos => {
+                            updateMyLocation(pos.coords.latitude, pos.coords.longitude, null);
+                            map.setCenter(new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude));
                         }, null, { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 });
                     }
                 } else {
                     compassBtn.classList.remove("active");
-
-                    if (watchId !== null) {
-                        navigator.geolocation.clearWatch(watchId);
-                        watchId = null;
-                    }
-                    if (window.DeviceOrientationEvent) {
-                        window.removeEventListener('deviceorientation', handleOrientation, true);
-                    }
-
-                    if (myLocationOverlay) {
-                        myLocationOverlay.setMap(null);
-                        myLocationOverlay = null;
-                        myLocationEl = null;
-                    }
+                    if (watchId !== null && navigator.geolocation) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+                    if (window.DeviceOrientationEvent) window.removeEventListener('deviceorientation', handleOrientation, true);
+                    if (myLocationOverlay) { myLocationOverlay.setMap(null); myLocationOverlay = null; myLocationEl = null; }
                 }
             };
 
             function handleOrientation(event) {
-                let heading = null;
-                if (event.webkitCompassHeading) {
-                    heading = event.webkitCompassHeading;
-                } else if (event.alpha) {
-                    heading = 360 - event.alpha;
-                }
-
-                if (heading !== null && myLocationEl) {
-                    myLocationEl.style.transform = `rotate(${heading}deg)`;
-                }
+                const heading = event.webkitCompassHeading || (event.alpha ? 360 - event.alpha : null);
+                if (heading !== null && myLocationEl) myLocationEl.style.transform = `rotate(${heading}deg)`;
             }
-
-            window.togglePanel = function() {
-                const panel = document.getElementById('panel');
-                const toggleArrow = document.getElementById('toggle-arrow');
-                
-                panel.classList.toggle('collapsed');
-                if (panel.classList.contains('collapsed')) {
-                    toggleArrow.textContent = "▼ 폼 펼치기";
-                } else {
-                    toggleArrow.textContent = "▲ 폼 숨기기";
-                }
-                setTimeout(() => { map.relayout(); }, 200);
-            };
 
             zoomBtn.addEventListener("click", function() {
                 isZoomed = !isZoomed;
                 const currentCenter = map.getCenter();
                 const zoomStateLabel = document.getElementById("zoom-state-label");
-                
-                if (isZoomed) {
-                    mapContainer.classList.add("zoomed");
-                    zoomBtn.classList.add("active");
-                    if (zoomStateLabel) zoomStateLabel.textContent = "ON";
-                } else {
-                    mapContainer.classList.remove("zoomed");
-                    zoomBtn.classList.remove("active");
-                    if (zoomStateLabel) zoomStateLabel.textContent = "OFF";
-                }
-
-                setTimeout(() => {
-                    map.relayout();
-                    map.setCenter(currentCenter);
-                }, 200);
+                mapContainer.classList.toggle("zoomed", isZoomed);
+                zoomBtn.classList.toggle("active", isZoomed);
+                if (zoomStateLabel) zoomStateLabel.textContent = isZoomed ? "ON" : "OFF";
+                setTimeout(() => { map.relayout(); map.setCenter(currentCenter); }, 200);
             });
 
             window.applyQuickValue = function(fieldId, selectObj) {
@@ -2555,61 +2145,29 @@
             };
 
             function learnNewOptions(species) {
-                if (species) addOptionIfNotExists('species-select', species);
-            }
-
-            function addOptionIfNotExists(selectId, value) {
-                const selectElem = document.getElementById(selectId);
-                let exists = false;
-                for (let i = 0; i < selectElem.options.length; i++) {
-                    if (selectElem.options[i].value === value) {
-                        exists = true;
-                        break;
-                    }
-                }
-                if (!exists) {
+                if (!species) return;
+                const selectElem = document.getElementById('species-select');
+                if (!Array.from(selectElem.options).some(o => o.value === species)) {
                     const opt = document.createElement('option');
-                    opt.value = value;
-                    opt.text = value;
+                    opt.value = species; opt.text = species;
                     selectElem.appendChild(opt);
                 }
             }
 
-            mapWrapper.addEventListener('mousedown', function(e) {
-                isDragging = false; startX = e.clientX; startY = e.clientY;
-            });
-            mapWrapper.addEventListener('mousemove', function(e) {
-                if (Math.abs(e.clientX - startX) > 5 || Math.abs(e.clientY - startY) > 5) isDragging = true;
-            });
-            mapWrapper.addEventListener('touchstart', function(e) {
-                if (e.touches.length > 0) {
-                    isDragging = false; startX = e.touches[0].clientX; startY = e.touches[0].clientY;
-                }
-            });
-            mapWrapper.addEventListener('touchmove', function(e) {
-                if (e.touches.length > 0) {
-                    if (Math.abs(e.touches[0].clientX - startX) > 5 || Math.abs(e.touches[0].clientY - startY) > 5) isDragging = true;
-                }
-            });
+            mapWrapper.addEventListener('mousedown', e => { isDragging = false; startX = e.clientX; startY = e.clientY; });
+            mapWrapper.addEventListener('mousemove', e => { if (Math.abs(e.clientX - startX) > 5 || Math.abs(e.clientY - startY) > 5) isDragging = true; });
+            mapWrapper.addEventListener('touchstart', e => { if (e.touches.length > 0) { isDragging = false; startX = e.touches[0].clientX; startY = e.touches[0].clientY; } });
+            mapWrapper.addEventListener('touchmove', e => { if (e.touches.length > 0 && (Math.abs(e.touches[0].clientX - startX) > 5 || Math.abs(e.touches[0].clientY - startY) > 5)) isDragging = true; });
 
             function getLatLngFromClickEvent(e) {
                 const rect = mapContainer.getBoundingClientRect();
-                let clickX = e.clientX - rect.left;
-                let clickY = e.clientY - rect.top;
-
-                if (isZoomed) {
-                    clickX = clickX / 2;
-                    clickY = clickY / 2;
-                }
-
+                let clickX = e.clientX - rect.left, clickY = e.clientY - rect.top;
+                if (isZoomed) { clickX /= 2; clickY /= 2; }
                 const projection = map.getProjection();
-                if (!projection) return null;
-
-                const point = new kakao.maps.Point(clickX, clickY);
-                return projection.coordsFromContainerPoint(point);
+                return projection ? projection.coordsFromContainerPoint(new kakao.maps.Point(clickX, clickY)) : null;
             }
 
-            mapContainer.addEventListener('dblclick', function(e) {
+            mapContainer.addEventListener('dblclick', function() {
                 if (!isPrintMode) return;
                 if (polygonVertices.length >= 3 && !isPolygonCompleted) {
                     isPolygonCompleted = true;
@@ -2621,6 +2179,8 @@
 
             mapContainer.addEventListener('click', function(e) {
                 if (isDragging) { isDragging = false; return; }
+                if (isSettingsOpen) toggleSettingsPopover(false);
+                if (isStackDrawerOpen) toggleOfflineStackDrawer(false);
 
                 const latlng = getLatLngFromClickEvent(e);
                 if (!latlng) return;
@@ -2631,46 +2191,32 @@
                     renderPolygonOverlay();
                     return;
                 }
-
-                if (isPrintMode && isPolygonCompleted) {
-                    return;
-                }
+                if (isPrintMode && isPolygonCompleted) return;
 
                 const isBrandNewSelection = !selectedCoords && !editingOriginalTreeId;
                 selectedCoords = { lat: latlng.getLat(), lng: latlng.getLng() };
-                
-                if (!activeMarker) {
-                    activeMarker = new kakao.maps.Marker({ position: latlng, map: map });
-                } else {
-                    activeMarker.setPosition(latlng);
-                    if (!activeMarker.getMap()) activeMarker.setMap(map);
-                }
+
+                if (!activeMarker) activeMarker = new kakao.maps.Marker({ position: latlng, map: map });
+                else { activeMarker.setPosition(latlng); if (!activeMarker.getMap()) activeMarker.setMap(map); }
 
                 document.getElementById("coords").value = `선택 좌표: ${selectedCoords.lat.toFixed(6)}, ${selectedCoords.lng.toFixed(6)}`;
-
                 const treeIdInput = document.getElementById("treeId");
                 if (isBrandNewSelection || !treeIdInput.value.trim()) {
                     treeIdInput.value = String(getNextTreeNumber());
                 }
+
+                openInputPopup(editingOriginalTreeId ? `✏️ No.${editingOriginalTreeId} 수정` : "🌳 신규 나무주사목 입력");
             });
 
             function finalizeAfterSubmit(payload) {
                 rebuildOfflineBadgesAndRecords();
                 learnNewOptions(payload.species);
 
-                if (activeMarker) {
-                    activeMarker.setMap(null);
-                    activeMarker = null;
-                }
-
                 document.getElementById('quantity').value = '';
                 document.getElementById('species').value = '';
                 document.getElementById('coords').value = '';
-                selectedCoords = null;
-                editingOriginalTreeId = null;
-                setEditModeUI(false);
-
                 setNextAutoTreeNumber(payload.tree_id);
+                closeInputPopup();
             }
 
             window.saveToOfflineStack = function() {
@@ -2684,55 +2230,32 @@
                 }
 
                 const payload = {
-                    master_id: masterId,
-                    tree_id: treeId,
+                    master_id: masterId, tree_id: treeId,
                     quantity: quantity ? parseInt(quantity, 10) : 1,
-                    species: species,
-                    lat: selectedCoords.lat,
-                    lng: selectedCoords.lng
+                    species: species, lat: selectedCoords.lat, lng: selectedCoords.lng
                 };
 
                 const prevEditId = editingOriginalTreeId;
                 const newId = String(payload.tree_id).trim();
-                const isUpdate = Boolean(prevEditId) || offlineStack.some(
-                    item => String(item.tree_id).trim() === newId
-                );
+                const isUpdate = Boolean(prevEditId) || offlineStack.some(item => String(item.tree_id).trim() === newId);
                 const isNumberChanged = Boolean(prevEditId && prevEditId !== newId);
 
-                const stackItem = {
-                    ...payload,
-                    saved_at: new Date().toISOString()
-                };
+                applyEditedTreeIdWithDistanceCascade({ ...payload, saved_at: new Date().toISOString() }, prevEditId, isNumberChanged);
 
-                applyEditedTreeIdWithDistanceCascade(stackItem, prevEditId, isNumberChanged);
-
-                alert(
-                    isNumberChanged
-                        ? `No.${payload.tree_id} 기준으로 앞·뒤 번호들이 거리순으로 재조정되었습니다! (총 ${offlineStack.length}건)`
-                        : (isUpdate
-                            ? `No.${payload.tree_id} 스택 데이터가 저장되었습니다! (총 ${offlineStack.length}건)`
-                            : `오프라인 스택에 저장되었습니다! (현재 ${offlineStack.length}건)`)
-                );
+                alert(isNumberChanged
+                    ? `No.${payload.tree_id} 기준으로 앞·뒤 번호들이 거리순으로 재조정되었습니다! (총 ${offlineStack.length}건)`
+                    : (isUpdate ? `No.${payload.tree_id} 스택 데이터가 저장되었습니다! (총 ${offlineStack.length}건)` : `오프라인 스택에 저장되었습니다! (현재 ${offlineStack.length}건)`));
                 finalizeAfterSubmit(payload);
             };
 
             function fitNumberFontSize(circleEl, numText) {
                 const len = String(numText || '').length;
-                if (len <= 1) {
-                    circleEl.style.fontSize = '8pt';
-                } else if (len === 2) {
-                    circleEl.style.fontSize = '6.5pt';
-                } else {
-                    circleEl.style.fontSize = '5.5pt';
-                }
+                circleEl.style.fontSize = len <= 1 ? '8pt' : (len === 2 ? '6.5pt' : '5.5pt');
             }
 
             function createCircleNumberMarker(payload) {
                 const existingStackBadge = stackBadgeMap.get(String(payload.tree_id));
-                if (existingStackBadge) {
-                    existingStackBadge.setMap(null);
-                    stackBadgeMap.delete(String(payload.tree_id));
-                }
+                if (existingStackBadge) { existingStackBadge.setMap(null); stackBadgeMap.delete(String(payload.tree_id)); }
 
                 const position = new kakao.maps.LatLng(payload.lat, payload.lng);
                 const qtyVal = parseInt(payload.quantity, 10) || 1;
@@ -2754,40 +2277,27 @@
                 wrap.appendChild(qtyLabel);
 
                 const customOverlay = new kakao.maps.CustomOverlay({
-                    position: position,
-                    content: wrap,
-                    xAnchor: 0,
-                    yAnchor: 0.5,
-                    zIndex: 3
+                    position: position, content: wrap, xAnchor: 0, yAnchor: 0.5, zIndex: 3
                 });
                 customOverlay.setMap(map);
                 stackBadgeMap.set(String(payload.tree_id), customOverlay);
 
                 createdLocationRecords.set(String(payload.tree_id), {
-                    tree_id: payload.tree_id,
-                    species: payload.species || "",
-                    quantity: qtyVal,
-                    lat: payload.lat,
-                    lng: payload.lng
+                    tree_id: payload.tree_id, species: payload.species || "",
+                    quantity: qtyVal, lat: payload.lat, lng: payload.lng
                 });
                 refreshCreatedWorkQuantityPanel();
 
                 function handleOverlayClick(e) {
-                    if (e) {
-                        if (e.stopPropagation) e.stopPropagation();
-                        if (e.preventDefault) e.preventDefault();
-                    }
-
-                    const latestFromStack = offlineStack.find(
-                        st => String(st.tree_id).trim() === String(payload.tree_id).trim()
-                    ) || payload;
+                    if (e) { e.stopPropagation(); e.preventDefault(); }
+                    const latestFromStack = offlineStack.find(st => String(st.tree_id).trim() === String(payload.tree_id).trim()) || payload;
                     loadItemIntoFormForEdit(latestFromStack);
                 }
 
                 wrap.addEventListener('click', handleOverlayClick);
                 wrap.addEventListener('touchend', handleOverlayClick);
-                wrap.addEventListener('mousedown', function(e) { e.stopPropagation(); });
-                wrap.addEventListener('touchstart', function(e) { e.stopPropagation(); });
+                wrap.addEventListener('mousedown', e => e.stopPropagation());
+                wrap.addEventListener('touchstart', e => e.stopPropagation());
             }
         });
     </script>
