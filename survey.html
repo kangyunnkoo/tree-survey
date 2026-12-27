@@ -4,6 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>수목 위치 조사·출력 통합 웹앱</title>
+    <style id="print-page-style">
+        @page {
+            size: A4 portrait;
+            margin: 6mm;
+        }
+    </style>
     <style>
         html, body {
             margin: 0; padding: 0; width: 100%; height: 100%;
@@ -143,14 +149,27 @@
         .btn-row-edit { background: #e7f5ff; color: #1864ab; border: 1px solid #a5d8ff; border-radius: 4px; padding: 2px 6px; font-size: 10px; font-weight: bold; cursor: pointer; }
         .btn-row-del { background: #fff5f5; color: #c92a2a; border: 1px solid #ffc9c9; border-radius: 4px; padding: 2px 6px; font-size: 10px; font-weight: bold; cursor: pointer; }
 
-        /* 출력 모드 인쇄 버튼 */
-        #print-fab {
+        /* 출력 모드 설정 바 + 인쇄 버튼 */
+        #print-toolbar {
             display: none; position: absolute; top: 58px; right: 12px; z-index: 24;
-            border: none; border-radius: 8px; padding: 8px 12px;
-            background: #2b8a3e; color: #fff; font-size: 12px; font-weight: 800;
-            cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+            align-items: center; gap: 6px; padding: 6px 8px;
+            background: rgba(255, 255, 255, 0.97);
+            border: 1px solid #ced4da; border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+            user-select: none;
         }
-        #print-fab.visible { display: inline-flex; }
+        #print-toolbar.visible { display: inline-flex; }
+        .print-select {
+            height: 32px; border: 1px solid #adb5bd; border-radius: 6px;
+            background: #f8f9fa; color: #212529; font-size: 12px; font-weight: 700;
+            padding: 0 6px; cursor: pointer;
+        }
+        #print-fab {
+            border: none; border-radius: 7px; padding: 0 12px; height: 32px;
+            background: #2b8a3e; color: #fff; font-size: 12px; font-weight: 800;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+            white-space: nowrap;
+        }
 
         /* 인쇄 헤더 */
         #print-header {
@@ -160,7 +179,7 @@
             justify-content: space-between; align-items: center;
         }
 
-        /* 좌측 하단: 상태별 집계표 (가독성 개선 + 밑줄 제거) */
+        /* 좌측 하단: 상태별 집계표 */
         #work-qty-panel {
             position: absolute; bottom: 12px; left: 12px; z-index: 20;
             min-width: 230px; max-width: 300px;
@@ -207,12 +226,15 @@
         }
         .summary-hint { font-size: 10px; color: #6c757d; text-align: right; padding-top: 2px; }
 
-        /* 원번호 마커 */
+        /* 원번호 마커 (가독성 강화) */
         .number-badge-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; white-space: nowrap; transform-origin: center center; }
         .number-badge {
             display: flex; align-items: center; justify-content: center;
-            color: #fff; font-weight: 800; border-radius: 50%;
-            border: 1.5px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+            color: #fff; font-weight: 900; border-radius: 50%;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 0 1.5px rgba(17, 24, 39, 0.75), 0 2px 6px rgba(0, 0, 0, 0.45);
+            text-shadow: 0 0 2px rgba(0, 0, 0, 0.9), 0 1px 2px rgba(0, 0, 0, 0.95);
+            letter-spacing: -0.04em;
             line-height: 1; box-sizing: border-box;
             -webkit-print-color-adjust: exact; print-color-adjust: exact;
         }
@@ -277,7 +299,7 @@
 
         @media print {
             * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-            #mode-bar, #top-controls, #settings-popover, #stack-drawer, #print-fab, #active-filter-banner, #repick-banner, #work-qty-panel, .summary-hint { display: none !important; }
+            #mode-bar, #top-controls, #settings-popover, #stack-drawer, #print-toolbar, #active-filter-banner, #repick-banner, #work-qty-panel, .summary-hint { display: none !important; }
             #print-header { display: flex !important; }
             .number-badge { border-color: #ffffff !important; color: #ffffff !important; }
             .status-dot { border: 1px solid rgba(0, 0, 0, 0.25); }
@@ -314,7 +336,17 @@
             <button id="stack-btn" type="button" onclick="toggleStackDrawer()">스택 <span id="stack-count">0</span></button>
         </div>
 
-        <button id="print-fab" type="button" onclick="window.print()">🖨️ 인쇄 / PDF</button>
+        <div id="print-toolbar">
+            <select id="print-paper-select" class="print-select" onchange="updatePrintPageRule()" title="용지 크기">
+                <option value="A4" selected>A4</option>
+                <option value="A3">A3</option>
+            </select>
+            <select id="print-orientation-select" class="print-select" onchange="updatePrintPageRule()" title="인쇄 방향">
+                <option value="portrait" selected>세로</option>
+                <option value="landscape">가로</option>
+            </select>
+            <button id="print-fab" type="button" onclick="triggerPrintWithCurrentCenter()">🖨️ 인쇄 / PDF</button>
+        </div>
 
         <div id="settings-popover">
             <button id="zoom-toggle-btn" class="settings-btn" type="button" onclick="toggleZoomMode()">
@@ -323,10 +355,10 @@
             <div class="settings-row">
                 <span>원번호 크기</span>
                 <select id="marker-size-select" class="settings-select" onchange="changeMarkerSize()">
-                    <option value="16">작게 (16)</option>
-                    <option value="20" selected>보통 (20)</option>
-                    <option value="26">크게 (26)</option>
-                    <option value="32">아주 크게 (32)</option>
+                    <option value="16">16</option>
+                    <option value="18" selected>18</option>
+                    <option value="20">20</option>
+                    <option value="22">22</option>
                 </select>
             </div>
             <button id="rotate-btn" class="settings-btn" type="button" onclick="rotateMap()">
@@ -417,7 +449,7 @@
             let lastTreeNumber = 0;
             let currentMode = "survey";
             let activeStatusFilter = "ALL";
-            let markerSize = 20;
+            let markerSize = 18;
             let currentAngle = 0;
             let isZoomed = false;
             let isSettingsOpen = false;
@@ -432,6 +464,7 @@
             let selectedCoords = null;
             let editingOriginalTreeId = null;
             let printPopupOverlay = null;
+            let capturedPrintCenter = null;
             const renderedOverlays = new Map();
             let isDragging = false, startX = 0, startY = 0;
 
@@ -472,10 +505,44 @@
                 }
             }
 
+            window.updatePrintPageRule = function() {
+                const paper = document.getElementById("print-paper-select")?.value || "A4";
+                const orientation = document.getElementById("print-orientation-select")?.value || "portrait";
+                const styleTag = document.getElementById("print-page-style");
+                if (styleTag) {
+                    styleTag.textContent = `@page { size: ${paper} ${orientation}; margin: 6mm; }`;
+                }
+            };
+
+            function syncCenterForPrint() {
+                capturedPrintCenter = map.getCenter();
+                updatePrintPageRule();
+                map.relayout();
+                if (capturedPrintCenter) {
+                    map.setCenter(capturedPrintCenter);
+                }
+            }
+
+            window.triggerPrintWithCurrentCenter = function() {
+                syncCenterForPrint();
+                setTimeout(() => {
+                    window.print();
+                }, 120);
+            };
+
+            window.addEventListener("beforeprint", syncCenterForPrint);
+            window.addEventListener("afterprint", function() {
+                map.relayout();
+                if (capturedPrintCenter) {
+                    map.setCenter(capturedPrintCenter);
+                }
+            });
+
             window.setAppMode = function(mode) {
                 currentMode = mode;
                 document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
-                document.getElementById("print-fab").classList.toggle("visible", mode === "print");
+                document.getElementById("print-toolbar").classList.toggle("visible", mode === "print");
+                if (mode === "print") updatePrintPageRule();
 
                 stopInProgressSurveyActions();
                 toggleSettingsPopover(false);
@@ -565,7 +632,8 @@
                     circle.style.backgroundColor = bgColor;
                     circle.style.setProperty("background-color", bgColor, "important");
                     const len = String(item.tree_id || "").length;
-                    circle.style.fontSize = `${markerSize * (len <= 1 ? 0.5 : len === 2 ? 0.42 : 0.34)}px`;
+                    const ratio = len <= 1 ? 0.56 : len === 2 ? 0.48 : 0.39;
+                    circle.style.fontSize = `${Math.max(8, Math.round(markerSize * ratio))}px`;
                     circle.innerText = item.tree_id;
 
                     wrap.appendChild(circle);
@@ -848,7 +916,8 @@
                 setTimeout(() => { map.relayout(); map.setCenter(c); }, 250);
             };
             window.changeMarkerSize = function() {
-                markerSize = parseInt(document.getElementById("marker-size-select").value, 10) || 20;
+                const parsed = parseInt(document.getElementById("marker-size-select").value, 10);
+                markerSize = [16, 18, 20, 22].includes(parsed) ? parsed : 18;
                 closePrintPopup();
                 renderMarkers(false);
             };
@@ -949,6 +1018,7 @@
                 if (!Array.isArray(offlineStack)) offlineStack = [];
             } catch (e) { offlineStack = []; }
 
+            updatePrintPageRule();
             learnOptions();
             refreshAllUI(false);
             document.getElementById("treeId").value = String(getNextNumber());
