@@ -277,7 +277,7 @@
 
         @media print {
             * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-            #mode-bar, #top-controls, #settings-popover, #stack-drawer, #print-fab, #active-filter-banner, #repick-banner, .summary-hint { display: none !important; }
+            #mode-bar, #top-controls, #settings-popover, #stack-drawer, #print-fab, #active-filter-banner, #repick-banner, #work-qty-panel, .summary-hint { display: none !important; }
             #print-header { display: flex !important; }
             .number-badge { border-color: #ffffff !important; color: #ffffff !important; }
             .status-dot { border: 1px solid rgba(0, 0, 0, 0.25); }
@@ -435,7 +435,6 @@
             const renderedOverlays = new Map();
             let isDragging = false, startX = 0, startY = 0;
 
-            // 예: "1주/수간부후" -> "수간부후"
             function normStatus(s) {
                 const raw = String(s || "").trim();
                 if (!raw) return UNSPECIFIED;
@@ -593,7 +592,6 @@
                 }
             }
 
-            // 출력 모드: 원번호 바로 위쪽에 말풍선 팝업 표시
             function openAboveMarkerPopup(item, pos) {
                 if (printPopupOverlay && printPopupOverlay.__treeId === String(item.tree_id)) {
                     closePrintPopup();
@@ -623,7 +621,6 @@
                 printPopupOverlay.setMap(map);
             }
 
-            // 입력폼 제어 및 위치수정
             function loadItemForEdit(item) {
                 toggleSettingsPopover(false);
                 toggleStackDrawer(false);
@@ -706,7 +703,6 @@
                 learnOptions(); saveStack(false); cancelEditForm();
             };
 
-            // CSV 파싱 및 빈 스택 시드
             function parseCSVRows(text) {
                 const clean = String(text || "").replace(/^\uFEFF/, "").trim();
                 if (!clean) return [];
@@ -830,7 +826,6 @@
                 return max >= 1 ? max + 1 : 1;
             }
 
-            // 설정/스택/회전/확대/현위치
             window.toggleSettingsPopover = function(force) {
                 isSettingsOpen = typeof force === "boolean" ? force : !isSettingsOpen;
                 document.getElementById("settings-btn").classList.toggle("open", isSettingsOpen);
