@@ -160,42 +160,62 @@
             justify-content: space-between; align-items: center;
         }
 
-        /* 좌측 하단: 상태별 집계표 */
+        /* 좌측 하단: 상태별 집계표 (가독성 개선 + 밑줄 제거) */
         #work-qty-panel {
             position: absolute; bottom: 12px; left: 12px; z-index: 20;
-            min-width: 215px; max-width: 280px;
-            background: rgba(255, 255, 255, 0.97); border: 1px solid #ced4da;
-            border-left: 4px solid #2b8a3e; border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16); overflow: hidden; user-select: none;
+            min-width: 230px; max-width: 300px;
+            background: rgba(255, 255, 255, 0.98); border: 1px solid #ced4da;
+            border-left: 4px solid #2b8a3e; border-radius: 10px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16); overflow: hidden; user-select: none;
         }
         #work-qty-header {
             display: flex; justify-content: space-between; align-items: center;
-            padding: 6px 10px; background: #f8f9fa; border-bottom: 1px solid #e9ecef;
-            font-size: 11px; font-weight: 800; cursor: pointer;
+            padding: 8px 12px; background: #f8f9fa; border-bottom: 1px solid #e9ecef;
+            font-size: 12px; font-weight: 800; color: #212529; cursor: pointer;
         }
-        #work-qty-body { padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; max-height: 220px; overflow-y: auto; }
+        #work-qty-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
         #work-qty-panel.collapsed #work-qty-body { display: none; }
-        .status-summary-table { width: 100%; border-collapse: collapse; font-size: 11px; }
-        .status-summary-table th { text-align: left; color: #868e96; padding: 2px 4px 4px; border-bottom: 1px solid #e9ecef; }
-        .status-summary-table th.num-col, .status-summary-table td.num-col { text-align: right; white-space: nowrap; }
-        .status-row { cursor: pointer; }
-        .status-row:hover { background: #f1f3f5; }
-        .status-row.selected { background: #e7f5ff; font-weight: 800; }
-        .status-row td { padding: 4px; border-bottom: 1px dashed #e9ecef; }
-        .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
-        .clickable-qty {
-            display: inline-block; min-width: 28px; padding: 1px 6px; border-radius: 999px;
-            background: #f1f3f5; color: #1864ab; font-weight: 800; text-align: center;
-            text-decoration: underline; text-underline-offset: 2px;
+        .status-summary-table { width: 100%; border-collapse: separate; border-spacing: 0 3px; font-size: 12px; }
+        .status-summary-table th {
+            text-align: left; color: #6c757d; font-size: 11px; font-weight: 700;
+            padding: 2px 6px 5px; border-bottom: 1.5px solid #dee2e6;
         }
-        .status-row.selected .clickable-qty { background: #0d47a1; color: #fff; text-decoration: none; }
-        .summary-total-row { background: #f8f9fa; font-weight: 800; border-top: 1px solid #dee2e6; }
-        .summary-hint { font-size: 10px; color: #868e96; text-align: right; }
+        .status-summary-table th.num-col, .status-summary-table td.num-col { text-align: right; white-space: nowrap; }
+        .status-row { cursor: pointer; transition: background-color 0.15s ease; }
+        .status-row td {
+            padding: 6px 6px; background: #f8f9fa; color: #212529;
+            border-top: 1px solid #edf2f7; border-bottom: 1px solid #edf2f7;
+        }
+        .status-row td:first-child { border-left: 1px solid #edf2f7; border-radius: 6px 0 0 6px; font-weight: 600; }
+        .status-row td:last-child { border-right: 1px solid #edf2f7; border-radius: 0 6px 6px 0; }
+        .status-row:hover td { background: #e9ecef; }
+        .status-row.selected td { background: #e7f5ff; border-color: #a5d8ff; font-weight: 800; color: #0d47a1; }
+        .status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: middle; flex-shrink: 0; }
+        .clickable-qty {
+            display: inline-block; min-width: 30px; padding: 2px 7px; border-radius: 999px;
+            background: #ffffff; color: #1864ab; border: 1px solid #dee2e6;
+            font-size: 11px; font-weight: 800; text-align: center; text-decoration: none;
+        }
+        .status-row.selected .clickable-qty {
+            background: #0d47a1; color: #ffffff; border-color: #0d47a1; text-decoration: none;
+        }
+        .summary-total-row td {
+            background: #eef3f8; border-color: #ced4da; font-weight: 800; color: #212529;
+        }
+        .summary-total-row .clickable-qty {
+            background: #212529; color: #ffffff; border-color: #212529; text-decoration: none;
+        }
+        .summary-hint { font-size: 10px; color: #6c757d; text-align: right; padding-top: 2px; }
 
         /* 원번호 마커 */
-        .number-badge-wrap { position: relative; display: inline-flex; align-items: center; cursor: pointer; user-select: none; white-space: nowrap; transform-origin: center center; }
-        .number-badge { display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.45); line-height: 1; box-sizing: border-box; }
-        .tree-qty-label { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 2px; font-size: 9px; font-weight: 800; color: #0d47a1; text-shadow: 0 0 2px #fff, 0 0 2px #fff; pointer-events: none; }
+        .number-badge-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; white-space: nowrap; transform-origin: center center; }
+        .number-badge {
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-weight: 800; border-radius: 50%;
+            border: 1.5px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+            line-height: 1; box-sizing: border-box;
+            -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
 
         /* 출력 모드 말풍선 팝업 (원번호 위쪽 고정) */
         .print-callout-popup {
@@ -256,8 +276,12 @@
         .btn-cancel-edit { width: 72px; height: 40px; font-size: 13px; background: #6c757d; color: #fff; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; }
 
         @media print {
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
             #mode-bar, #top-controls, #settings-popover, #stack-drawer, #print-fab, #active-filter-banner, #repick-banner, .summary-hint { display: none !important; }
             #print-header { display: flex !important; }
+            .number-badge { border-color: #ffffff !important; color: #ffffff !important; }
+            .status-dot { border: 1px solid rgba(0, 0, 0, 0.25); }
+            .clickable-qty { text-decoration: none !important; }
         }
     </style>
     <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6&autoload=false"></script>
@@ -535,19 +559,17 @@
                     wrap.className = "number-badge-wrap";
                     wrap.style.transform = `rotate(${-currentAngle}deg) scale(${isZoomed ? 0.5 : 1})`;
 
+                    const bgColor = statusColor(item.status);
                     const circle = document.createElement("div");
                     circle.className = "number-badge";
                     circle.style.width = circle.style.height = `${markerSize}px`;
-                    circle.style.backgroundColor = statusColor(item.status);
+                    circle.style.backgroundColor = bgColor;
+                    circle.style.setProperty("background-color", bgColor, "important");
                     const len = String(item.tree_id || "").length;
                     circle.style.fontSize = `${markerSize * (len <= 1 ? 0.5 : len === 2 ? 0.42 : 0.34)}px`;
                     circle.innerText = item.tree_id;
 
-                    const qty = document.createElement("span");
-                    qty.className = "tree-qty-label";
-                    qty.innerText = `(${parseInt(item.quantity, 10) || 1})`;
-
-                    wrap.appendChild(circle); wrap.appendChild(qty);
+                    wrap.appendChild(circle);
                     const overlay = new kakao.maps.CustomOverlay({ position: pos, content: wrap, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3 });
                     overlay.setMap(map);
                     renderedOverlays.set(String(item.tree_id), overlay);
