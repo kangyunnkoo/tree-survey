@@ -3,613 +3,217 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>수목 위치 조사·검수·출력 통합 웹앱</title>
+    <title>수목 위치 조사·출력 통합 웹앱</title>
     <style>
         html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
+            margin: 0; padding: 0; width: 100%; height: 100%;
             overflow: hidden;
             font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
-            background-color: #ffffff;
-            color: #212529;
+            background-color: #ffffff; color: #212529;
         }
-
-        #map-wrapper {
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            position: relative;
-        }
-
+        #map-wrapper { width: 100%; height: 100%; position: relative; overflow: hidden; }
         #map {
-            width: 100%;
-            height: 100%;
+            width: 100%; height: 100%;
             transform: scale(var(--map-scale, 1)) rotate(var(--map-rotate, 0deg));
             transform-origin: center center;
             transition: transform 0.25s ease;
         }
 
-        /* 상단 좌측: 모드 전환 스위치 */
+        /* 상단 좌측: 2모드 전환 */
         #mode-bar {
-            position: absolute;
-            top: 12px;
-            left: 12px;
-            z-index: 25;
-            display: flex;
+            position: absolute; top: 12px; left: 12px; z-index: 25;
+            display: flex; gap: 2px; padding: 3px;
             background: rgba(255, 255, 255, 0.96);
-            border: 1px solid #ced4da;
-            border-radius: 999px;
-            padding: 3px;
+            border: 1px solid #ced4da; border-radius: 999px;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
-            gap: 2px;
             user-select: none;
         }
         .mode-btn {
-            border: none;
-            background: transparent;
-            color: #495057;
-            font-size: 12px;
-            font-weight: 800;
-            padding: 7px 13px;
-            border-radius: 999px;
-            cursor: pointer;
-            transition: background-color 0.15s, color 0.15s;
+            border: none; background: transparent; color: #495057;
+            font-size: 12px; font-weight: 800; padding: 7px 14px;
+            border-radius: 999px; cursor: pointer;
         }
-        .mode-btn.active {
-            background: #2b8a3e;
-            color: #ffffff;
-        }
-        .mode-btn[data-mode="review"].active {
-            background: #0d47a1;
-        }
-        .mode-btn[data-mode="print"].active {
-            background: #495057;
-        }
+        .mode-btn[data-mode="survey"].active { background: #2b8a3e; color: #fff; }
+        .mode-btn[data-mode="print"].active { background: #0d47a1; color: #fff; }
 
-        /* 현재 적용 중인 필터 배지 (상단 중앙) */
+        /* 필터 배지 */
         #active-filter-banner {
-            display: none;
-            position: absolute;
-            top: 56px;
-            left: 12px;
-            z-index: 24;
-            background: #fff4e6;
-            color: #d9480f;
-            border: 1px solid #ffd8a8;
-            border-radius: 999px;
-            padding: 4px 10px;
-            font-size: 11px;
-            font-weight: 800;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.12);
-            align-items: center;
-            gap: 6px;
+            display: none; position: absolute; top: 56px; left: 12px; z-index: 24;
+            background: #fff4e6; color: #d9480f; border: 1px solid #ffd8a8;
+            border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 800;
+            align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
         }
-        #active-filter-banner.visible {
-            display: inline-flex;
-        }
+        #active-filter-banner.visible { display: inline-flex; }
         #clear-filter-chip {
-            border: none;
-            background: #d9480f;
-            color: #ffffff;
-            border-radius: 50%;
-            width: 16px;
-            height: 16px;
-            font-size: 10px;
-            line-height: 1;
-            cursor: pointer;
-            padding: 0;
+            border: none; background: #d9480f; color: #fff; border-radius: 50%;
+            width: 16px; height: 16px; font-size: 10px; cursor: pointer; padding: 0;
         }
 
-        /* 우측 상단: 설정 + 나침반 아이콘 */
+        /* 우측 상단 아이콘 */
         #top-controls {
-            position: absolute;
-            top: 12px;
-            right: 12px;
-            z-index: 25;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            user-select: none;
+            position: absolute; top: 12px; right: 12px; z-index: 25;
+            display: flex; align-items: center; gap: 8px; user-select: none;
         }
         .icon-action-btn {
-            width: 42px;
-            height: 42px;
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.97);
-            border: 1px solid #ced4da;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-            font-size: 18px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            padding: 0;
+            width: 42px; height: 42px; border-radius: 50%;
+            background: rgba(255, 255, 255, 0.97); border: 1px solid #ced4da;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); font-size: 18px;
+            display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
         }
-        #settings-btn.open {
-            background: #212529;
-            color: #ffffff;
-            border-color: #212529;
-        }
-        #compass-btn {
-            color: #1c7ed6;
-            border: 2px solid #1c7ed6;
-        }
-        #compass-btn.active {
-            background: #1c7ed6;
-            color: #ffffff;
-        }
+        #settings-btn.open { background: #212529; color: #fff; border-color: #212529; }
+        #compass-btn { color: #1c7ed6; border: 2px solid #1c7ed6; }
+        #compass-btn.active { background: #1c7ed6; color: #fff; }
 
-        /* 설정 메뉴판 팝오버 */
+        /* 설정 메뉴 */
         #menu-popover {
-            display: none;
-            position: absolute;
-            top: 62px;
-            right: 12px;
-            z-index: 28;
-            width: 236px;
-            background: rgba(255, 255, 255, 0.98);
-            border: 1px solid #ced4da;
-            border-radius: 10px;
-            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
-            padding: 8px;
-            box-sizing: border-box;
-            flex-direction: column;
-            gap: 6px;
-            user-select: none;
+            display: none; position: absolute; top: 62px; right: 12px; z-index: 28;
+            width: 236px; background: rgba(255, 255, 255, 0.98);
+            border: 1px solid #ced4da; border-radius: 10px;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22); padding: 8px;
+            box-sizing: border-box; flex-direction: column; gap: 6px;
         }
-        #menu-popover.open {
-            display: flex;
-        }
+        #menu-popover.open { display: flex; }
         .menu-status-line {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 12px;
-            font-weight: 700;
-            color: #495057;
-            padding: 2px 4px 6px;
-            border-bottom: 1px solid #e9ecef;
+            display: flex; justify-content: space-between; font-size: 12px; font-weight: 700;
+            color: #495057; padding: 2px 4px 6px; border-bottom: 1px solid #e9ecef;
         }
-        .menu-item-btn, .menu-select {
-            width: 100%;
-            height: 34px;
-            border: 1px solid #dee2e6;
-            border-radius: 6px;
-            background: #f8f9fa;
-            color: #212529;
-            font-size: 12px;
-            font-weight: 700;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 10px;
-            box-sizing: border-box;
+        .menu-item-btn {
+            width: 100%; height: 34px; border: 1px solid #dee2e6; border-radius: 6px;
+            background: #f8f9fa; color: #212529; font-size: 12px; font-weight: 700;
+            cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+            padding: 0 10px; box-sizing: border-box;
         }
-        .menu-item-btn.active {
-            background: #0d47a1;
-            color: #ffffff;
-            border-color: #0d47a1;
-        }
+        .menu-item-btn.active { background: #0d47a1; color: #fff; border-color: #0d47a1; }
         .menu-item-btn.list-btn { background: #fff4e6; color: #d9480f; border-color: #ffd8a8; }
         .menu-item-btn.csv-btn { background: #e7f5ff; color: #1864ab; border-color: #a5d8ff; }
         .menu-item-btn.danger-btn { background: #fff5f5; color: #c92a2a; border-color: #ffc9c9; }
 
-        /* 출력 모드 전용 우측 제어 바 */
+        /* 출력 모드 제어 */
         #print-controls {
-            display: none;
-            position: absolute;
-            top: 62px;
-            right: 12px;
-            z-index: 24;
-            width: 170px;
-            background: rgba(255, 255, 255, 0.96);
-            border: 1px solid #ced4da;
-            border-radius: 10px;
-            box-shadow: 0 4px 14px rgba(0,0,0,0.16);
-            padding: 8px;
-            flex-direction: column;
-            gap: 6px;
-            box-sizing: border-box;
+            display: none; position: absolute; top: 62px; right: 12px; z-index: 24;
+            width: 174px; background: rgba(255, 255, 255, 0.96);
+            border: 1px solid #ced4da; border-radius: 10px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.16); padding: 8px;
+            flex-direction: column; gap: 6px; box-sizing: border-box;
         }
-        #print-controls.visible {
-            display: flex;
-        }
+        #print-controls.visible { display: flex; }
         .print-ctrl-btn, .print-ctrl-select {
-            width: 100%;
-            height: 34px;
-            border-radius: 6px;
-            border: 1px solid #ced4da;
-            background: #ffffff;
-            font-size: 12px;
-            font-weight: 700;
-            cursor: pointer;
-            padding: 0 8px;
-            box-sizing: border-box;
+            width: 100%; height: 34px; border-radius: 6px; border: 1px solid #ced4da;
+            background: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+            padding: 0 8px; box-sizing: border-box;
         }
-        .print-ctrl-btn.primary {
-            background: #2b8a3e;
-            color: #ffffff;
-            border-color: #2b8a3e;
-        }
-        .print-ctrl-btn.active {
-            background: #0d47a1;
-            color: #ffffff;
-            border-color: #0d47a1;
-        }
+        .print-ctrl-btn.primary { background: #2b8a3e; color: #fff; border-color: #2b8a3e; }
+        .print-ctrl-btn.active { background: #0d47a1; color: #fff; border-color: #0d47a1; }
 
-        /* 인쇄용 상단 제목 헤더 */
+        /* 인쇄 헤더 */
         #print-header {
-            display: none;
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            z-index: 30;
-            background: rgba(255, 255, 255, 0.95);
-            border-bottom: 2px solid #212529;
-            padding: 8px 14px;
-            font-size: 14px;
-            font-weight: 800;
-            justify-content: space-between;
-            align-items: center;
+            display: none; position: absolute; top: 0; left: 0; right: 0; z-index: 30;
+            background: rgba(255, 255, 255, 0.95); border-bottom: 2px solid #212529;
+            padding: 8px 14px; font-size: 14px; font-weight: 800;
+            justify-content: space-between; align-items: center;
         }
 
-        /* 좌측 하단: 상태별 집계 및 필터 패널 */
+        /* 좌측 하단: 상태별 집계표 */
         #work-qty-panel {
-            position: absolute;
-            bottom: 12px;
-            left: 12px;
-            z-index: 20;
-            min-width: 215px;
-            max-width: 280px;
-            background: rgba(255, 255, 255, 0.97);
-            border: 1px solid #ced4da;
-            border-left: 4px solid #2b8a3e;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
-            overflow: hidden;
-            user-select: none;
+            position: absolute; bottom: 12px; left: 12px; z-index: 20;
+            min-width: 215px; max-width: 280px;
+            background: rgba(255, 255, 255, 0.97); border: 1px solid #ced4da;
+            border-left: 4px solid #2b8a3e; border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16); overflow: hidden; user-select: none;
         }
         #work-qty-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            padding: 6px 10px;
-            background: #f8f9fa;
-            border-bottom: 1px solid #e9ecef;
-            font-size: 11px;
-            font-weight: 800;
-            color: #343a40;
-            cursor: pointer;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 6px 10px; background: #f8f9fa; border-bottom: 1px solid #e9ecef;
+            font-size: 11px; font-weight: 800; cursor: pointer;
         }
-        #work-qty-body {
-            padding: 6px 8px;
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-            max-height: 220px;
-            overflow-y: auto;
-        }
-        #work-qty-panel.collapsed #work-qty-body {
-            display: none;
-        }
-        .status-summary-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 11px;
-        }
-        .status-summary-table th {
-            text-align: left;
-            font-weight: 700;
-            color: #868e96;
-            padding: 2px 4px 4px;
-            border-bottom: 1px solid #e9ecef;
-        }
-        .status-summary-table th.num-col,
-        .status-summary-table td.num-col {
-            text-align: right;
-            white-space: nowrap;
-        }
-        .status-row {
-            cursor: pointer;
-            transition: background-color 0.12s;
-        }
-        .status-row:hover {
-            background-color: #f1f3f5;
-        }
-        .status-row.selected {
-            background-color: #e7f5ff;
-            font-weight: 800;
-        }
-        .status-row td {
-            padding: 4px 4px;
-            border-bottom: 1px dashed #e9ecef;
-        }
-        .status-row:last-child td {
-            border-bottom: none;
-        }
-        .status-dot {
-            display: inline-block;
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            margin-right: 5px;
-            vertical-align: middle;
-        }
+        #work-qty-body { padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; max-height: 220px; overflow-y: auto; }
+        #work-qty-panel.collapsed #work-qty-body { display: none; }
+        .status-summary-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        .status-summary-table th { text-align: left; color: #868e96; padding: 2px 4px 4px; border-bottom: 1px solid #e9ecef; }
+        .status-summary-table th.num-col, .status-summary-table td.num-col { text-align: right; white-space: nowrap; }
+        .status-row { cursor: pointer; }
+        .status-row:hover { background: #f1f3f5; }
+        .status-row.selected { background: #e7f5ff; font-weight: 800; }
+        .status-row td { padding: 4px; border-bottom: 1px dashed #e9ecef; }
+        .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
         .clickable-qty {
-            display: inline-block;
-            min-width: 28px;
-            padding: 1px 6px;
-            border-radius: 999px;
-            background: #f1f3f5;
-            color: #1864ab;
-            font-weight: 800;
-            text-align: center;
-            text-decoration: underline;
-            text-underline-offset: 2px;
+            display: inline-block; min-width: 28px; padding: 1px 6px; border-radius: 999px;
+            background: #f1f3f5; color: #1864ab; font-weight: 800; text-align: center;
+            text-decoration: underline; text-underline-offset: 2px;
         }
-        .status-row.selected .clickable-qty {
-            background: #0d47a1;
-            color: #ffffff;
-            text-decoration: none;
-        }
-        .summary-total-row {
-            background: #f8f9fa;
-            font-weight: 800;
-            border-top: 1px solid #dee2e6;
-        }
-        .summary-hint {
-            font-size: 10px;
-            color: #868e96;
-            text-align: right;
-        }
+        .status-row.selected .clickable-qty { background: #0d47a1; color: #fff; text-decoration: none; }
+        .summary-total-row { background: #f8f9fa; font-weight: 800; border-top: 1px solid #dee2e6; }
+        .summary-hint { font-size: 10px; color: #868e96; text-align: right; }
 
-        /* 오프라인 스택 목록 팝오버 */
+        /* 스택 목록 팝오버 */
         #offline-stack-drawer {
-            display: none;
-            position: absolute;
-            top: 62px;
-            right: 256px;
-            z-index: 28;
-            width: 310px;
-            max-width: calc(100vw - 24px);
-            max-height: 290px;
-            background: #ffffff;
-            border: 1px solid #adb5bd;
-            border-radius: 8px;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
-            padding: 8px;
-            box-sizing: border-box;
-            overflow-y: auto;
+            display: none; position: absolute; top: 62px; right: 256px; z-index: 28;
+            width: 310px; max-width: calc(100vw - 24px); max-height: 290px;
+            background: #fff; border: 1px solid #adb5bd; border-radius: 8px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); padding: 8px; box-sizing: border-box; overflow-y: auto;
         }
-        @media (max-width: 640px) {
-            #offline-stack-drawer {
-                top: auto;
-                bottom: 84px;
-                right: 12px;
-            }
-        }
-        .stack-drawer-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 12px;
-            font-weight: 800;
-            padding-bottom: 6px;
-            margin-bottom: 6px;
-            border-bottom: 1px solid #e9ecef;
-        }
-        .stack-item-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 6px;
-            background: #f8f9fa;
-            border: 1px solid #e9ecef;
-            border-radius: 5px;
-            margin-bottom: 5px;
-            font-size: 11px;
-        }
-        .stack-row-no {
-            font-weight: 800;
-            color: #d9480f;
-            margin-right: 4px;
-        }
-        .stack-item-text {
-            flex: 1;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            cursor: pointer;
-        }
-        .stack-item-actions {
-            display: flex;
-            gap: 4px;
-            flex-shrink: 0;
-        }
-        .btn-row-edit {
-            background: #e7f5ff; color: #1864ab; border: 1px solid #a5d8ff;
-            border-radius: 4px; padding: 2px 6px; font-size: 10px; font-weight: bold; cursor: pointer;
-        }
-        .btn-row-del {
-            background: #fff5f5; color: #c92a2a; border: 1px solid #ffc9c9;
-            border-radius: 4px; padding: 2px 6px; font-size: 10px; font-weight: bold; cursor: pointer;
-        }
-        .stack-empty-text {
-            font-size: 11px; color: #868e96; text-align: center; padding: 12px 0;
-        }
+        @media (max-width: 640px) { #offline-stack-drawer { top: auto; bottom: 84px; right: 12px; } }
+        .stack-drawer-header { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid #e9ecef; }
+        .stack-item-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 6px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 5px; margin-bottom: 5px; font-size: 11px; }
+        .stack-row-no { font-weight: 800; color: #d9480f; margin-right: 4px; }
+        .stack-item-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+        .stack-item-actions { display: flex; gap: 4px; flex-shrink: 0; }
+        .btn-row-edit { background: #e7f5ff; color: #1864ab; border: 1px solid #a5d8ff; border-radius: 4px; padding: 2px 6px; font-size: 10px; font-weight: bold; cursor: pointer; }
+        .btn-row-del { background: #fff5f5; color: #c92a2a; border: 1px solid #ffc9c9; border-radius: 4px; padding: 2px 6px; font-size: 10px; font-weight: bold; cursor: pointer; }
 
-        /* 원번호 마커 (회전/확대 역보정 대응) */
-        .number-badge-wrap {
-            position: relative;
-            display: inline-flex;
-            align-items: center;
-            cursor: pointer;
-            user-select: none;
-            white-space: nowrap;
-            transform-origin: center center;
-        }
-        .number-badge {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 20px;
-            height: 20px;
-            background-color: #d9480f;
-            color: #ffffff;
-            font-size: 9px;
-            font-weight: 800;
-            border-radius: 50%;
-            border: 1.5px solid #ffffff;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.45);
-            line-height: 1;
-            box-sizing: border-box;
-        }
-        .tree-qty-label {
-            position: absolute;
-            left: 100%;
-            top: 50%;
-            transform: translateY(-50%);
-            margin-left: 2px;
-            font-size: 9px;
-            font-weight: 800;
-            color: #0d47a1;
-            text-shadow: 0 0 2px #fff, 0 0 2px #fff;
-            pointer-events: none;
-        }
+        /* 원번호 마커 */
+        .number-badge-wrap { position: relative; display: inline-flex; align-items: center; cursor: pointer; user-select: none; white-space: nowrap; transform-origin: center center; }
+        .number-badge { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: #d9480f; color: #fff; font-size: 9px; font-weight: 800; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.45); line-height: 1; box-sizing: border-box; }
+        .tree-qty-label { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 2px; font-size: 9px; font-weight: 800; color: #0d47a1; text-shadow: 0 0 2px #fff, 0 0 2px #fff; pointer-events: none; }
 
-        /* 내 위치 실시간 방향 화살표 마커 */
-        .my-location-badge {
-            width: 14px;
-            height: 14px;
-            background-color: #1c7ed6;
-            border: 2px solid #ffffff;
-            border-radius: 50%;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-        }
-        .my-location-badge::after {
-            content: '';
-            width: 0;
-            height: 0;
-            border-left: 4px solid transparent;
-            border-right: 4px solid transparent;
-            border-bottom: 7px solid #ffffff;
-            position: absolute;
-            top: -5px;
-        }
+        .my-location-badge { width: 14px; height: 14px; background: #1c7ed6; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 2px 5px rgba(0,0,0,0.3); position: relative; }
+        .my-location-badge::after { content: ''; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid #fff; position: absolute; top: -5px; left: 3px; }
 
-        /* 중앙 팝업 입력 폼 모달 */
-        #form-modal-backdrop {
-            display: none;
-            position: fixed;
-            inset: 0;
-            z-index: 40;
-            background: rgba(0, 0, 0, 0.42);
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-            box-sizing: border-box;
-        }
+        /* 입력 모달 */
+        #form-modal-backdrop { display: none; position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,0.42); align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
         #form-modal-backdrop.open { display: flex; }
-        #form-modal {
-            width: 100%;
-            max-width: 400px;
-            background: #ffffff;
-            border-radius: 12px;
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
-            overflow: hidden;
-        }
-        #form-modal-header {
-            height: 44px;
-            background: #f1f3f5;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 14px;
-            font-size: 14px;
-            font-weight: 800;
-            border-bottom: 1px solid #dee2e6;
-        }
-        #form-modal-close {
-            border: none; background: transparent; font-size: 20px; cursor: pointer;
-        }
-        #form-modal-body {
-            padding: 14px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
+        #form-modal { width: 100%; max-width: 400px; background: #fff; border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.28); overflow: hidden; }
+        #form-modal-header { height: 44px; background: #f1f3f5; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-size: 14px; font-weight: 800; border-bottom: 1px solid #dee2e6; }
+        #form-modal-close { border: none; background: transparent; font-size: 20px; cursor: pointer; }
+        #form-modal-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
         .input-row { display: flex; gap: 6px; }
         .combo-box { display: flex; flex: 1.2; gap: 3px; }
-        input, select {
-            width: 100%; height: 38px; font-size: 13px;
-            border-radius: 6px; border: 1px solid #ddd; box-sizing: border-box; padding: 0 8px;
-        }
-        input[readonly] { background-color: #f5f5f5; color: #666; height: 32px; font-size: 11px; }
+        input, select { width: 100%; height: 38px; font-size: 13px; border-radius: 6px; border: 1px solid #ddd; box-sizing: border-box; padding: 0 8px; }
+        input[readonly] { background: #f5f5f5; color: #666; height: 32px; font-size: 11px; }
         .select-quick { width: 38px; min-width: 38px; padding: 0 2px; background: #f8f9fa; cursor: pointer; }
         .action-row-inline { display: flex; gap: 6px; }
-        .btn-send {
-            flex: 1; height: 40px; font-size: 14px; background: #d9480f; color: #fff;
-            font-weight: bold; border: none; border-radius: 6px; cursor: pointer;
-        }
-        .btn-cancel-edit {
-            width: 84px; height: 40px; font-size: 13px; background: #6c757d; color: #fff;
-            font-weight: bold; border: none; border-radius: 6px; cursor: pointer;
-        }
+        .btn-send { flex: 1; height: 40px; font-size: 14px; background: #d9480f; color: #fff; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; }
+        .btn-cancel-edit { width: 84px; height: 40px; font-size: 13px; background: #6c757d; color: #fff; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; }
 
-        /* 인쇄 시 불필요 UI 숨김 */
         @media print {
-            #mode-bar, #top-controls, #menu-popover, #offline-stack-drawer, #print-controls, #active-filter-banner, .summary-hint {
-                display: none !important;
-            }
-            #print-header {
-                display: flex !important;
-            }
-            #work-qty-panel {
-                box-shadow: none;
-                border: 1px solid #adb5bd;
-            }
+            #mode-bar, #top-controls, #menu-popover, #offline-stack-drawer, #print-controls, #active-filter-banner, .summary-hint { display: none !important; }
+            #print-header { display: flex !important; }
         }
     </style>
     <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=4010951d8779c420a474f095fd26c0a6&autoload=false"></script>
 </head>
 <body>
     <div id="map-wrapper">
-        <!-- 인쇄용 상단 제목 헤더 -->
         <div id="print-header">
             <span id="print-title-text">수목 위치도</span>
             <span id="print-summary-text">총 0주 / 0개소</span>
         </div>
 
-        <!-- 상단 좌측: 모드 전환 스위치 -->
         <div id="mode-bar">
             <button class="mode-btn active" type="button" data-mode="survey" onclick="setAppMode('survey')">조사</button>
-            <button class="mode-btn" type="button" data-mode="review" onclick="setAppMode('review')">검수</button>
             <button class="mode-btn" type="button" data-mode="print" onclick="setAppMode('print')">출력</button>
         </div>
 
-        <!-- 필터 적용 표시 배지 -->
         <div id="active-filter-banner">
             <span id="active-filter-text">필터: 전체</span>
-            <button id="clear-filter-chip" type="button" onclick="setStatusFilter('ALL')" title="필터 해제">×</button>
+            <button id="clear-filter-chip" type="button" onclick="setStatusFilter('ALL')">×</button>
         </div>
 
-        <!-- 우측 상단: 설정 아이콘 + 현재 위치 아이콘 -->
         <div id="top-controls">
             <button id="settings-btn" class="icon-action-btn" type="button" onclick="toggleMenuPopover()" title="설정 메뉴">⚙️</button>
-            <button id="compass-btn" class="icon-action-btn" type="button" onclick="toggleCompassMode()" title="실시간 시선 방향 및 현재 위치 토글">🧭</button>
+            <button id="compass-btn" class="icon-action-btn" type="button" onclick="toggleCompassMode()" title="현재 위치">🧭</button>
         </div>
 
-        <!-- 출력 모드 제어 패널 -->
         <div id="print-controls">
             <button id="print-zoom-btn" class="print-ctrl-btn" type="button" onclick="toggleZoomMode()">원래 화면 (OFF)</button>
             <button id="print-rotate-btn" class="print-ctrl-btn" type="button" onclick="rotateMap()">↻ 90° 회전 (0°)</button>
@@ -622,64 +226,52 @@
             <button class="print-ctrl-btn primary" type="button" onclick="window.print()">🖨️ 인쇄 / PDF</button>
         </div>
 
-        <!-- 설정 메뉴판 팝오버 -->
         <div id="menu-popover">
             <div class="menu-status-line">
-                <span>오프라인 스택</span>
+                <span>스택 데이터</span>
                 <span><b id="stack-count">0</b>건</span>
             </div>
             <button id="zoom-toggle-btn" class="menu-item-btn" type="button" onclick="toggleZoomMode()">
-                <span>🔍 2배 확대</span>
-                <span id="zoom-state-text">OFF</span>
+                <span>🔍 2배 확대</span><span id="zoom-state-text">OFF</span>
             </button>
             <button class="menu-item-btn list-btn" type="button" onclick="toggleOfflineStackDrawer()">
-                <span>📋 스택 목록</span>
-                <span>열기</span>
+                <span>📋 스택 목록</span><span>열기</span>
             </button>
             <button class="menu-item-btn csv-btn" type="button" onclick="copyOfflineStackAsCSV()">
-                <span>📄 CSV 복사</span>
-                <span>클립보드</span>
+                <span>📄 CSV 복사</span><span>클립보드</span>
             </button>
             <button class="menu-item-btn danger-btn" type="button" onclick="clearOfflineStack()">
-                <span>🗑️ 스택 비우기</span>
-                <span>초기화</span>
+                <span>🗑️ 스택 비우기</span><span>초기화</span>
             </button>
         </div>
 
-        <!-- 오프라인 스택 목록 팝오버 -->
         <div id="offline-stack-drawer">
             <div class="stack-drawer-header">
-                <span id="stack-drawer-title">오프라인 스택 목록</span>
+                <span id="stack-drawer-title">스택 목록</span>
                 <button type="button" class="btn-row-del" onclick="toggleOfflineStackDrawer(false)">닫기</button>
             </div>
             <div id="offline-stack-list"></div>
         </div>
 
-        <!-- 좌측 하단: 상태별 집계 및 클릭 필터 패널 -->
         <div id="work-qty-panel">
             <div id="work-qty-header" onclick="toggleWorkQtyPanel()">
-                <span>📊 상태별 집계 (클릭 시 필터)</span>
+                <span>📊 상태별 집계 (숫자 클릭 필터)</span>
                 <span id="work-qty-toggle-icon">▲</span>
             </div>
             <div id="work-qty-body">
                 <table class="status-summary-table">
                     <thead>
-                        <tr>
-                            <th>상태</th>
-                            <th class="num-col">개소</th>
-                            <th class="num-col">주수</th>
-                        </tr>
+                        <tr><th>상태</th><th class="num-col">개소</th><th class="num-col">주수</th></tr>
                     </thead>
                     <tbody id="status-summary-tbody"></tbody>
                 </table>
-                <div class="summary-hint">* 숫자 클릭 시 해당 상태만 표시</div>
+                <div class="summary-hint">* 전체 행 클릭 시 필터 해제</div>
             </div>
         </div>
 
         <div id="map"></div>
     </div>
 
-    <!-- 중앙 팝업 입력 폼 모달 -->
     <div id="form-modal-backdrop" onclick="handleBackdropClick(event)">
         <div id="form-modal" role="dialog" aria-modal="true">
             <div id="form-modal-header">
@@ -691,18 +283,14 @@
                     <input type="text" id="treeId" placeholder="번호 (예: 101)" style="flex: 0.8;">
                     <div class="combo-box">
                         <input type="text" id="species" placeholder="수종 직접 입력">
-                        <select id="species-select" class="select-quick" onchange="applyQuickValue('species', this)">
-                            <option value="">▼</option>
-                        </select>
+                        <select id="species-select" class="select-quick" onchange="applyQuickValue('species', this)"><option value="">▼</option></select>
                     </div>
                 </div>
                 <div class="input-row">
                     <input type="number" id="quantity" placeholder="주수 (예: 1)" style="flex: 0.8;">
                     <div class="combo-box">
                         <input type="text" id="status" placeholder="상태 직접 입력">
-                        <select id="status-select" class="select-quick" onchange="applyQuickValue('status', this)">
-                            <option value="">▼</option>
-                        </select>
+                        <select id="status-select" class="select-quick" onchange="applyQuickValue('status', this)"><option value="">▼</option></select>
                     </div>
                 </div>
                 <input type="text" id="coords" readonly placeholder="지도를 터치하여 위치를 지정하세요">
@@ -718,28 +306,23 @@
         kakao.maps.load(function() {
             const params = new URLSearchParams(window.location.search);
             const masterId = params.get("master_id") || "";
-            const csvUrl = params.get("csv") || "";
+            const csvUrl = (params.get("csv") || "").trim();
             const centerLat = parseFloat(params.get("lat") || params.get("centerLat")) || 37.5794;
             const centerLng = parseFloat(params.get("lng") || params.get("centerLng")) || 126.9033;
 
             const mapContainer = document.getElementById("map");
-            const map = new kakao.maps.Map(mapContainer, {
-                center: new kakao.maps.LatLng(centerLat, centerLng),
-                level: 1
-            });
+            const map = new kakao.maps.Map(mapContainer, { center: new kakao.maps.LatLng(centerLat, centerLng), level: 1 });
 
-            // 단일 상태 관리
-            const STORAGE_KEY = "tree_survey_offline_stack_" + (masterId || "default");
-            const LAST_NUM_KEY = "tree_survey_last_number_" + (masterId || "default");
-            const UNSPECIFIED_LABEL = "미입력";
-            const STATUS_PALETTE = [
-                "#d9480f", "#0d47a1", "#2b8a3e", "#5f3dc4",
-                "#c2255c", "#0b7285", "#e67700", "#495057"
-            ];
+            const scopeKey = masterId || "default";
+            const STORAGE_KEY = "tree_survey_offline_stack_" + scopeKey;
+            const LAST_NUM_KEY = "tree_survey_last_number_" + scopeKey;
+            const SEED_FLAG_KEY = "tree_survey_csv_seeded_" + scopeKey;
+            const UNSPECIFIED = "미입력";
+            const PALETTE = ["#d9480f", "#0d47a1", "#2b8a3e", "#5f3dc4", "#c2255c", "#0b7285", "#e67700", "#495057"];
 
             let offlineStack = [];
             let lastTreeNumber = 0;
-            let currentMode = "survey"; // survey | review | print
+            let currentMode = "survey";
             let activeStatusFilter = "ALL";
             let markerSize = 20;
             let currentAngle = 0;
@@ -756,540 +339,398 @@
             let editingOriginalTreeId = null;
             let currentInfoWindow = null;
             const renderedOverlays = new Map();
+            let isDragging = false, startX = 0, startY = 0;
 
-            let isDragging = false;
-            let startX = 0, startY = 0;
+            const normStatus = s => String(s || "").trim() || UNSPECIFIED;
+            const statusColor = s => {
+                const k = normStatus(s);
+                if (k === UNSPECIFIED) return "#868e96";
+                let h = 0;
+                for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+                return PALETTE[h % PALETTE.length];
+            };
 
-            function normalizeStatus(status) {
-                const s = String(status || "").trim();
-                return s ? s : UNSPECIFIED_LABEL;
+            function compareTreeId(a, b) {
+                const idA = String(a?.tree_id ?? "").trim(), idB = String(b?.tree_id ?? "").trim();
+                const nA = parseInt(idA, 10), nB = parseInt(idB, 10);
+                const okA = !isNaN(nA) && String(nA) === idA, okB = !isNaN(nB) && String(nB) === idB;
+                if (okA && okB) return nA - nB;
+                if (okA) return -1; if (okB) return 1;
+                return idA.localeCompare(idB, "ko", { numeric: true });
             }
+            const sortStack = () => offlineStack.sort(compareTreeId);
+            const getFiltered = () => {
+                sortStack();
+                return activeStatusFilter === "ALL" ? offlineStack : offlineStack.filter(i => normStatus(i.status) === activeStatusFilter);
+            };
 
-            function getStatusColor(status) {
-                const key = normalizeStatus(status);
-                if (key === UNSPECIFIED_LABEL) return "#868e96";
-                let hash = 0;
-                for (let i = 0; i < key.length; i++) {
-                    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
-                }
-                return STATUS_PALETTE[hash % STATUS_PALETTE.length];
-            }
-
-            function getFilteredRecords() {
-                sortOfflineStackInPlace();
-                if (activeStatusFilter === "ALL") return offlineStack;
-                return offlineStack.filter(item => normalizeStatus(item.status) === activeStatusFilter);
-            }
-
-            // 모드 전환
             window.setAppMode = function(mode) {
                 currentMode = mode;
-                document.querySelectorAll(".mode-btn").forEach(btn => {
-                    btn.classList.toggle("active", btn.dataset.mode === mode);
-                });
+                document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
                 document.getElementById("print-controls").classList.toggle("visible", mode === "print");
-
-                if (mode !== "survey" && activeMarker) {
-                    activeMarker.setMap(null);
-                    activeMarker = null;
-                    selectedCoords = null;
-                }
-                if (currentInfoWindow) {
-                    currentInfoWindow.close();
-                    currentInfoWindow = null;
-                }
+                if (mode !== "survey" && activeMarker) { activeMarker.setMap(null); activeMarker = null; selectedCoords = null; }
+                if (currentInfoWindow) { currentInfoWindow.close(); currentInfoWindow = null; }
                 toggleMenuPopover(false);
                 updatePrintHeader();
             };
 
             function updatePrintHeader() {
-                const titleEl = document.getElementById("print-title-text");
-                const sumEl = document.getElementById("print-summary-text");
-                const filtered = getFilteredRecords();
-                const totalQty = filtered.reduce((acc, r) => acc + (parseInt(r.quantity, 10) || 1), 0);
-                const filterLabel = activeStatusFilter === "ALL" ? "전체" : activeStatusFilter;
-                titleEl.textContent = masterId ? `${masterId} 수목 위치도 (${filterLabel})` : `수목 위치도 (${filterLabel})`;
-                sumEl.textContent = `총 ${totalQty.toLocaleString()}주 / ${filtered.length.toLocaleString()}개소`;
+                const list = getFiltered();
+                const totalQty = list.reduce((s, r) => s + (parseInt(r.quantity, 10) || 1), 0);
+                const fLabel = activeStatusFilter === "ALL" ? "전체" : activeStatusFilter;
+                document.getElementById("print-title-text").textContent = (masterId ? masterId + " " : "") + `수목 위치도 (${fLabel})`;
+                document.getElementById("print-summary-text").textContent = `총 ${totalQty.toLocaleString()}주 / ${list.length.toLocaleString()}개소`;
             }
 
-            // 상태별 필터 적용/해제
-            window.setStatusFilter = function(statusKey) {
-                if (statusKey !== "ALL" && activeStatusFilter === statusKey) {
-                    activeStatusFilter = "ALL";
-                } else {
-                    activeStatusFilter = statusKey;
-                }
-
+            window.setStatusFilter = function(key) {
+                activeStatusFilter = (key !== "ALL" && activeStatusFilter === key) ? "ALL" : key;
                 const banner = document.getElementById("active-filter-banner");
-                const bannerText = document.getElementById("active-filter-text");
-                if (activeStatusFilter === "ALL") {
-                    banner.classList.remove("visible");
-                } else {
-                    banner.classList.add("visible");
-                    bannerText.textContent = `필터: ${activeStatusFilter}`;
-                }
-
-                renderMapMarkers();
-                renderStatusSummaryTable();
-                renderOfflineStackDrawer();
-                updatePrintHeader();
+                banner.classList.toggle("visible", activeStatusFilter !== "ALL");
+                document.getElementById("active-filter-text").textContent = `필터: ${activeStatusFilter}`;
+                refreshAllUI();
             };
 
-            function renderStatusSummaryTable() {
+            function renderSummaryTable() {
                 const tbody = document.getElementById("status-summary-tbody");
-                if (!tbody) return;
-
-                const stats = new Map();
-                let grandCount = 0;
-                let grandQty = 0;
-
+                const mapStats = new Map();
+                let sumCount = 0, sumQty = 0;
                 offlineStack.forEach(item => {
-                    const key = normalizeStatus(item.status);
-                    const qty = parseInt(item.quantity, 10) || 1;
-                    if (!stats.has(key)) stats.set(key, { count: 0, qty: 0 });
-                    const row = stats.get(key);
-                    row.count += 1;
-                    row.qty += qty;
-                    grandCount += 1;
-                    grandQty += qty;
-                });
-
-                const sortedKeys = Array.from(stats.keys()).sort((a, b) => {
-                    if (a === UNSPECIFIED_LABEL) return 1;
-                    if (b === UNSPECIFIED_LABEL) return -1;
-                    return a.localeCompare(b, "ko");
+                    const k = normStatus(item.status);
+                    const q = parseInt(item.quantity, 10) || 1;
+                    const cur = mapStats.get(k) || { count: 0, qty: 0 };
+                    cur.count += 1; cur.qty += q;
+                    mapStats.set(k, cur);
+                    sumCount += 1; sumQty += q;
                 });
 
                 tbody.innerHTML = "";
-
-                // 전체 행
                 const allTr = document.createElement("tr");
                 allTr.className = "status-row summary-total-row" + (activeStatusFilter === "ALL" ? " selected" : "");
                 allTr.onclick = () => setStatusFilter("ALL");
-                allTr.innerHTML = `
-                    <td>전체</td>
-                    <td class="num-col"><span class="clickable-qty">${grandCount.toLocaleString()}</span></td>
-                    <td class="num-col"><span class="clickable-qty">${grandQty.toLocaleString()}</span></td>
-                `;
+                allTr.innerHTML = `<td>전체</td><td class="num-col"><span class="clickable-qty">${sumCount.toLocaleString()}</span></td><td class="num-col"><span class="clickable-qty">${sumQty.toLocaleString()}</span></td>`;
                 tbody.appendChild(allTr);
 
-                // 상태별 행
-                sortedKeys.forEach(key => {
-                    const s = stats.get(key);
+                Array.from(mapStats.keys()).sort((a, b) => a === UNSPECIFIED ? 1 : b === UNSPECIFIED ? -1 : a.localeCompare(b, "ko")).forEach(k => {
+                    const s = mapStats.get(k);
                     const tr = document.createElement("tr");
-                    tr.className = "status-row" + (activeStatusFilter === key ? " selected" : "");
-                    tr.onclick = () => setStatusFilter(key);
-                    tr.innerHTML = `
-                        <td><span class="status-dot" style="background:${getStatusColor(key)};"></span>${key}</td>
-                        <td class="num-col"><span class="clickable-qty">${s.count.toLocaleString()}</span></td>
-                        <td class="num-col"><span class="clickable-qty">${s.qty.toLocaleString()}</span></td>
-                    `;
+                    tr.className = "status-row" + (activeStatusFilter === k ? " selected" : "");
+                    tr.onclick = () => setStatusFilter(k);
+                    tr.innerHTML = `<td><span class="status-dot" style="background:${statusColor(k)}"></span>${k}</td><td class="num-col"><span class="clickable-qty">${s.count.toLocaleString()}</span></td><td class="num-col"><span class="clickable-qty">${s.qty.toLocaleString()}</span></td>`;
                     tbody.appendChild(tr);
                 });
             }
 
-            // 마커 렌더링 (단일 레이어)
-            function clearAllRenderedOverlays() {
-                renderedOverlays.forEach(overlay => overlay.setMap(null));
+            function renderMarkers(shouldFitBounds = false) {
+                renderedOverlays.forEach(o => o.setMap(null));
                 renderedOverlays.clear();
-            }
+                const list = getFiltered();
+                if (!list.length) return;
 
-            function renderMapMarkers() {
-                clearAllRenderedOverlays();
-                const list = getFilteredRecords();
+                const bounds = new kakao.maps.LatLngBounds();
+                let hasValid = false;
 
                 list.forEach(item => {
                     if (typeof item.lat !== "number" || typeof item.lng !== "number" || isNaN(item.lat) || isNaN(item.lng)) return;
-
                     const pos = new kakao.maps.LatLng(item.lat, item.lng);
-                    const qtyVal = parseInt(item.quantity, 10) || 1;
-                    const color = getStatusColor(item.status);
+                    bounds.extend(pos); hasValid = true;
 
                     const wrap = document.createElement("div");
                     wrap.className = "number-badge-wrap";
-                    // 줌/회전 역보정으로 항상 정방향 및 지정 화면 크기 유지
-                    const scaleComp = isZoomed ? 0.5 : 1;
-                    wrap.style.transform = `rotate(${-currentAngle}deg) scale(${scaleComp})`;
+                    wrap.style.transform = `rotate(${-currentAngle}deg) scale(${isZoomed ? 0.5 : 1})`;
 
                     const circle = document.createElement("div");
                     circle.className = "number-badge";
-                    circle.style.width = `${markerSize}px`;
-                    circle.style.height = `${markerSize}px`;
-                    circle.style.backgroundColor = color;
+                    circle.style.width = circle.style.height = `${markerSize}px`;
+                    circle.style.backgroundColor = statusColor(item.status);
                     const len = String(item.tree_id || "").length;
-                    circle.style.fontSize = len <= 1 ? `${markerSize * 0.5}px` : len === 2 ? `${markerSize * 0.42}px` : `${markerSize * 0.34}px`;
+                    circle.style.fontSize = `${markerSize * (len <= 1 ? 0.5 : len === 2 ? 0.42 : 0.34)}px`;
                     circle.innerText = item.tree_id;
 
-                    const qtyLabel = document.createElement("span");
-                    qtyLabel.className = "tree-qty-label";
-                    qtyLabel.innerText = `(${qtyVal})`;
+                    const qty = document.createElement("span");
+                    qty.className = "tree-qty-label";
+                    qty.innerText = `(${parseInt(item.quantity, 10) || 1})`;
 
-                    wrap.appendChild(circle);
-                    wrap.appendChild(qtyLabel);
-
-                    const overlay = new kakao.maps.CustomOverlay({
-                        position: pos,
-                        content: wrap,
-                        xAnchor: 0.5,
-                        yAnchor: 0.5,
-                        zIndex: 3
-                    });
+                    wrap.appendChild(circle); wrap.appendChild(qty);
+                    const overlay = new kakao.maps.CustomOverlay({ position: pos, content: wrap, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3 });
                     overlay.setMap(map);
                     renderedOverlays.set(String(item.tree_id), overlay);
 
-                    function onMarkerClick(e) {
+                    const onClick = e => {
                         if (e) { e.stopPropagation(); e.preventDefault(); }
-                        if (currentMode === "review") {
-                            openReviewInfoWindow(item, pos);
-                        } else if (currentMode === "survey") {
-                            loadItemIntoFormForEdit(item);
-                        }
-                    }
-                    wrap.addEventListener("click", onMarkerClick);
-                    wrap.addEventListener("touchend", onMarkerClick);
+                        openMarkerPopup(item, pos);
+                    };
+                    wrap.addEventListener("click", onClick);
+                    wrap.addEventListener("touchend", onClick);
                     wrap.addEventListener("mousedown", e => e.stopPropagation());
                     wrap.addEventListener("touchstart", e => e.stopPropagation());
                 });
+
+                if (shouldFitBounds && hasValid && !params.has("lat") && !params.has("centerLat")) {
+                    map.setBounds(bounds);
+                }
             }
 
-            function openReviewInfoWindow(item, pos) {
+            function openMarkerPopup(item, pos) {
                 if (currentInfoWindow) currentInfoWindow.close();
-                const content = document.createElement("div");
-                content.style.cssText = "padding:8px 10px; font-size:12px; white-space:nowrap;";
-                content.innerHTML = `
-                    <div style="font-weight:800; margin-bottom:4px;">No.${item.tree_id} (${item.species || "-"} / ${item.quantity}주)</div>
-                    <div style="color:#495057; margin-bottom:6px;">상태: <b>${normalizeStatus(item.status)}</b></div>
-                `;
-                const editBtn = document.createElement("button");
-                editBtn.type = "button";
-                editBtn.textContent = "수정 열기";
-                editBtn.style.cssText = "width:100%; padding:4px 8px; border:none; border-radius:4px; background:#0d47a1; color:#fff; font-weight:700; cursor:pointer;";
-                editBtn.onclick = () => {
-                    if (currentInfoWindow) currentInfoWindow.close();
-                    loadItemIntoFormForEdit(item);
-                };
-                content.appendChild(editBtn);
+                const box = document.createElement("div");
+                box.style.cssText = "padding:8px 10px; font-size:12px; white-space:nowrap;";
+                box.innerHTML = `<div style="font-weight:800;">No.${item.tree_id} (${item.species || "-"} / ${item.quantity || 1}주)</div><div style="color:#495057; margin:3px 0 6px;">상태: <b>${normStatus(item.status)}</b></div>`;
 
-                currentInfoWindow = new kakao.maps.InfoWindow({ position: pos, content: content });
+                const row = document.createElement("div");
+                row.style.cssText = "display:flex; gap:4px;";
+                const editBtn = document.createElement("button");
+                editBtn.type = "button"; editBtn.textContent = "수정";
+                editBtn.style.cssText = "flex:1; padding:4px 6px; border:none; border-radius:4px; background:#0d47a1; color:#fff; font-weight:700; cursor:pointer;";
+                editBtn.onclick = () => { currentInfoWindow.close(); currentInfoWindow = null; loadItemForEdit(item); };
+
+                const delBtn = document.createElement("button");
+                delBtn.type = "button"; delBtn.textContent = "삭제";
+                delBtn.style.cssText = "padding:4px 6px; border:none; border-radius:4px; background:#c92a2a; color:#fff; font-weight:700; cursor:pointer;";
+                delBtn.onclick = () => {
+                    currentInfoWindow.close(); currentInfoWindow = null;
+                    offlineStack = offlineStack.filter(x => String(x.tree_id).trim() !== String(item.tree_id).trim());
+                    saveStack();
+                };
+                row.appendChild(editBtn); row.appendChild(delBtn); box.appendChild(row);
+
+                currentInfoWindow = new kakao.maps.InfoWindow({ position: pos, content: box });
                 currentInfoWindow.open(map);
             }
 
-            // 회전 및 크기 조절
-            window.rotateMap = function() {
-                const center = map.getCenter();
-                currentAngle = (currentAngle + 90) % 360;
-                mapContainer.style.setProperty("--map-rotate", `${currentAngle}deg`);
-                document.getElementById("print-rotate-btn").textContent = `↻ 90° 회전 (${currentAngle}°)`;
-                map.setDraggable(currentAngle === 0);
-                renderMapMarkers();
-                setTimeout(() => { map.relayout(); map.setCenter(center); }, 250);
-            };
-
-            window.changeMarkerSize = function() {
-                markerSize = parseInt(document.getElementById("marker-size-select").value, 10) || 20;
-                renderMapMarkers();
-            };
-
-            window.toggleZoomMode = function() {
-                const center = map.getCenter();
-                isZoomed = !isZoomed;
-                mapContainer.style.setProperty("--map-scale", isZoomed ? "2" : "1");
-                document.getElementById("zoom-toggle-btn").classList.toggle("active", isZoomed);
-                document.getElementById("zoom-state-text").textContent = isZoomed ? "ON" : "OFF";
-                const pBtn = document.getElementById("print-zoom-btn");
-                pBtn.classList.toggle("active", isZoomed);
-                pBtn.textContent = isZoomed ? "2배 확대 (ON)" : "원래 화면 (OFF)";
-                renderMapMarkers();
-                setTimeout(() => { map.relayout(); map.setCenter(center); }, 250);
-            };
-
-            // UI 토글
-            window.toggleMenuPopover = function(forceOpen) {
-                isMenuOpen = typeof forceOpen === "boolean" ? forceOpen : !isMenuOpen;
-                document.getElementById("settings-btn").classList.toggle("open", isMenuOpen);
-                document.getElementById("menu-popover").classList.toggle("open", isMenuOpen);
-                if (!isMenuOpen) toggleOfflineStackDrawer(false);
-            };
-
-            window.toggleOfflineStackDrawer = function(forceOpen) {
-                isStackDrawerOpen = typeof forceOpen === "boolean" ? forceOpen : !isStackDrawerOpen;
-                document.getElementById("offline-stack-drawer").style.display = isStackDrawerOpen ? "block" : "none";
-                if (isStackDrawerOpen) renderOfflineStackDrawer();
-            };
-
-            window.toggleWorkQtyPanel = function() {
-                const panel = document.getElementById("work-qty-panel");
-                const icon = document.getElementById("work-qty-toggle-icon");
-                panel.classList.toggle("collapsed");
-                icon.textContent = panel.classList.contains("collapsed") ? "▼" : "▲";
-            };
-
-            function openFormModal() { document.getElementById("form-modal-backdrop").classList.add("open"); }
-            window.closeFormModal = function() { document.getElementById("form-modal-backdrop").classList.remove("open"); };
-            window.handleBackdropClick = function(e) { if (e.target && e.target.id === "form-modal-backdrop") closeFormModal(); };
-
-            // 스택 정렬·저장·불러오기
-            function parsePositiveTreeNum(val) {
-                const n = parseInt(String(val || "").trim(), 10);
-                return (!isNaN(n) && n >= 1) ? n : 0;
-            }
-            function compareTreeId(a, b) {
-                const idA = String(a?.tree_id ?? "").trim();
-                const idB = String(b?.tree_id ?? "").trim();
-                const numA = parseInt(idA, 10), numB = parseInt(idB, 10);
-                const isNumA = !isNaN(numA) && String(numA) === idA;
-                const isNumB = !isNaN(numB) && String(numB) === idB;
-                if (isNumA && isNumB) return numA - numB;
-                if (isNumA) return -1;
-                if (isNumB) return 1;
-                return idA.localeCompare(idB, "ko", { numeric: true });
-            }
-            function sortOfflineStackInPlace() { offlineStack.sort(compareTreeId); }
-
-            function getNextTreeNumber() {
-                let maxNum = lastTreeNumber;
-                offlineStack.forEach(item => {
-                    const n = parsePositiveTreeNum(item?.tree_id);
-                    if (n > maxNum) maxNum = n;
-                });
-                return maxNum >= 1 ? maxNum + 1 : 1;
+            // CSV 파싱
+            function parseCSVRows(text) {
+                const clean = String(text || "").replace(/^\uFEFF/, "").trim();
+                if (!clean) return [];
+                const rows = [];
+                let row = [], cur = "", inQuotes = false;
+                for (let i = 0; i < clean.length; i++) {
+                    const ch = clean[i], next = clean[i + 1];
+                    if (ch === '"') {
+                        if (inQuotes && next === '"') { cur += '"'; i++; } else inQuotes = !inQuotes;
+                    } else if (ch === "," && !inQuotes) {
+                        row.push(cur.trim()); cur = "";
+                    } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+                        if (ch === "\r" && next === "\n") i++;
+                        row.push(cur.trim()); rows.push(row); row = []; cur = "";
+                    } else cur += ch;
+                }
+                row.push(cur.trim()); rows.push(row);
+                return rows;
             }
 
-            function refreshAllUI() {
+            // 스택이 비어 있을 때만 CSV 파싱해 기본 스택 구성
+            async function seedStackFromCsvIfEmpty() {
+                if (!csvUrl) return;
+                if (offlineStack.length > 0) return;
+
+                try {
+                    const seededFlag = localStorage.getItem(SEED_FLAG_KEY);
+                    if (seededFlag === csvUrl) return;
+
+                    const res = await fetch(csvUrl);
+                    if (!res.ok) throw new Error("HTTP " + res.status);
+                    const rows = parseCSVRows(await res.text());
+                    if (rows.length < 2) return;
+
+                    const headers = rows[0].map(h => h.toLowerCase());
+                    const idxOf = names => headers.findIndex(h => names.includes(h));
+                    const idxId = idxOf(["tree_id", "no", "id"]);
+                    const idxSpecies = idxOf(["species", "name", "수종"]);
+                    const idxQty = idxOf(["quantity", "qty", "주수"]);
+                    const idxStatus = idxOf(["status", "상태"]);
+                    const idxLat = idxOf(["lat", "위도"]);
+                    const idxLng = idxOf(["lng", "경도"]);
+                    const idxMaster = idxOf(["master_id"]);
+                    const idxSaved = idxOf(["saved_at"]);
+
+                    const parsed = [];
+                    rows.slice(1).forEach(cols => {
+                        const treeId = String(cols[idxId >= 0 ? idxId : 0] || "").trim();
+                        const lat = parseFloat(cols[idxLat >= 0 ? idxLat : 3]);
+                        const lng = parseFloat(cols[idxLng >= 0 ? idxLng : 4]);
+                        if (!treeId || isNaN(lat) || isNaN(lng)) return;
+
+                        const qty = parseInt(cols[idxQty >= 0 ? idxQty : -1], 10);
+                        parsed.push({
+                            master_id: (idxMaster >= 0 ? cols[idxMaster] : "") || masterId,
+                            tree_id: treeId,
+                            species: idxSpecies >= 0 ? (cols[idxSpecies] || "") : (cols[1] || ""),
+                            quantity: (!isNaN(qty) && qty > 0) ? qty : 1,
+                            status: idxStatus >= 0 ? (cols[idxStatus] || "") : (cols[2] || ""),
+                            lat, lng,
+                            saved_at: idxSaved >= 0 ? (cols[idxSaved] || "") : ""
+                        });
+                    });
+
+                    if (!parsed.length) return;
+
+                    offlineStack = parsed;
+                    try { localStorage.setItem(SEED_FLAG_KEY, csvUrl); } catch (e) {}
+                    learnOptions();
+                    saveStack(true);
+                    document.getElementById("treeId").value = String(getNextNumber());
+                } catch (e) {
+                    console.error("CSV 시드 실패:", e);
+                }
+            }
+
+            function learnOptions() {
+                const addOpt = (id, v) => {
+                    if (!v) return;
+                    const el = document.getElementById(id);
+                    if (!Array.from(el.options).some(o => o.value === v)) {
+                        const opt = document.createElement("option"); opt.value = opt.text = v; el.appendChild(opt);
+                    }
+                };
+                offlineStack.forEach(i => { addOpt("species-select", i.species); addOpt("status-select", i.status); });
+            }
+
+            function refreshAllUI(shouldFitBounds = false) {
                 document.getElementById("stack-count").innerText = offlineStack.length;
-                renderStatusSummaryTable();
-                renderMapMarkers();
-                renderOfflineStackDrawer();
+                renderSummaryTable();
+                renderMarkers(shouldFitBounds);
+                renderStackDrawer();
                 updatePrintHeader();
             }
 
-            function saveOfflineStackToStorage() {
-                sortOfflineStackInPlace();
+            function saveStack(shouldFitBounds = false) {
+                sortStack();
                 try { localStorage.setItem(STORAGE_KEY, JSON.stringify(offlineStack)); } catch (e) {}
-                refreshAllUI();
+                refreshAllUI(shouldFitBounds);
             }
 
-            function learnOptionsFromStack() {
-                offlineStack.forEach(item => {
-                    if (item.species) addOptionIfNotExists("species-select", item.species);
-                    if (item.status) addOptionIfNotExists("status-select", item.status);
+            function renderStackDrawer() {
+                const el = document.getElementById("offline-stack-list");
+                const list = getFiltered();
+                document.getElementById("stack-drawer-title").textContent = activeStatusFilter === "ALL" ? `스택 목록 (${list.length}건)` : `필터: ${activeStatusFilter} (${list.length}건)`;
+                if (!list.length) { el.innerHTML = '<div style="font-size:11px;color:#868e96;text-align:center;padding:12px 0;">표시할 데이터가 없습니다.</div>'; return; }
+                el.innerHTML = "";
+                list.forEach(item => {
+                    const row = document.createElement("div"); row.className = "stack-item-row";
+                    row.innerHTML = `<div class="stack-item-text"><span class="stack-row-no">No.${item.tree_id}</span>(${item.species || "-"}/${item.quantity || 1}주/${normStatus(item.status)})</div><div class="stack-item-actions"><button type="button" class="btn-row-edit">수정</button><button type="button" class="btn-row-del">삭제</button></div>`;
+                    row.querySelector(".stack-item-text").onclick = () => loadItemForEdit(item);
+                    row.querySelector(".btn-row-edit").onclick = e => { e.stopPropagation(); loadItemForEdit(item); };
+                    row.querySelector(".btn-row-del").onclick = e => { e.stopPropagation(); offlineStack = offlineStack.filter(x => String(x.tree_id).trim() !== String(item.tree_id).trim()); saveStack(); };
+                    el.appendChild(row);
                 });
             }
 
-            function addOptionIfNotExists(selectId, value) {
-                const selectElem = document.getElementById(selectId);
-                for (let i = 0; i < selectElem.options.length; i++) {
-                    if (selectElem.options[i].value === value) return;
-                }
-                const opt = document.createElement("option");
-                opt.value = value;
-                opt.text = value;
-                selectElem.appendChild(opt);
+            function getNextNumber() {
+                let max = lastTreeNumber;
+                offlineStack.forEach(i => { const n = parseInt(String(i?.tree_id || "").trim(), 10); if (!isNaN(n) && n > max) max = n; });
+                return max >= 1 ? max + 1 : 1;
             }
 
-            window.applyQuickValue = function(fieldId, selectObj) {
-                if (selectObj.value) {
-                    document.getElementById(fieldId).value = selectObj.value;
-                    selectObj.value = "";
-                }
-            };
-
-            function loadItemIntoFormForEdit(item) {
+            function loadItemForEdit(item) {
                 toggleMenuPopover(false);
                 editingOriginalTreeId = String(item.tree_id).trim();
                 document.getElementById("form-modal-title").textContent = "✏️ 수목 조사 수정";
                 document.getElementById("sendBtn").textContent = "수정 저장";
                 document.getElementById("treeId").value = item.tree_id;
                 document.getElementById("species").value = item.species || "";
-                document.getElementById("quantity").value = item.quantity;
+                document.getElementById("quantity").value = item.quantity || 1;
                 document.getElementById("status").value = item.status || "";
                 selectedCoords = { lat: item.lat, lng: item.lng };
-
                 const pos = new kakao.maps.LatLng(item.lat, item.lng);
-                if (!activeMarker) activeMarker = new kakao.maps.Marker({ position: pos, map: map });
-                else { activeMarker.setPosition(pos); activeMarker.setMap(map); }
+                if (!activeMarker) activeMarker = new kakao.maps.Marker({ position: pos, map }); else { activeMarker.setPosition(pos); activeMarker.setMap(map); }
                 document.getElementById("coords").value = `선택 좌표: ${item.lat.toFixed(6)}, ${item.lng.toFixed(6)}`;
                 map.setCenter(pos);
-                openFormModal();
+                document.getElementById("form-modal-backdrop").classList.add("open");
             }
 
             window.cancelEditForm = function() {
-                editingOriginalTreeId = null;
-                selectedCoords = null;
+                editingOriginalTreeId = null; selectedCoords = null;
                 document.getElementById("form-modal-title").textContent = "🌳 수목 조사 입력폼";
                 document.getElementById("sendBtn").textContent = "스택에 저장";
                 if (activeMarker) { activeMarker.setMap(null); activeMarker = null; }
-                document.getElementById("quantity").value = "";
-                document.getElementById("species").value = "";
-                document.getElementById("status").value = "";
-                document.getElementById("coords").value = "";
-                document.getElementById("treeId").value = String(getNextTreeNumber());
-                closeFormModal();
+                ["quantity", "species", "status", "coords"].forEach(id => document.getElementById(id).value = "");
+                document.getElementById("treeId").value = String(getNextNumber());
+                document.getElementById("form-modal-backdrop").classList.remove("open");
             };
 
             window.saveToOfflineStack = function() {
                 const treeId = document.getElementById("treeId").value.trim();
-                const quantity = parseInt(document.getElementById("quantity").value, 10) || 1;
-                const species = document.getElementById("species").value.trim();
-                const status = document.getElementById("status").value.trim();
-
-                if (!selectedCoords || !treeId) {
-                    alert("지도를 터치하여 위치를 선택하고 수목 번호를 입력해 주세요.");
-                    return;
-                }
-
-                const prevEditId = editingOriginalTreeId;
-                offlineStack = offlineStack.filter(item => {
-                    const key = String(item.tree_id).trim();
-                    return key !== treeId && (!prevEditId || key !== prevEditId);
-                });
+                if (!selectedCoords || !treeId) { alert("지도를 터치하여 위치를 선택하고 번호를 입력해 주세요."); return; }
+                const prev = editingOriginalTreeId;
+                offlineStack = offlineStack.filter(i => { const k = String(i.tree_id).trim(); return k !== treeId && (!prev || k !== prev); });
                 offlineStack.push({
-                    master_id: masterId,
-                    tree_id: treeId,
-                    species,
-                    quantity,
-                    status,
-                    lat: selectedCoords.lat,
-                    lng: selectedCoords.lng,
-                    saved_at: new Date().toISOString()
+                    master_id: masterId, tree_id: treeId,
+                    species: document.getElementById("species").value.trim(),
+                    quantity: parseInt(document.getElementById("quantity").value, 10) || 1,
+                    status: document.getElementById("status").value.trim(),
+                    lat: selectedCoords.lat, lng: selectedCoords.lng, saved_at: new Date().toISOString()
                 });
-
-                const n = parsePositiveTreeNum(treeId);
-                if (n > lastTreeNumber) {
-                    lastTreeNumber = n;
-                    try { localStorage.setItem(LAST_NUM_KEY, String(lastTreeNumber)); } catch (e) {}
-                }
-                if (species) addOptionIfNotExists("species-select", species);
-                if (status) addOptionIfNotExists("status-select", status);
-
-                saveOfflineStackToStorage();
-                cancelEditForm();
+                const n = parseInt(treeId, 10);
+                if (!isNaN(n) && n > lastTreeNumber) { lastTreeNumber = n; try { localStorage.setItem(LAST_NUM_KEY, String(n)); } catch (e) {} }
+                learnOptions(); saveStack(); cancelEditForm();
             };
 
-            function renderOfflineStackDrawer() {
-                const listEl = document.getElementById("offline-stack-list");
-                const titleEl = document.getElementById("stack-drawer-title");
-                const list = getFilteredRecords();
-                titleEl.textContent = activeStatusFilter === "ALL"
-                    ? `오프라인 스택 (${list.length}건)`
-                    : `필터: ${activeStatusFilter} (${list.length}건)`;
+            window.rotateMap = function() {
+                const c = map.getCenter(); currentAngle = (currentAngle + 90) % 360;
+                mapContainer.style.setProperty("--map-rotate", `${currentAngle}deg`);
+                document.getElementById("print-rotate-btn").textContent = `↻ 90° 회전 (${currentAngle}°)`;
+                map.setDraggable(currentAngle === 0); renderMarkers();
+                setTimeout(() => { map.relayout(); map.setCenter(c); }, 250);
+            };
+            window.changeMarkerSize = function() { markerSize = parseInt(document.getElementById("marker-size-select").value, 10) || 20; renderMarkers(); };
+            window.toggleZoomMode = function() {
+                const c = map.getCenter(); isZoomed = !isZoomed;
+                mapContainer.style.setProperty("--map-scale", isZoomed ? "2" : "1");
+                document.getElementById("zoom-toggle-btn").classList.toggle("active", isZoomed);
+                document.getElementById("zoom-state-text").textContent = isZoomed ? "ON" : "OFF";
+                const pb = document.getElementById("print-zoom-btn"); pb.classList.toggle("active", isZoomed); pb.textContent = isZoomed ? "2배 확대 (ON)" : "원래 화면 (OFF)";
+                renderMarkers(); setTimeout(() => { map.relayout(); map.setCenter(c); }, 250);
+            };
+            window.toggleMenuPopover = function(force) {
+                isMenuOpen = typeof force === "boolean" ? force : !isMenuOpen;
+                document.getElementById("settings-btn").classList.toggle("open", isMenuOpen);
+                document.getElementById("menu-popover").classList.toggle("open", isMenuOpen);
+                if (!isMenuOpen) toggleOfflineStackDrawer(false);
+            };
+            window.toggleOfflineStackDrawer = function(force) {
+                isStackDrawerOpen = typeof force === "boolean" ? force : !isStackDrawerOpen;
+                document.getElementById("offline-stack-drawer").style.display = isStackDrawerOpen ? "block" : "none";
+                if (isStackDrawerOpen) renderStackDrawer();
+            };
+            window.toggleWorkQtyPanel = function() {
+                const p = document.getElementById("work-qty-panel"); p.classList.toggle("collapsed");
+                document.getElementById("work-qty-toggle-icon").textContent = p.classList.contains("collapsed") ? "▼" : "▲";
+            };
+            window.closeFormModal = () => document.getElementById("form-modal-backdrop").classList.remove("open");
+            window.handleBackdropClick = e => { if (e.target?.id === "form-modal-backdrop") closeFormModal(); };
+            window.applyQuickValue = (id, sel) => { if (sel.value) { document.getElementById(id).value = sel.value; sel.value = ""; } };
 
-                if (!list.length) {
-                    listEl.innerHTML = '<div class="stack-empty-text">표시할 데이터가 없습니다.</div>';
-                    return;
-                }
-                listEl.innerHTML = "";
-                list.forEach(item => {
-                    const row = document.createElement("div");
-                    row.className = "stack-item-row";
-                    row.innerHTML = `
-                        <div class="stack-item-text">
-                            <span class="stack-row-no">No.${item.tree_id}</span>
-                            <span>(${item.species || "-"}/${item.quantity}주/${normalizeStatus(item.status)})</span>
-                        </div>
-                        <div class="stack-item-actions">
-                            <button type="button" class="btn-row-edit">수정</button>
-                            <button type="button" class="btn-row-del">삭제</button>
-                        </div>
-                    `;
-                    row.querySelector(".stack-item-text").onclick = () => loadItemIntoFormForEdit(item);
-                    row.querySelector(".btn-row-edit").onclick = (e) => { e.stopPropagation(); loadItemIntoFormForEdit(item); };
-                    row.querySelector(".btn-row-del").onclick = (e) => {
-                        e.stopPropagation();
-                        offlineStack = offlineStack.filter(x => String(x.tree_id).trim() !== String(item.tree_id).trim());
-                        saveOfflineStackToStorage();
-                    };
-                    listEl.appendChild(row);
-                });
-            }
-
-            // CSV 복사 및 비우기
-            function escapeCSVCell(val) {
-                const str = String(val ?? "");
-                return (str.includes('"') || str.includes(",") || str.includes("\n"))
-                    ? '"' + str.replace(/"/g, '""') + '"' : str;
-            }
             window.copyOfflineStackAsCSV = function() {
-                const target = getFilteredRecords();
-                if (!target.length) { alert("복사할 데이터가 없습니다."); return; }
+                const list = getFiltered();
+                if (!list.length) { alert("복사할 데이터가 없습니다."); return; }
                 const headers = ["master_id", "tree_id", "species", "quantity", "status", "lat", "lng", "saved_at"];
-                const rows = target.map(item => headers.map(h => escapeCSVCell(item[h])).join(","));
-                const csvText = [headers.join(","), ...rows].join("\n");
-                navigator.clipboard.writeText(csvText)
-                    .then(() => alert(`${target.length}건이 CSV 형식으로 복사되었습니다.`))
-                    .catch(() => alert("클립보드 복사에 실패했습니다."));
+                const esc = v => { const s = String(v ?? ""); return (s.includes('"') || s.includes(",") || s.includes("\n")) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+                const csv = [headers.join(","), ...list.map(i => headers.map(h => esc(i[h])).join(","))].join("\n");
+                navigator.clipboard.writeText(csv).then(() => alert(`${list.length}건이 CSV로 복사되었습니다.`));
             };
             window.clearOfflineStack = function() {
                 if (!offlineStack.length) return;
-                if (confirm(`저장된 데이터 ${offlineStack.length}건을 모두 삭제하시겠습니까?`)) {
+                if (confirm(`스택 ${offlineStack.length}건을 모두 삭제하시겠습니까? 새로고침 시 CSV가 다시 적재됩니다.`)) {
                     offlineStack = [];
+                    lastTreeNumber = 0;
                     activeStatusFilter = "ALL";
                     document.getElementById("active-filter-banner").classList.remove("visible");
-                    saveOfflineStackToStorage();
+                    try {
+                        localStorage.removeItem(SEED_FLAG_KEY);
+                        localStorage.removeItem(LAST_NUM_KEY);
+                    } catch (e) {}
+                    saveStack();
+                    document.getElementById("treeId").value = "1";
                 }
             };
-
-            // 외부 CSV 파라미터 병합
-            function parseCSVLine(line) {
-                const matches = line.match(/("([^"]|"")*"|[^,]*)(?=,|$)/g) || [];
-                return matches.map(s => s.replace(/^"|"$/g, "").replace(/""/g, '"').trim());
-            }
-            async function mergeExternalCSV() {
-                if (!csvUrl) return;
-                try {
-                    const res = await fetch(csvUrl);
-                    if (!res.ok) return;
-                    const text = await res.text();
-                    const lines = text.trim().split(/\r?\n/);
-                    if (lines.length < 2) return;
-                    const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase());
-                    const existingIds = new Set(offlineStack.map(i => String(i.tree_id).trim()));
-
-                    lines.slice(1).forEach(line => {
-                        const cols = parseCSVLine(line);
-                        const get = (names, fallbackIdx) => {
-                            const idx = headers.findIndex(h => names.includes(h));
-                            return idx >= 0 ? cols[idx] : cols[fallbackIdx];
-                        };
-                        const treeId = String(get(["tree_id", "no"], 0) || "").trim();
-                        const lat = parseFloat(get(["lat"], 3));
-                        const lng = parseFloat(get(["lng"], 4));
-                        if (!treeId || isNaN(lat) || isNaN(lng) || existingIds.has(treeId)) return;
-
-                        offlineStack.push({
-                            master_id: masterId,
-                            tree_id: treeId,
-                            species: get(["species", "name"], 1) || "",
-                            quantity: parseInt(get(["quantity"], -1), 10) || 1,
-                            status: get(["status"], 2) || "",
-                            lat,
-                            lng,
-                            saved_at: ""
-                        });
-                        existingIds.add(treeId);
-                    });
-                    learnOptionsFromStack();
-                    saveOfflineStackToStorage();
-                } catch (e) {
-                    console.error("외부 CSV 병합 실패:", e);
-                }
-            }
-
-            // 나침반 & 현재 위치
             window.toggleCompassMode = function() {
                 isCompassActive = !isCompassActive;
                 document.getElementById("compass-btn").classList.toggle("active", isCompassActive);
                 if (isCompassActive && navigator.geolocation) {
-                    watchId = navigator.geolocation.watchPosition(pos => {
-                        const ll = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
-                        if (!myLocationOverlay) {
-                            myLocationEl = document.createElement("div");
-                            myLocationEl.className = "my-location-badge";
-                            myLocationOverlay = new kakao.maps.CustomOverlay({ position: ll, content: myLocationEl, xAnchor: 0.5, yAnchor: 0.5, zIndex: 5 });
-                            myLocationOverlay.setMap(map);
-                        } else {
-                            myLocationOverlay.setPosition(ll);
-                        }
+                    watchId = navigator.geolocation.watchPosition(p => {
+                        const ll = new kakao.maps.LatLng(p.coords.latitude, p.coords.longitude);
+                        if (!myLocationOverlay) { myLocationEl = document.createElement("div"); myLocationEl.className = "my-location-badge"; myLocationOverlay = new kakao.maps.CustomOverlay({ position: ll, content: myLocationEl, xAnchor: 0.5, yAnchor: 0.5, zIndex: 5 }); myLocationOverlay.setMap(map); }
+                        else myLocationOverlay.setPosition(ll);
                         map.setCenter(ll);
                     }, null, { enableHighAccuracy: true, maximumAge: 1000 });
                 } else {
@@ -1298,57 +739,41 @@
                 }
             };
 
-            // 지도 클릭 → 조사 모드에서만 신규 위치 지정
-            const mapWrapper = document.getElementById("map-wrapper");
-            mapWrapper.addEventListener("mousedown", e => { isDragging = false; startX = e.clientX; startY = e.clientY; });
-            mapWrapper.addEventListener("mousemove", e => { if (Math.abs(e.clientX - startX) > 5 || Math.abs(e.clientY - startY) > 5) isDragging = true; });
-            mapWrapper.addEventListener("touchstart", e => { if (e.touches[0]) { isDragging = false; startX = e.touches[0].clientX; startY = e.touches[0].clientY; } });
-            mapWrapper.addEventListener("touchmove", e => { if (e.touches[0] && (Math.abs(e.touches[0].clientX - startX) > 5 || Math.abs(e.touches[0].clientY - startY) > 5)) isDragging = true; });
-
+            const wrapper = document.getElementById("map-wrapper");
+            wrapper.addEventListener("mousedown", e => { isDragging = false; startX = e.clientX; startY = e.clientY; });
+            wrapper.addEventListener("mousemove", e => { if (Math.abs(e.clientX - startX) > 5 || Math.abs(e.clientY - startY) > 5) isDragging = true; });
             mapContainer.addEventListener("click", function(e) {
                 if (isMenuOpen) toggleMenuPopover(false);
                 if (currentInfoWindow) { currentInfoWindow.close(); currentInfoWindow = null; }
                 if (isDragging) { isDragging = false; return; }
                 if (currentMode !== "survey") return;
-                if (currentAngle !== 0) {
-                    alert("회전 상태(90°/180°/270°)에서는 위치를 지정할 수 없습니다. 출력 모드에서 0°로 되돌려 주세요.");
-                    return;
-                }
+                if (currentAngle !== 0) { alert("회전 상태에서는 위치를 지정할 수 없습니다. 출력 모드에서 0°로 돌려주세요."); return; }
 
                 const rect = mapContainer.getBoundingClientRect();
-                let clickX = e.clientX - rect.left;
-                let clickY = e.clientY - rect.top;
-                if (isZoomed) {
-                    const cx = rect.width / 2;
-                    const cy = rect.height / 2;
-                    clickX = cx + (clickX - cx) / 2;
-                    clickY = cy + (clickY - cy) / 2;
-                }
+                let x = e.clientX - rect.left, y = e.clientY - rect.top;
+                if (isZoomed) { x = rect.width / 2 + (x - rect.width / 2) / 2; y = rect.height / 2 + (y - rect.height / 2) / 2; }
+                const latlng = map.getProjection()?.coordsFromContainerPoint(new kakao.maps.Point(x, y));
+                if (!latlng) return;
 
-                const proj = map.getProjection();
-                if (!proj) return;
-                const latlng = proj.coordsFromContainerPoint(new kakao.maps.Point(clickX, clickY));
-                if (latlng) {
-                    selectedCoords = { lat: latlng.getLat(), lng: latlng.getLng() };
-                    if (!activeMarker) activeMarker = new kakao.maps.Marker({ position: latlng, map: map });
-                    else { activeMarker.setPosition(latlng); activeMarker.setMap(map); }
-                    document.getElementById("coords").value = `선택 좌표: ${selectedCoords.lat.toFixed(6)}, ${selectedCoords.lng.toFixed(6)}`;
-                    if (!editingOriginalTreeId) document.getElementById("treeId").value = String(getNextTreeNumber());
-                    openFormModal();
-                }
+                selectedCoords = { lat: latlng.getLat(), lng: latlng.getLng() };
+                if (!activeMarker) activeMarker = new kakao.maps.Marker({ position: latlng, map }); else { activeMarker.setPosition(latlng); activeMarker.setMap(map); }
+                document.getElementById("coords").value = `선택 좌표: ${selectedCoords.lat.toFixed(6)}, ${selectedCoords.lng.toFixed(6)}`;
+                if (!editingOriginalTreeId) document.getElementById("treeId").value = String(getNextNumber());
+                document.getElementById("form-modal-backdrop").classList.add("open");
             });
 
-            // 초기화
+            // 초기 로드: 스택이 있으면 유지, 비어 있으면 CSV 파싱
             try {
                 lastTreeNumber = parseInt(localStorage.getItem(LAST_NUM_KEY) || "0", 10) || 0;
-                const saved = localStorage.getItem(STORAGE_KEY);
-                offlineStack = saved ? JSON.parse(saved) : [];
+                const raw = localStorage.getItem(STORAGE_KEY);
+                offlineStack = raw ? JSON.parse(raw) : [];
                 if (!Array.isArray(offlineStack)) offlineStack = [];
             } catch (e) { offlineStack = []; }
 
-            learnOptionsFromStack();
-            refreshAllUI();
-            mergeExternalCSV();
+            learnOptions();
+            refreshAllUI(false);
+            document.getElementById("treeId").value = String(getNextNumber());
+            seedStackFromCsvIfEmpty();
         });
     </script>
 </body>
