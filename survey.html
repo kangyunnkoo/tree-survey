@@ -184,10 +184,10 @@
             justify-content: space-between; align-items: center;
         }
 
-        /* 좌측 하단: 상태별 집계표 */
+        /* 좌측 하단: 통합 집계표 (상태별 / 수종별 / 수종·상태별 토글) */
         #work-qty-panel {
             position: absolute; bottom: 12px; left: 12px; z-index: 20;
-            min-width: 230px; max-width: 300px;
+            min-width: 248px; max-width: 340px;
             background: rgba(255, 255, 255, 0.98); border: 1px solid #ced4da;
             border-left: 4px solid var(--marker-bg); border-radius: 10px;
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16); overflow: hidden; user-select: none;
@@ -197,7 +197,21 @@
             padding: 8px 12px; background: #f8f9fa; border-bottom: 1px solid #e9ecef;
             font-size: 12px; font-weight: 800; color: #212529; cursor: pointer;
         }
-        #work-qty-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+        #summary-mode-tabs {
+            display: flex; gap: 3px; padding: 6px 8px 0; background: #ffffff;
+        }
+        .summary-tab-btn {
+            flex: 1; height: 26px; border: 1px solid #dee2e6; border-radius: 6px;
+            background: #f8f9fa; color: #495057; font-size: 11px; font-weight: 700;
+            cursor: pointer; white-space: nowrap; padding: 0 4px;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .summary-tab-btn:hover { background: #e9ecef; }
+        .summary-tab-btn.active {
+            background: var(--marker-bg); color: #ffffff; border-color: var(--marker-bg);
+        }
+        #work-qty-body { padding: 6px 10px 8px; display: flex; flex-direction: column; gap: 6px; max-height: 250px; overflow-y: auto; }
+        #work-qty-panel.collapsed #summary-mode-tabs,
         #work-qty-panel.collapsed #work-qty-body { display: none; }
         .status-summary-table { width: 100%; border-collapse: separate; border-spacing: 0 3px; font-size: 12px; }
         .status-summary-table th {
@@ -214,9 +228,11 @@
         .status-row td:last-child { border-right: 1px solid #edf2f7; border-radius: 0 6px 6px 0; }
         .status-row:hover td { background: #e9ecef; }
         .status-row.selected td { background: #e7f5ff; border-color: #a5d8ff; font-weight: 800; color: var(--marker-bg); }
-        .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: middle; flex-shrink: 0; background: var(--marker-bg); }
+        .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; flex-shrink: 0; background: var(--marker-bg); }
+        .combo-species { font-weight: 700; color: #212529; }
+        .combo-status { color: #5c6670; font-size: 11px; margin-left: 4px; }
         .clickable-qty {
-            display: inline-block; min-width: 30px; padding: 2px 7px; border-radius: 999px;
+            display: inline-block; min-width: 28px; padding: 2px 6px; border-radius: 999px;
             background: #ffffff; color: #1864ab; border: 1px solid #dee2e6;
             font-size: 11px; font-weight: 800; text-align: center; text-decoration: none;
         }
@@ -231,7 +247,7 @@
         }
         .summary-hint { font-size: 10px; color: #6c757d; text-align: right; padding-top: 2px; }
 
-        /* 원번호 마커 (단일 진한 색상 + 얇은 바깥원 + 가독성 최적화) */
+        /* 원번호 마커 */
         .number-badge-wrap {
             position: relative;
             display: inline-flex;
@@ -260,7 +276,7 @@
             print-color-adjust: exact;
         }
 
-        /* 출력 모드 말풍선 팝업 (원번호 위쪽 고정) */
+        /* 출력 모드 말풍선 팝업 */
         .print-callout-popup {
             position: relative;
             background: #ffffff;
@@ -342,7 +358,7 @@
 
         <div id="active-filter-banner">
             <span id="active-filter-text">필터: 전체</span>
-            <button id="clear-filter-chip" type="button" onclick="setStatusFilter('ALL')">×</button>
+            <button id="clear-filter-chip" type="button" onclick="clearStatusFilter()">×</button>
         </div>
 
         <div id="repick-banner">
@@ -398,17 +414,22 @@
 
         <div id="work-qty-panel">
             <div id="work-qty-header" onclick="toggleWorkQtyPanel()">
-                <span>📊 상태별 집계</span>
+                <span id="summary-panel-title">📊 상태별 집계</span>
                 <span id="work-qty-toggle-icon">▲</span>
+            </div>
+            <div id="summary-mode-tabs" role="tablist" aria-label="집계 기준 선택">
+                <button type="button" class="summary-tab-btn active" data-summary-mode="status" onclick="setSummaryMode('status')">상태별</button>
+                <button type="button" class="summary-tab-btn" data-summary-mode="species" onclick="setSummaryMode('species')">수종별</button>
+                <button type="button" class="summary-tab-btn" data-summary-mode="both" onclick="setSummaryMode('both')">수종/상태별</button>
             </div>
             <div id="work-qty-body">
                 <table class="status-summary-table">
                     <thead>
-                        <tr><th>상태</th><th class="num-col">개소</th><th class="num-col">주수</th></tr>
+                        <tr><th id="summary-col-label">상태</th><th class="num-col">개소</th><th class="num-col">주수</th></tr>
                     </thead>
                     <tbody id="status-summary-tbody"></tbody>
                 </table>
-                <div class="summary-hint">* 숫자 클릭 필터 / 전체 클릭 해제</div>
+                <div class="summary-hint">* 행/숫자 클릭 필터 / 전체 클릭 해제</div>
             </div>
         </div>
 
@@ -468,7 +489,8 @@
             let offlineStack = [];
             let lastTreeNumber = 0;
             let currentMode = "survey";
-            let activeStatusFilter = "ALL";
+            let summaryMode = "status"; // "status" | "species" | "both"
+            let activeFilter = { type: "ALL", status: "", species: "", label: "전체" };
             let markerSize = 18;
             let currentAngle = 0;
             let isZoomed = false;
@@ -496,6 +518,11 @@
                 return stripped || lastPart || UNSPECIFIED;
             }
 
+            function normSpecies(sp) {
+                const raw = String(sp || "").trim();
+                return raw || UNSPECIFIED;
+            }
+
             function compareTreeId(a, b) {
                 const idA = String(a?.tree_id ?? "").trim(), idB = String(b?.tree_id ?? "").trim();
                 const nA = parseInt(idA, 10), nB = parseInt(idB, 10);
@@ -505,9 +532,20 @@
                 return idA.localeCompare(idB, "ko", { numeric: true });
             }
             const sortStack = () => offlineStack.sort(compareTreeId);
+
+            function matchesFilter(item) {
+                if (activeFilter.type === "ALL") return true;
+                const st = normStatus(item.status);
+                const sp = normSpecies(item.species);
+                if (activeFilter.type === "status") return st === activeFilter.status;
+                if (activeFilter.type === "species") return sp === activeFilter.species;
+                if (activeFilter.type === "both") return sp === activeFilter.species && st === activeFilter.status;
+                return true;
+            }
+
             const getFiltered = () => {
                 sortStack();
-                return activeStatusFilter === "ALL" ? offlineStack : offlineStack.filter(i => normStatus(i.status) === activeStatusFilter);
+                return offlineStack.filter(matchesFilter);
             };
 
             function closePrintPopup() {
@@ -576,45 +614,133 @@
             function updatePrintHeader() {
                 const list = getFiltered();
                 const totalQty = list.reduce((s, r) => s + (parseInt(r.quantity, 10) || 1), 0);
-                const fLabel = activeStatusFilter === "ALL" ? "전체" : activeStatusFilter;
+                const fLabel = activeFilter.type === "ALL" ? "전체" : activeFilter.label;
                 document.getElementById("print-title-text").textContent = (masterId ? masterId + " " : "") + `수목 위치도 (${fLabel})`;
                 document.getElementById("print-summary-text").textContent = `총 ${totalQty.toLocaleString()}주 / ${list.length.toLocaleString()}개소`;
             }
 
-            window.setStatusFilter = function(key) {
-                activeStatusFilter = (key !== "ALL" && activeStatusFilter === key) ? "ALL" : key;
-                document.getElementById("active-filter-banner").classList.toggle("visible", activeStatusFilter !== "ALL");
-                document.getElementById("active-filter-text").textContent = `필터: ${activeStatusFilter}`;
+            function syncFilterBanner() {
+                const isFiltered = activeFilter.type !== "ALL";
+                document.getElementById("active-filter-banner").classList.toggle("visible", isFiltered);
+                document.getElementById("active-filter-text").textContent = `필터: ${activeFilter.label}`;
+            }
+
+            function toggleFilter(nextFilter) {
+                if (!nextFilter || nextFilter.type === "ALL") {
+                    activeFilter = { type: "ALL", status: "", species: "", label: "전체" };
+                } else {
+                    const isSame =
+                        activeFilter.type === nextFilter.type &&
+                        activeFilter.status === (nextFilter.status || "") &&
+                        activeFilter.species === (nextFilter.species || "");
+                    activeFilter = isSame
+                        ? { type: "ALL", status: "", species: "", label: "전체" }
+                        : { ...nextFilter };
+                }
+                syncFilterBanner();
                 closePrintPopup();
                 refreshAllUI(false);
+            }
+
+            window.setStatusFilter = function(key) {
+                if (key === "ALL") {
+                    toggleFilter({ type: "ALL" });
+                } else {
+                    toggleFilter({ type: "status", status: key, species: "", label: `상태: ${key}` });
+                }
+            };
+
+            window.clearStatusFilter = function() {
+                toggleFilter({ type: "ALL" });
+            };
+
+            window.setSummaryMode = function(mode) {
+                if (!["status", "species", "both"].includes(mode)) return;
+                summaryMode = mode;
+
+                document.querySelectorAll(".summary-tab-btn").forEach(btn => {
+                    btn.classList.toggle("active", btn.dataset.summaryMode === mode);
+                });
+
+                const titleEl = document.getElementById("summary-panel-title");
+                const colEl = document.getElementById("summary-col-label");
+                if (mode === "status") {
+                    titleEl.textContent = "📊 상태별 집계";
+                    colEl.textContent = "상태";
+                } else if (mode === "species") {
+                    titleEl.textContent = "📊 수종별 집계";
+                    colEl.textContent = "수종";
+                } else {
+                    titleEl.textContent = "📊 수종/상태별 집계";
+                    colEl.textContent = "수종 / 상태";
+                }
+
+                renderSummaryTable();
             };
 
             function renderSummaryTable() {
                 const tbody = document.getElementById("status-summary-tbody");
-                const mapStats = new Map();
+                const statsMap = new Map();
                 let sumCount = 0, sumQty = 0;
+
                 offlineStack.forEach(item => {
-                    const k = normStatus(item.status);
+                    const st = normStatus(item.status);
+                    const sp = normSpecies(item.species);
                     const q = parseInt(item.quantity, 10) || 1;
-                    const cur = mapStats.get(k) || { count: 0, qty: 0 };
-                    cur.count += 1; cur.qty += q;
-                    mapStats.set(k, cur);
-                    sumCount += 1; sumQty += q;
+                    sumCount += 1;
+                    sumQty += q;
+
+                    let key, filterObj, renderLabel;
+                    if (summaryMode === "status") {
+                        key = st;
+                        filterObj = { type: "status", status: st, species: "", label: `상태: ${st}` };
+                        renderLabel = `<span class="status-dot"></span>${st}`;
+                    } else if (summaryMode === "species") {
+                        key = sp;
+                        filterObj = { type: "species", status: "", species: sp, label: `수종: ${sp}` };
+                        renderLabel = `<span class="status-dot"></span>${sp}`;
+                    } else {
+                        key = `${sp}\u0000${st}`;
+                        filterObj = { type: "both", status: st, species: sp, label: `${sp} / ${st}` };
+                        renderLabel = `<span class="combo-species">${sp}</span><span class="combo-status">/ ${st}</span>`;
+                    }
+
+                    const cur = statsMap.get(key) || { count: 0, qty: 0, filterObj, renderLabel, sp, st };
+                    cur.count += 1;
+                    cur.qty += q;
+                    statsMap.set(key, cur);
                 });
 
                 tbody.innerHTML = "";
                 const allTr = document.createElement("tr");
-                allTr.className = "status-row summary-total-row" + (activeStatusFilter === "ALL" ? " selected" : "");
-                allTr.onclick = () => setStatusFilter("ALL");
+                allTr.className = "status-row summary-total-row" + (activeFilter.type === "ALL" ? " selected" : "");
+                allTr.onclick = () => toggleFilter({ type: "ALL" });
                 allTr.innerHTML = `<td>전체</td><td class="num-col"><span class="clickable-qty">${sumCount.toLocaleString()}</span></td><td class="num-col"><span class="clickable-qty">${sumQty.toLocaleString()}</span></td>`;
                 tbody.appendChild(allTr);
 
-                Array.from(mapStats.keys()).sort((a, b) => a === UNSPECIFIED ? 1 : b === UNSPECIFIED ? -1 : a.localeCompare(b, "ko")).forEach(k => {
-                    const s = mapStats.get(k);
+                const entries = Array.from(statsMap.values()).sort((a, b) => {
+                    if (summaryMode === "status") {
+                        return a.st === UNSPECIFIED ? 1 : b.st === UNSPECIFIED ? -1 : a.st.localeCompare(b.st, "ko");
+                    }
+                    if (summaryMode === "species") {
+                        return a.sp === UNSPECIFIED ? 1 : b.sp === UNSPECIFIED ? -1 : a.sp.localeCompare(b.sp, "ko");
+                    }
+                    if (a.sp !== b.sp) {
+                        return a.sp === UNSPECIFIED ? 1 : b.sp === UNSPECIFIED ? -1 : a.sp.localeCompare(b.sp, "ko");
+                    }
+                    return a.st === UNSPECIFIED ? 1 : b.st === UNSPECIFIED ? -1 : a.st.localeCompare(b.st, "ko");
+                });
+
+                entries.forEach(entry => {
+                    const f = entry.filterObj;
+                    const isSelected =
+                        activeFilter.type === f.type &&
+                        activeFilter.status === f.status &&
+                        activeFilter.species === f.species;
                     const tr = document.createElement("tr");
-                    tr.className = "status-row" + (activeStatusFilter === k ? " selected" : "");
-                    tr.onclick = () => setStatusFilter(k);
-                    tr.innerHTML = `<td><span class="status-dot"></span>${k}</td><td class="num-col"><span class="clickable-qty">${s.count.toLocaleString()}</span></td><td class="num-col"><span class="clickable-qty">${s.qty.toLocaleString()}</span></td>`;
+                    tr.className = "status-row" + (isSelected ? " selected" : "");
+                    tr.onclick = () => toggleFilter(f);
+                    tr.innerHTML = `<td>${entry.renderLabel}</td><td class="num-col"><span class="clickable-qty">${entry.count.toLocaleString()}</span></td><td class="num-col"><span class="clickable-qty">${entry.qty.toLocaleString()}</span></td>`;
                     tbody.appendChild(tr);
                 });
             }
@@ -885,9 +1011,9 @@
             function renderStackDrawer() {
                 const el = document.getElementById("stack-list");
                 const list = getFiltered();
-                document.getElementById("stack-caption").textContent = activeStatusFilter === "ALL"
+                document.getElementById("stack-caption").textContent = activeFilter.type === "ALL"
                     ? `전체 스택 (${list.length}건)`
-                    : `필터: ${activeStatusFilter} (${list.length}건)`;
+                    : `필터: ${activeFilter.label} (${list.length}건)`;
                 if (!list.length) { el.innerHTML = '<div style="font-size:11px;color:#868e96;text-align:center;padding:12px 0;">표시할 데이터가 없습니다.</div>'; return; }
                 el.innerHTML = "";
                 list.forEach(item => {
@@ -961,8 +1087,9 @@
             window.clearOfflineStack = function() {
                 if (!offlineStack.length) return;
                 if (confirm(`스택 ${offlineStack.length}건을 모두 삭제하시겠습니까? 새로고침 시 CSV가 다시 적재됩니다.`)) {
-                    offlineStack = []; lastTreeNumber = 0; activeStatusFilter = "ALL";
-                    document.getElementById("active-filter-banner").classList.remove("visible");
+                    offlineStack = []; lastTreeNumber = 0;
+                    activeFilter = { type: "ALL", status: "", species: "", label: "전체" };
+                    syncFilterBanner();
                     try { localStorage.removeItem(SEED_FLAG_KEY); localStorage.removeItem(LAST_NUM_KEY); } catch (e) {}
                     stopInProgressSurveyActions();
                     saveStack(false);
