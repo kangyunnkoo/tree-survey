@@ -172,7 +172,6 @@
             font-weight: 600;
             color: #334155;
         }
-        .settings-btn-group { display: flex; gap: 4px; }
         .menu-action-btn {
             height: 30px;
             padding: 0 9px;
@@ -500,11 +499,7 @@
             </div>
             <div class="settings-row">
                 <span>트럭 위치</span>
-                <div class="settings-btn-group">
-                    <button id="truck-edit-btn" class="menu-action-btn" type="button" onclick="openTruckEditPopup()">수정</button>
-                    <button id="truck-pick-btn" class="menu-action-btn" type="button" onclick="toggleTruckLocationPick()">지정</button>
-                    <button id="truck-clear-btn" class="menu-action-btn" type="button" onclick="clearTruckLocation()">해제</button>
-                </div>
+                <button id="truck-pick-btn" class="menu-action-btn" type="button" onclick="toggleTruckLocationPick()">지정</button>
             </div>
             <div class="settings-row">
                 <span>항공사진</span>
@@ -607,7 +602,7 @@
             </div>
             <div class="popup-footer-btns">
                 <button type="button" class="btn-popup-save" onclick="saveTruckPopupChanges()">저장</button>
-                <button type="button" class="btn-popup-delete" onclick="clearTruckLocation()">해제</button>
+                <button type="button" class="btn-popup-delete" onclick="clearTruckLocation()">삭제</button>
                 <button type="button" class="btn-popup-cancel" onclick="closeTruckEditPopup()">취소</button>
             </div>
         </div>
@@ -1443,7 +1438,15 @@
                 const proj = map.getProjection();
                 if (!proj) return false;
                 const clickPt = proj.containerPointFromCoords(latLng);
-                const thresholdPx = Math.max(14, markerSizePx * 0.85);
+                const thresholdPx = Math.max(18, markerSizePx * 1.1);
+
+                if (truckLocation && Number.isFinite(truckLocation.lat) && Number.isFinite(truckLocation.lng)) {
+                    const truckPt = proj.containerPointFromCoords(new kakao.maps.LatLng(truckLocation.lat, truckLocation.lng));
+                    if (Math.hypot(truckPt.x - clickPt.x, truckPt.y - clickPt.y) <= Math.max(28, thresholdPx * 1.4)) {
+                        return true;
+                    }
+                }
+
                 return sendStack.some(item => {
                     if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return false;
                     const pt = proj.containerPointFromCoords(new kakao.maps.LatLng(item.lat, item.lng));
@@ -1471,11 +1474,11 @@
                     return;
                 }
                 if (isPickingTruckLocation) {
-                    const latStr = latLng.getLat().toFixed(6);
-                    const lngStr = latLng.getLng().toFixed(6);
+                    const latVal = latLng.getLat();
+                    const lngVal = latLng.getLng();
                     if (isHidingTruckPopupForPick) {
-                        document.getElementById("truck-lat").value = latStr;
-                        document.getElementById("truck-lng").value = lngStr;
+                        document.getElementById("truck-lat").value = latVal.toFixed(6);
+                        document.getElementById("truck-lng").value = lngVal.toFixed(6);
                         isHidingTruckPopupForPick = false;
                         isPickingTruckLocation = false;
                         setPickLocationMode(false);
@@ -1486,8 +1489,8 @@
                             no: (truckLocation && truckLocation.no) || "T1",
                             label: (truckLocation && truckLocation.label) || "작업차량",
                             memo: (truckLocation && truckLocation.memo) || "",
-                            lat: latLng.getLat(),
-                            lng: latLng.getLng(),
+                            lat: latVal,
+                            lng: lngVal,
                             saved_at: new Date().toISOString()
                         };
                         isPickingTruckLocation = false;
@@ -1495,6 +1498,7 @@
                         saveTruckToStorage();
                         renderMapMarkersAndRoute();
                         updateBoardAndStackUI();
+                        window.openTruckEditPopup();
                     }
                     return;
                 }
