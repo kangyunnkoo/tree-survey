@@ -329,8 +329,9 @@
         .btn-confirm-yes { height: 34px; border: none; border-radius: 7px; background: #0d47a1; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
         .btn-confirm-no { height: 34px; border: 1px solid #cbd5e1; border-radius: 7px; background: #f8fafc; color: #334155; font-size: 12px; font-weight: 700; cursor: pointer; }
 
-        /* 원번호 클릭 / 목록 선택 / 신규 생성 팝업 */
-        #tree-action-popup {
+        /* 원번호 클릭 / 목록 선택 / 신규 생성 팝업 & 트럭 수정 팝업 */
+        #tree-action-popup,
+        #truck-edit-popup {
             display: none;
             position: fixed;
             left: 50%;
@@ -346,7 +347,8 @@
             padding: 14px;
             box-sizing: border-box;
         }
-        #tree-action-popup.open { display: flex; flex-direction: column; gap: 10px; }
+        #tree-action-popup.open,
+        #truck-edit-popup.open { display: flex; flex-direction: column; gap: 10px; }
         .popup-top-bar {
             display: flex;
             align-items: center;
@@ -358,6 +360,7 @@
         .popup-state-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
         .popup-state-badge.done { background: #fee2e2; color: #b91c1c; }
         .popup-state-badge.undone { background: #e2e8f0; color: #334155; }
+        .popup-state-badge.truck { background: #fef3c7; color: #92400e; }
         .popup-field-group { display: flex; gap: 8px; }
         .popup-field { flex: 1; display: flex; flex-direction: column; gap: 4px; }
         .popup-field label { font-size: 11px; font-weight: 700; color: #475569; }
@@ -402,7 +405,7 @@
         .btn-popup-delete { height: 34px; padding: 0 11px; border: none; border-radius: 7px; background: #fee2e2; color: #991b1b; font-size: 12px; font-weight: 700; cursor: pointer; }
         .btn-popup-cancel { height: 34px; padding: 0 11px; border: 1px solid #cbd5e1; border-radius: 7px; background: #ffffff; color: #475569; font-size: 12px; font-weight: 700; cursor: pointer; }
 
-        /* 원번호 배지 + 오른쪽 (주수) 표시 */
+        /* 원번호 배지 + 오른쪽 (주수) + 비고 뱃지 */
         .tree-badge-wrap {
             position: relative;
             display: inline-flex;
@@ -434,6 +437,40 @@
             box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
             line-height: 1.1;
             pointer-events: none;
+        }
+        .tree-memo-badge {
+            margin-left: 2px;
+            padding: 1px 4px;
+            border-radius: 4px;
+            font-size: 9px;
+            font-weight: 800;
+            color: #78350f;
+            background-color: #fef3c7;
+            border: 1px solid #f59e0b;
+            line-height: 1.1;
+            pointer-events: none;
+        }
+        .tree-memo-tooltip {
+            display: none;
+            position: absolute;
+            left: 50%;
+            bottom: calc(100% + 6px);
+            transform: translateX(-50%);
+            z-index: 20;
+            max-width: 220px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: rgba(15, 23, 42, 0.95);
+            color: #fef3c7;
+            font-size: 11px;
+            font-weight: 600;
+            white-space: normal;
+            word-break: break-word;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
+            pointer-events: none;
+        }
+        .tree-badge-wrap.has-memo:hover .tree-memo-tooltip {
+            display: block;
         }
         .truck-marker-badge {
             display: inline-flex;
@@ -498,6 +535,7 @@
             <div class="settings-row">
                 <span>트럭 위치</span>
                 <div class="settings-btn-group">
+                    <button id="truck-edit-btn" class="menu-action-btn" type="button" onclick="openTruckEditPopup()">수정</button>
                     <button id="truck-pick-btn" class="menu-action-btn" type="button" onclick="toggleTruckLocationPick()">지정</button>
                     <button id="truck-clear-btn" class="menu-action-btn" type="button" onclick="clearTruckLocation()">해제</button>
                 </div>
@@ -570,6 +608,44 @@
             </div>
         </div>
 
+        <div id="truck-edit-popup" role="dialog" aria-modal="true" aria-labelledby="truck-popup-title">
+            <div class="popup-top-bar">
+                <span id="truck-popup-title" class="popup-title">트럭 위치 수정</span>
+                <span class="popup-state-badge truck">시작점</span>
+            </div>
+            <div class="popup-field-group">
+                <div class="popup-field" style="max-width: 90px;">
+                    <label for="truck-no">번호</label>
+                    <input type="text" id="truck-no" placeholder="T1">
+                </div>
+                <div class="popup-field">
+                    <label for="truck-label">차량명</label>
+                    <input type="text" id="truck-label" placeholder="작업차량">
+                </div>
+            </div>
+            <div class="loc-action-row">
+                <span style="font-size:11px;font-weight:700;color:#475569;">위치 (위도 / 경도)</span>
+                <button type="button" id="btn-truck-pick-loc" class="btn-pick-loc" onclick="toggleTruckPopupLocationPick()">지도에서 위치 찍기</button>
+            </div>
+            <div class="popup-field-group">
+                <div class="popup-field">
+                    <input type="number" id="truck-lat" step="0.000001" placeholder="위도">
+                </div>
+                <div class="popup-field">
+                    <input type="number" id="truck-lng" step="0.000001" placeholder="경도">
+                </div>
+            </div>
+            <div class="popup-field">
+                <label for="truck-memo">비고</label>
+                <input type="text" id="truck-memo" placeholder="주차 위치, 진입로 메모">
+            </div>
+            <div class="popup-footer-btns">
+                <button type="button" class="btn-popup-save" onclick="saveTruckPopupChanges()">저장</button>
+                <button type="button" class="btn-popup-delete" onclick="clearTruckLocation()">해제</button>
+                <button type="button" class="btn-popup-cancel" onclick="closeTruckEditPopup()">취소</button>
+            </div>
+        </div>
+
         <div id="tree-action-popup" role="dialog" aria-modal="true" aria-labelledby="popup-tree-title">
             <div class="popup-top-bar">
                 <span id="popup-tree-title" class="popup-title">원번호 수정</span>
@@ -606,6 +682,11 @@
                 <div class="popup-field">
                     <input type="number" id="popup-lng" step="0.000001" placeholder="경도">
                 </div>
+            </div>
+
+            <div class="popup-field">
+                <label for="popup-memo">비고</label>
+                <input type="text" id="popup-memo" placeholder="특이사항, 접근성 등 메모">
             </div>
 
             <div class="popup-status-btns">
@@ -646,7 +727,7 @@
             const TRUCK_STORAGE_KEY = "tree_work_truck_loc_" + masterScopeKey;
 
             let sendStack = [];
-            let truckLocation = null; // { master_id, no, label, lat, lng, saved_at }
+            let truckLocation = null; // { master_id, no, label, memo, lat, lng, saved_at }
             let overlays = [];
             let truckOverlay = null;
             let routePolyline = null;
@@ -663,6 +744,7 @@
             let isPickingLocation = false;
             let isPickingTruckLocation = false;
             let isHidingPopupForLocationPick = false;
+            let isHidingTruckPopupForPick = false;
             let pendingNewCoord = null;
 
             let isGpsActive = false;
@@ -671,10 +753,19 @@
 
             function syncTruckPickButtonUI() {
                 const btn = document.getElementById("truck-pick-btn");
-                if (!btn) return;
-                btn.classList.toggle("truck-active", isPickingTruckLocation);
-                btn.textContent = isPickingTruckLocation ? "대기중" : "지정";
-                btn.disabled = mapTypeMode === "hybrid";
+                const popupBtn = document.getElementById("btn-truck-pick-loc");
+                const isHybrid = mapTypeMode === "hybrid";
+                if (btn) {
+                    btn.classList.toggle("truck-active", isPickingTruckLocation);
+                    btn.textContent = isPickingTruckLocation ? "대기중" : "지정";
+                    btn.disabled = isHybrid;
+                }
+                if (popupBtn) {
+                    popupBtn.classList.toggle("active", isPickingTruckLocation);
+                    popupBtn.textContent = isPickingTruckLocation ? "지도 클릭 대기중..." : "지도에서 위치 찍기";
+                    popupBtn.disabled = isHybrid;
+                    popupBtn.title = isHybrid ? "항공사진 모드에서는 위치 찍기가 비활성화됩니다." : "";
+                }
             }
 
             function applyMapTypeMode() {
@@ -683,11 +774,18 @@
                 map.setMapTypeId(isHybrid ? kakao.maps.MapTypeId.HYBRID : kakao.maps.MapTypeId.ROADMAP);
 
                 if (isHybrid && (isPickingLocation || isPickingTruckLocation)) {
+                    const wasTruckPick = isHidingTruckPopupForPick;
+                    const wasTreePick = isHidingPopupForLocationPick;
                     isHidingPopupForLocationPick = false;
+                    isHidingTruckPopupForPick = false;
                     isPickingTruckLocation = false;
                     setPickLocationMode(false);
-                    const popup = document.getElementById("tree-action-popup");
-                    if (popup && activePopupTreeId !== null) popup.classList.add("open");
+                    if (wasTreePick && activePopupTreeId !== null) {
+                        document.getElementById("tree-action-popup").classList.add("open");
+                    }
+                    if (wasTruckPick) {
+                        document.getElementById("truck-edit-popup").classList.add("open");
+                    }
                 }
 
                 const btn = document.getElementById("satellite-btn");
@@ -771,32 +869,94 @@
                 return rows.filter(r => r.some(cell => String(cell).trim() !== ""));
             }
 
+            function isHeaderRow(row) {
+                const tokens = row.map(c => String(c || "").trim().toLowerCase());
+                const knownHeaders = new Set([
+                    "master_id", "no", "tree_id", "kind", "type",
+                    "species", "quantity", "lat", "lng", "finished", "memo", "note"
+                ]);
+                return tokens.some(t => knownHeaders.has(t));
+            }
+
+            function parseHeaderlessRow(row) {
+                const cells = row.map(c => String(c ?? "").trim());
+                const hasMaster = cells.length >= 7 && !/^\d+$/.test(cells[0]) && !/^t\d+$/i.test(cells[0]) &&
+                    Number.isFinite(parseFloat(cells[4])) && Number.isFinite(parseFloat(cells[5]));
+
+                const masterVal = hasMaster ? cells[0] : "";
+                const offset = hasMaster ? 1 : 0;
+                const noVal = cells[offset] || "";
+                const speciesVal = cells[offset + 1] || "장송";
+                const qtyVal = parseInt(cells[offset + 2], 10);
+                const latVal = parseFloat(cells[offset + 3]);
+                const lngVal = parseFloat(cells[offset + 4]);
+                const finishedVal = cells[offset + 5] !== undefined ? parseBooleanValue(cells[offset + 5]) : false;
+                const memoVal = cells.slice(offset + 6).join(",").trim();
+
+                return {
+                    master_id: currentMasterId || masterVal || "default",
+                    no: noVal,
+                    kind: /^t\d+$/i.test(noVal) ? "truck" : "tree",
+                    species: speciesVal || "장송",
+                    quantity: Number.isFinite(qtyVal) ? qtyVal : 1,
+                    lat: Number.isFinite(latVal) ? latVal : null,
+                    lng: Number.isFinite(lngVal) ? lngVal : null,
+                    finished: finishedVal,
+                    memo: memoVal
+                };
+            }
+
             function parseCsvDataset(csvText) {
                 const rows = parseCSVRows(csvText);
-                if (rows.length < 2) return { trees: [], truck: null };
-                const headers = rows[0].map(h => String(h || "").trim().toLowerCase());
+                if (!rows.length) return { trees: [], truck: null };
+
+                const hasHeader = isHeaderRow(rows[0]);
+                const headers = hasHeader ? rows[0].map(h => String(h || "").trim().toLowerCase()) : [];
                 const colIdx = {
                     master_id: headers.indexOf("master_id"),
                     no: headers.indexOf("no"),
                     tree_id: headers.indexOf("tree_id"),
-                    kind: headers.indexOf("kind"),
+                    kind: headers.indexOf("kind") >= 0 ? headers.indexOf("kind") : headers.indexOf("type"),
                     species: headers.indexOf("species"),
                     quantity: headers.indexOf("quantity"),
                     lat: headers.indexOf("lat"),
                     lng: headers.indexOf("lng"),
-                    finished: headers.indexOf("finished")
+                    finished: headers.indexOf("finished"),
+                    memo: headers.indexOf("memo") >= 0 ? headers.indexOf("memo") : headers.indexOf("note")
                 };
+
                 const items = [];
                 let parsedTruck = null;
+                const startRow = hasHeader ? 1 : 0;
 
-                for (let r = 1; r < rows.length; r++) {
+                for (let r = startRow; r < rows.length; r++) {
                     const row = rows[r];
-                    const noIdx = colIdx.no >= 0 ? colIdx.no : colIdx.tree_id;
-                    const noVal = noIdx >= 0 ? String(row[noIdx] ?? "").trim() : "";
-                    const kindVal = colIdx.kind >= 0 ? String(row[colIdx.kind] ?? "").trim().toLowerCase() : "tree";
-                    const latRaw = colIdx.lat >= 0 ? parseFloat(row[colIdx.lat]) : NaN;
-                    const lngRaw = colIdx.lng >= 0 ? parseFloat(row[colIdx.lng]) : NaN;
-                    const rowMaster = colIdx.master_id >= 0 ? normalizeMasterId(row[colIdx.master_id]) : "";
+                    let noVal = "", kindVal = "tree", speciesVal = "장송", qtyRaw = 1, latRaw = NaN, lngRaw = NaN, finishedVal = false, memoVal = "", rowMaster = "";
+
+                    if (hasHeader) {
+                        const noIdx = colIdx.no >= 0 ? colIdx.no : colIdx.tree_id;
+                        noVal = noIdx >= 0 ? String(row[noIdx] ?? "").trim() : "";
+                        kindVal = colIdx.kind >= 0 ? String(row[colIdx.kind] ?? "").trim().toLowerCase() : "tree";
+                        speciesVal = colIdx.species >= 0 ? (String(row[colIdx.species] ?? "").trim() || "장송") : "장송";
+                        qtyRaw = colIdx.quantity >= 0 ? parseInt(row[colIdx.quantity], 10) : 1;
+                        latRaw = colIdx.lat >= 0 ? parseFloat(row[colIdx.lat]) : NaN;
+                        lngRaw = colIdx.lng >= 0 ? parseFloat(row[colIdx.lng]) : NaN;
+                        finishedVal = colIdx.finished >= 0 ? parseBooleanValue(row[colIdx.finished]) : false;
+                        // 기존 CSV에 memo/note 헤더가 없으면 빈 문자열로 처리
+                        memoVal = colIdx.memo >= 0 ? String(row[colIdx.memo] ?? "").trim() : "";
+                        rowMaster = colIdx.master_id >= 0 ? normalizeMasterId(row[colIdx.master_id]) : "";
+                    } else {
+                        const parsed = parseHeaderlessRow(row);
+                        noVal = parsed.no;
+                        kindVal = parsed.kind;
+                        speciesVal = parsed.species;
+                        qtyRaw = parsed.quantity;
+                        latRaw = parsed.lat ?? NaN;
+                        lngRaw = parsed.lng ?? NaN;
+                        finishedVal = parsed.finished;
+                        memoVal = parsed.memo;
+                        rowMaster = normalizeMasterId(parsed.master_id);
+                    }
 
                     if (currentMasterId && rowMaster && rowMaster !== normalizeMasterId(currentMasterId)) {
                         continue;
@@ -807,7 +967,8 @@
                             parsedTruck = {
                                 master_id: currentMasterId || rowMaster || "default",
                                 no: noVal || "T1",
-                                label: colIdx.species >= 0 ? (String(row[colIdx.species] ?? "").trim() || "작업차량") : "작업차량",
+                                label: speciesVal || "작업차량",
+                                memo: memoVal,
                                 lat: latRaw,
                                 lng: lngRaw,
                                 saved_at: new Date().toISOString()
@@ -817,15 +978,15 @@
                     }
 
                     if (!noVal) continue;
-                    const qtyRaw = colIdx.quantity >= 0 ? parseInt(row[colIdx.quantity], 10) : 1;
                     items.push({
                         master_id: currentMasterId || rowMaster || "default",
                         tree_id: noVal,
-                        species: colIdx.species >= 0 ? (String(row[colIdx.species] ?? "").trim() || "장송") : "장송",
+                        species: speciesVal,
                         quantity: !Number.isNaN(qtyRaw) ? qtyRaw : 1,
                         lat: Number.isFinite(latRaw) ? latRaw : null,
                         lng: Number.isFinite(lngRaw) ? lngRaw : null,
-                        finished: colIdx.finished >= 0 ? parseBooleanValue(row[colIdx.finished]) : false,
+                        finished: finishedVal,
+                        memo: memoVal,
                         saved_at: new Date().toISOString()
                     });
                 }
@@ -844,6 +1005,7 @@
                             master_id: currentMasterId || "default",
                             no: String(parsed.no || "T1").trim() || "T1",
                             label: String(parsed.label || "작업차량").trim() || "작업차량",
+                            memo: String(parsed.memo || "").trim(),
                             lat,
                             lng,
                             saved_at: parsed.saved_at || new Date().toISOString()
@@ -882,6 +1044,7 @@
                             tree_id: String(item && item.tree_id !== undefined ? item.tree_id : "").trim(),
                             species: (item && item.species) ? String(item.species).trim() : "장송",
                             quantity: parseInt(item && item.quantity, 10) || 1,
+                            memo: String(item && item.memo ? item.memo : "").trim(),
                             finished: Boolean(item && item.finished)
                         })).filter(item => item.tree_id !== "")
                         : [];
@@ -980,13 +1143,103 @@
                         banner.textContent = "지도에서 새 위치를 터치하세요";
                         banner.classList.add("open");
                     } else if (isPickingTruckLocation) {
-                        banner.textContent = "지도에서 트럭 시작 위치를 터치하세요";
+                        banner.textContent = "지도에서 트럭 위치를 터치하세요";
                         banner.classList.add("open");
                     } else {
                         banner.classList.remove("open");
                     }
                 }
+                syncTruckPickButtonUI();
             }
+
+            window.openTruckEditPopup = function() {
+                if (mapTypeMode === "hybrid") {
+                    alert("항공사진 모드에서는 건물 시차 오차를 막기 위해 트럭 위치 수정이 비활성화됩니다. 일반지도로 전환해 주세요.");
+                    return;
+                }
+                window.closeTreeActionPopup();
+                window.toggleSettingsPopover(false);
+                window.toggleStackDrawer(false);
+
+                isPickingTruckLocation = false;
+                isHidingTruckPopupForPick = false;
+                setPickLocationMode(false);
+
+                const cur = truckLocation || {
+                    no: "T1",
+                    label: "작업차량",
+                    memo: "",
+                    lat: map.getCenter().getLat(),
+                    lng: map.getCenter().getLng()
+                };
+                document.getElementById("truck-no").value = cur.no || "T1";
+                document.getElementById("truck-label").value = cur.label || "작업차량";
+                document.getElementById("truck-lat").value = Number.isFinite(cur.lat) ? cur.lat.toFixed(6) : "";
+                document.getElementById("truck-lng").value = Number.isFinite(cur.lng) ? cur.lng.toFixed(6) : "";
+                document.getElementById("truck-memo").value = cur.memo || "";
+
+                if (Number.isFinite(cur.lat) && Number.isFinite(cur.lng)) {
+                    map.setCenter(new kakao.maps.LatLng(cur.lat, cur.lng));
+                }
+                applyMapTypeMode();
+                document.getElementById("truck-edit-popup").classList.add("open");
+            };
+
+            window.closeTruckEditPopup = function() {
+                isPickingTruckLocation = false;
+                isHidingTruckPopupForPick = false;
+                setPickLocationMode(false);
+                document.getElementById("truck-edit-popup").classList.remove("open");
+            };
+
+            window.toggleTruckPopupLocationPick = function() {
+                if (mapTypeMode === "hybrid") {
+                    alert("항공사진 모드에서는 건물 시차 오차를 막기 위해 위치 찍기가 비활성화됩니다. 일반지도로 전환해 주세요.");
+                    return;
+                }
+                setPickLocationMode(false);
+                const nextActive = !isPickingTruckLocation;
+                isPickingTruckLocation = nextActive;
+                mapContainer.classList.toggle("picking-location", nextActive);
+
+                const banner = document.getElementById("pick-guide-banner");
+                const popup = document.getElementById("truck-edit-popup");
+                if (nextActive) {
+                    isHidingTruckPopupForPick = true;
+                    if (popup) popup.classList.remove("open");
+                    if (banner) {
+                        banner.textContent = "지도에서 트럭 위치를 터치하세요";
+                        banner.classList.add("open");
+                    }
+                } else {
+                    isHidingTruckPopupForPick = false;
+                    if (banner) banner.classList.remove("open");
+                    if (popup) popup.classList.add("open");
+                }
+                syncTruckPickButtonUI();
+            };
+
+            window.saveTruckPopupChanges = function() {
+                const latRaw = parseFloat(document.getElementById("truck-lat").value);
+                const lngRaw = parseFloat(document.getElementById("truck-lng").value);
+                if (!Number.isFinite(latRaw) || !Number.isFinite(lngRaw)) {
+                    alert("유효한 위도/경도를 입력하거나 지도에서 위치를 찍어주세요.");
+                    return;
+                }
+                truckLocation = {
+                    master_id: currentMasterId || "default",
+                    no: String(document.getElementById("truck-no").value || "T1").trim() || "T1",
+                    label: String(document.getElementById("truck-label").value || "작업차량").trim() || "작업차량",
+                    memo: String(document.getElementById("truck-memo").value || "").trim(),
+                    lat: latRaw,
+                    lng: lngRaw,
+                    saved_at: new Date().toISOString()
+                };
+                saveTruckToStorage();
+                renderMapMarkersAndRoute();
+                updateBoardAndStackUI();
+                window.closeTruckEditPopup();
+            };
 
             window.toggleTruckLocationPick = function() {
                 if (mapTypeMode === "hybrid") {
@@ -994,9 +1247,11 @@
                     return;
                 }
                 isPickingTruckLocation = !isPickingTruckLocation;
+                isHidingTruckPopupForPick = false;
                 if (isPickingTruckLocation) {
                     setPickLocationMode(false);
                     window.closeTreeActionPopup();
+                    window.closeTruckEditPopup();
                     window.toggleSettingsPopover(false);
                 } else {
                     setPickLocationMode(false);
@@ -1009,9 +1264,12 @@
                 if (!confirm("저장된 트럭 시작 위치를 해제하시겠습니까?")) return;
                 truckLocation = null;
                 isPickingTruckLocation = false;
+                isHidingTruckPopupForPick = false;
                 saveTruckToStorage();
-                syncTruckPickButtonUI();
+                setPickLocationMode(false);
+                window.closeTruckEditPopup();
                 renderMapMarkersAndRoute();
+                updateBoardAndStackUI();
             };
 
             window.togglePickLocationMode = function() {
@@ -1020,6 +1278,7 @@
                     return;
                 }
                 isPickingTruckLocation = false;
+                isHidingTruckPopupForPick = false;
                 syncTruckPickButtonUI();
                 const nextActive = !isPickingLocation;
                 setPickLocationMode(nextActive);
@@ -1080,6 +1339,7 @@
 
             window.openTreeActionPopup = function(item) {
                 if (!item) return;
+                window.closeTruckEditPopup();
                 popupMode = "edit";
                 activePopupTreeId = String(item.tree_id).trim();
                 activePopupFinished = Boolean(item.finished);
@@ -1093,6 +1353,7 @@
                 document.getElementById("popup-quantity").value = parseInt(item.quantity, 10) || 1;
                 document.getElementById("popup-lat").value = Number.isFinite(item.lat) ? item.lat.toFixed(6) : "";
                 document.getElementById("popup-lng").value = Number.isFinite(item.lng) ? item.lng.toFixed(6) : "";
+                document.getElementById("popup-memo").value = item.memo || "";
                 document.getElementById("btn-popup-save").textContent = "수정";
                 document.getElementById("btn-popup-delete").style.display = "inline-block";
                 updatePopupStateBadge(activePopupFinished);
@@ -1108,6 +1369,7 @@
             };
 
             function openCreateTreePopup(lat, lng) {
+                window.closeTruckEditPopup();
                 popupMode = "create";
                 activePopupTreeId = null;
                 activePopupFinished = false;
@@ -1121,6 +1383,7 @@
                 document.getElementById("popup-quantity").value = 1;
                 document.getElementById("popup-lat").value = Number(lat).toFixed(6);
                 document.getElementById("popup-lng").value = Number(lng).toFixed(6);
+                document.getElementById("popup-memo").value = "";
                 document.getElementById("btn-popup-save").textContent = "등록";
                 document.getElementById("btn-popup-delete").style.display = "none";
                 updatePopupStateBadge(false);
@@ -1159,6 +1422,7 @@
                 const lngRaw = parseFloat(document.getElementById("popup-lng").value);
                 const lat = Number.isFinite(latRaw) ? latRaw : null;
                 const lng = Number.isFinite(lngRaw) ? lngRaw : null;
+                const memo = String(document.getElementById("popup-memo").value || "").trim();
 
                 if (popupMode === "create") {
                     if (sendStack.some(it => parseInt(it.tree_id, 10) === targetNo)) {
@@ -1167,7 +1431,7 @@
                     sendStack.push({
                         master_id: currentMasterId || "default",
                         tree_id: String(targetNo),
-                        species, quantity: qty, lat, lng,
+                        species, quantity: qty, lat, lng, memo,
                         finished: Boolean(isFinished),
                         saved_at: new Date().toISOString()
                     });
@@ -1180,7 +1444,7 @@
                         ...sendStack[idx],
                         master_id: currentMasterId || "default",
                         tree_id: String(targetNo),
-                        species, quantity: qty, lat, lng,
+                        species, quantity: qty, lat, lng, memo,
                         finished: Boolean(isFinished),
                         saved_at: new Date().toISOString()
                     };
@@ -1226,27 +1490,47 @@
                 const latLng = mouseEvent.latLng;
                 if (mapTypeMode === "hybrid") {
                     if (isPickingLocation || isPickingTruckLocation) {
+                        const wasTruckPick = isHidingTruckPopupForPick;
+                        const wasTreePick = isHidingPopupForLocationPick;
                         isHidingPopupForLocationPick = false;
+                        isHidingTruckPopupForPick = false;
                         isPickingTruckLocation = false;
                         setPickLocationMode(false);
-                        syncTruckPickButtonUI();
+                        if (wasTreePick && activePopupTreeId !== null) {
+                            document.getElementById("tree-action-popup").classList.add("open");
+                        }
+                        if (wasTruckPick) {
+                            document.getElementById("truck-edit-popup").classList.add("open");
+                        }
                     }
                     return;
                 }
                 if (isPickingTruckLocation) {
-                    truckLocation = {
-                        master_id: currentMasterId || "default",
-                        no: (truckLocation && truckLocation.no) || "T1",
-                        label: (truckLocation && truckLocation.label) || "작업차량",
-                        lat: latLng.getLat(),
-                        lng: latLng.getLng(),
-                        saved_at: new Date().toISOString()
-                    };
-                    isPickingTruckLocation = false;
-                    setPickLocationMode(false);
-                    syncTruckPickButtonUI();
-                    saveTruckToStorage();
-                    renderMapMarkersAndRoute();
+                    const latStr = latLng.getLat().toFixed(6);
+                    const lngStr = latLng.getLng().toFixed(6);
+                    if (isHidingTruckPopupForPick) {
+                        document.getElementById("truck-lat").value = latStr;
+                        document.getElementById("truck-lng").value = lngStr;
+                        isHidingTruckPopupForPick = false;
+                        isPickingTruckLocation = false;
+                        setPickLocationMode(false);
+                        document.getElementById("truck-edit-popup").classList.add("open");
+                    } else {
+                        truckLocation = {
+                            master_id: currentMasterId || "default",
+                            no: (truckLocation && truckLocation.no) || "T1",
+                            label: (truckLocation && truckLocation.label) || "작업차량",
+                            memo: (truckLocation && truckLocation.memo) || "",
+                            lat: latLng.getLat(),
+                            lng: latLng.getLng(),
+                            saved_at: new Date().toISOString()
+                        };
+                        isPickingTruckLocation = false;
+                        setPickLocationMode(false);
+                        saveTruckToStorage();
+                        renderMapMarkersAndRoute();
+                        updateBoardAndStackUI();
+                    }
                     return;
                 }
                 if (isPickingLocation) {
@@ -1285,10 +1569,9 @@
                     const truckEl = document.createElement("div");
                     truckEl.className = "truck-marker-badge";
                     truckEl.textContent = `🚚 ${truckLocation.no || "T1"}`;
-                    truckEl.title = `트럭 시작 위치 (${truckLocation.lat.toFixed(6)}, ${truckLocation.lng.toFixed(6)})`;
                     truckEl.addEventListener("click", (e) => {
                         e.stopPropagation();
-                        map.setCenter(truckPos);
+                        window.openTruckEditPopup();
                     });
                     truckOverlay = new kakao.maps.CustomOverlay({
                         position: truckPos, content: truckEl, xAnchor: 0.5, yAnchor: 0.5, zIndex: 5, map: map
@@ -1303,10 +1586,10 @@
                     const pos = new kakao.maps.LatLng(lat, lng);
                     validCoords.push(pos);
                     const qtyVal = parseInt(item.quantity, 10) || 1;
+                    const memoText = String(item.memo || "").trim();
 
                     const wrap = document.createElement("div");
-                    wrap.className = "tree-badge-wrap";
-                    wrap.title = `No.${item.tree_id} (${item.species || "-"}, ${qtyVal}주)`;
+                    wrap.className = memoText ? "tree-badge-wrap has-memo" : "tree-badge-wrap";
                     wrap.addEventListener("click", (e) => {
                         e.stopPropagation();
                         window.openTreeActionPopup(item);
@@ -1329,20 +1612,28 @@
                     wrap.appendChild(badge);
                     wrap.appendChild(qtyLabel);
 
+                    if (memoText) {
+                        const memoBadge = document.createElement("span");
+                        memoBadge.className = "tree-memo-badge";
+                        memoBadge.textContent = "메모";
+
+                        const memoTooltip = document.createElement("div");
+                        memoTooltip.className = "tree-memo-tooltip";
+                        memoTooltip.textContent = memoText;
+
+                        wrap.appendChild(memoBadge);
+                        wrap.appendChild(memoTooltip);
+                    }
+
                     overlays.push(new kakao.maps.CustomOverlay({
                         position: pos, content: wrap, xAnchor: 0.5, yAnchor: 0.5, zIndex: 4, map: map
                     }));
                 });
 
-                const routeCoords = [];
-                if (truckLocation && Number.isFinite(truckLocation.lat) && Number.isFinite(truckLocation.lng)) {
-                    routeCoords.push(new kakao.maps.LatLng(truckLocation.lat, truckLocation.lng));
-                }
-                routeCoords.push(...validCoords);
-
-                if (isRouteLineVisible && routeCoords.length >= 2) {
+                // 트럭과 1번 수목 사이에는 동선을 그리지 않고 수목 번호순으로만 연결
+                if (isRouteLineVisible && validCoords.length >= 2) {
                     routePolyline = new kakao.maps.Polyline({
-                        path: routeCoords,
+                        path: validCoords,
                         strokeWeight: 3,
                         strokeColor: "#4f46e5",
                         strokeOpacity: 0.85,
@@ -1385,8 +1676,8 @@
                     tRow.className = "stack-item-row";
                     const tTxt = document.createElement("div");
                     tTxt.className = "stack-item-text";
-                    tTxt.textContent = `🚚 ${truckLocation.no || "T1"} · ${truckLocation.label || "작업차량"}`;
-                    tTxt.addEventListener("click", () => map.setCenter(new kakao.maps.LatLng(truckLocation.lat, truckLocation.lng)));
+                    tTxt.textContent = `🚚 ${truckLocation.no || "T1"} · ${truckLocation.label || "작업차량"}${truckLocation.memo ? ` · ${truckLocation.memo}` : ""}`;
+                    tTxt.addEventListener("click", () => window.openTruckEditPopup());
                     const tPill = document.createElement("span");
                     tPill.className = "stack-status-pill undone";
                     tPill.textContent = "시작점";
@@ -1401,7 +1692,7 @@
 
                     const txt = document.createElement("div");
                     txt.className = "stack-item-text";
-                    txt.textContent = `No.${item.tree_id} · ${item.species || "-"} · ${item.quantity}주`;
+                    txt.textContent = `No.${item.tree_id} · ${item.species || "-"} · ${item.quantity}주${item.memo ? ` · ${item.memo}` : ""}`;
                     txt.addEventListener("click", () => window.openTreeActionPopup(item));
 
                     const pill = document.createElement("span");
@@ -1507,6 +1798,7 @@
                 sendStack = [];
                 truckLocation = null;
                 window.closeTreeActionPopup();
+                window.closeTruckEditPopup();
                 saveStackToStorage();
                 saveTruckToStorage();
                 refreshAll();
@@ -1515,7 +1807,7 @@
             window.copyStackAsCSV = function() {
                 if (!sendStack.length && !truckLocation) { alert("복사할 스택 데이터가 없습니다."); return; }
                 const esc = v => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-                const headers = ["master_id", "no", "kind", "species", "quantity", "lat", "lng", "finished"];
+                const headers = ["master_id", "no", "kind", "species", "quantity", "lat", "lng", "finished", "memo"];
                 const lines = [headers.join(",")];
                 const scopeId = currentMasterId || "default";
 
@@ -1523,18 +1815,20 @@
                     lines.push([
                         esc(scopeId), esc(truckLocation.no || "T1"), "truck",
                         esc(truckLocation.label || "작업차량"), 1,
-                        esc(truckLocation.lat ?? ""), esc(truckLocation.lng ?? ""), "false"
+                        esc(truckLocation.lat ?? ""), esc(truckLocation.lng ?? ""), "false",
+                        esc(truckLocation.memo || "")
                     ].join(","));
                 }
 
                 sendStack.forEach(it => {
                     lines.push([
                         esc(it.master_id || scopeId), esc(it.tree_id), "tree", esc(it.species),
-                        esc(it.quantity), esc(it.lat ?? ""), esc(it.lng ?? ""), esc(Boolean(it.finished))
+                        esc(it.quantity), esc(it.lat ?? ""), esc(it.lng ?? ""), esc(Boolean(it.finished)),
+                        esc(it.memo || "")
                     ].join(","));
                 });
 
-                navigator.clipboard?.writeText(lines.join("\n")).then(() => alert("스택 CSV(트럭 포함)가 클립보드에 복사되었습니다."));
+                navigator.clipboard?.writeText(lines.join("\n")).then(() => alert("스택 CSV(트럭·비고 포함)가 클립보드에 복사되었습니다."));
             };
 
             loadStackFromStorage();
