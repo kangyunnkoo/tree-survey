@@ -405,7 +405,7 @@
         .btn-popup-delete { height: 34px; padding: 0 11px; border: none; border-radius: 7px; background: #fee2e2; color: #991b1b; font-size: 12px; font-weight: 700; cursor: pointer; }
         .btn-popup-cancel { height: 34px; padding: 0 11px; border: 1px solid #cbd5e1; border-radius: 7px; background: #ffffff; color: #475569; font-size: 12px; font-weight: 700; cursor: pointer; }
 
-        /* 원번호 배지 + 오른쪽 (주수) + 비고 뱃지 */
+        /* 원번호 배지 + 오른쪽 (주수) */
         .tree-badge-wrap {
             position: relative;
             display: inline-flex;
@@ -437,40 +437,6 @@
             box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
             line-height: 1.1;
             pointer-events: none;
-        }
-        .tree-memo-badge {
-            margin-left: 2px;
-            padding: 1px 4px;
-            border-radius: 4px;
-            font-size: 9px;
-            font-weight: 800;
-            color: #78350f;
-            background-color: #fef3c7;
-            border: 1px solid #f59e0b;
-            line-height: 1.1;
-            pointer-events: none;
-        }
-        .tree-memo-tooltip {
-            display: none;
-            position: absolute;
-            left: 50%;
-            bottom: calc(100% + 6px);
-            transform: translateX(-50%);
-            z-index: 20;
-            max-width: 220px;
-            padding: 5px 8px;
-            border-radius: 6px;
-            background: rgba(15, 23, 42, 0.95);
-            color: #fef3c7;
-            font-size: 11px;
-            font-weight: 600;
-            white-space: normal;
-            word-break: break-word;
-            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
-            pointer-events: none;
-        }
-        .tree-badge-wrap.has-memo:hover .tree-memo-tooltip {
-            display: block;
         }
         .truck-marker-badge {
             display: inline-flex;
@@ -727,18 +693,18 @@
             const TRUCK_STORAGE_KEY = "tree_work_truck_loc_" + masterScopeKey;
 
             let sendStack = [];
-            let truckLocation = null; // { master_id, no, label, memo, lat, lng, saved_at }
+            let truckLocation = null;
             let overlays = [];
             let truckOverlay = null;
             let routePolyline = null;
             let isRouteLineVisible = true;
             let isZoomed2x = false;
-            let mapTypeMode = "roadmap"; // "roadmap" | "hybrid"
+            let mapTypeMode = "roadmap";
             let markerSizePx = 20;
             let isSettingsOpen = false;
             let isStackDrawerOpen = false;
 
-            let popupMode = "edit"; // "edit" | "create"
+            let popupMode = "edit";
             let activePopupTreeId = null;
             let activePopupFinished = false;
             let isPickingLocation = false;
@@ -942,7 +908,6 @@
                         latRaw = colIdx.lat >= 0 ? parseFloat(row[colIdx.lat]) : NaN;
                         lngRaw = colIdx.lng >= 0 ? parseFloat(row[colIdx.lng]) : NaN;
                         finishedVal = colIdx.finished >= 0 ? parseBooleanValue(row[colIdx.finished]) : false;
-                        // 기존 CSV에 memo/note 헤더가 없으면 빈 문자열로 처리
                         memoVal = colIdx.memo >= 0 ? String(row[colIdx.memo] ?? "").trim() : "";
                         rowMaster = colIdx.master_id >= 0 ? normalizeMasterId(row[colIdx.master_id]) : "";
                     } else {
@@ -1586,10 +1551,9 @@
                     const pos = new kakao.maps.LatLng(lat, lng);
                     validCoords.push(pos);
                     const qtyVal = parseInt(item.quantity, 10) || 1;
-                    const memoText = String(item.memo || "").trim();
 
                     const wrap = document.createElement("div");
-                    wrap.className = memoText ? "tree-badge-wrap has-memo" : "tree-badge-wrap";
+                    wrap.className = "tree-badge-wrap";
                     wrap.addEventListener("click", (e) => {
                         e.stopPropagation();
                         window.openTreeActionPopup(item);
@@ -1612,25 +1576,11 @@
                     wrap.appendChild(badge);
                     wrap.appendChild(qtyLabel);
 
-                    if (memoText) {
-                        const memoBadge = document.createElement("span");
-                        memoBadge.className = "tree-memo-badge";
-                        memoBadge.textContent = "메모";
-
-                        const memoTooltip = document.createElement("div");
-                        memoTooltip.className = "tree-memo-tooltip";
-                        memoTooltip.textContent = memoText;
-
-                        wrap.appendChild(memoBadge);
-                        wrap.appendChild(memoTooltip);
-                    }
-
                     overlays.push(new kakao.maps.CustomOverlay({
                         position: pos, content: wrap, xAnchor: 0.5, yAnchor: 0.5, zIndex: 4, map: map
                     }));
                 });
 
-                // 트럭과 1번 수목 사이에는 동선을 그리지 않고 수목 번호순으로만 연결
                 if (isRouteLineVisible && validCoords.length >= 2) {
                     routePolyline = new kakao.maps.Polyline({
                         path: validCoords,
