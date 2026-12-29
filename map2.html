@@ -79,7 +79,7 @@
             display: block;
         }
 
-        /* 우측 상단 컨트롤: [설정 아이콘] [현재위치 아이콘] [스택 정보] */
+        /* 우측 상단 컨트롤 */
         #top-right-controls {
             position: absolute;
             top: 10px;
@@ -719,13 +719,26 @@
                 if (btn) {
                     btn.classList.toggle("truck-active", isPickingTruckLocation);
                     btn.textContent = isPickingTruckLocation ? "대기중" : "지정";
-                    btn.disabled = isHybrid;
+                    btn.disabled = false;
                 }
                 if (popupBtn) {
                     popupBtn.classList.toggle("active", isPickingTruckLocation);
                     popupBtn.textContent = isPickingTruckLocation ? "지도 클릭 대기중..." : "지도에서 위치 찍기";
                     popupBtn.disabled = isHybrid;
                     popupBtn.title = isHybrid ? "항공사진 모드에서는 위치 찍기가 비활성화됩니다." : "";
+                }
+            }
+
+            function hidePickGuideBanner() {
+                const banner = document.getElementById("pick-guide-banner");
+                if (banner) banner.classList.remove("open");
+            }
+
+            function showPickGuideBanner(text) {
+                const banner = document.getElementById("pick-guide-banner");
+                if (banner) {
+                    banner.textContent = text;
+                    banner.classList.add("open");
                 }
             }
 
@@ -740,7 +753,9 @@
                     isHidingPopupForLocationPick = false;
                     isHidingTruckPopupForPick = false;
                     isPickingTruckLocation = false;
-                    setPickLocationMode(false);
+                    isPickingLocation = false;
+                    mapContainer.classList.remove("picking-location");
+                    hidePickGuideBanner();
                     if (wasTreePick && activePopupTreeId !== null) {
                         document.getElementById("tree-action-popup").classList.add("open");
                     }
@@ -1093,21 +1108,16 @@
                 isPickingLocation = Boolean(active);
                 mapContainer.classList.toggle("picking-location", isPickingLocation || isPickingTruckLocation);
                 const btn = document.getElementById("btn-pick-loc");
-                const banner = document.getElementById("pick-guide-banner");
                 if (btn) {
                     btn.classList.toggle("active", isPickingLocation);
                     btn.textContent = isPickingLocation ? "지도 클릭 대기중..." : "지도에서 위치 찍기";
                 }
-                if (banner) {
-                    if (isPickingLocation) {
-                        banner.textContent = "지도에서 새 위치를 터치하세요";
-                        banner.classList.add("open");
-                    } else if (isPickingTruckLocation) {
-                        banner.textContent = "지도에서 트럭 위치를 터치하세요";
-                        banner.classList.add("open");
-                    } else {
-                        banner.classList.remove("open");
-                    }
+                if (isPickingLocation) {
+                    showPickGuideBanner("지도에서 새 위치를 터치하세요");
+                } else if (isPickingTruckLocation) {
+                    showPickGuideBanner("지도에서 트럭 위치를 터치하세요");
+                } else {
+                    hidePickGuideBanner();
                 }
                 syncTruckPickButtonUI();
             }
@@ -1157,23 +1167,20 @@
                     alert("항공사진 모드에서는 건물 시차 오차를 막기 위해 위치 찍기가 비활성화됩니다. 일반지도로 전환해 주세요.");
                     return;
                 }
-                setPickLocationMode(false);
+                isPickingLocation = false;
+                isHidingPopupForLocationPick = false;
                 const nextActive = !isPickingTruckLocation;
                 isPickingTruckLocation = nextActive;
                 mapContainer.classList.toggle("picking-location", nextActive);
 
-                const banner = document.getElementById("pick-guide-banner");
                 const popup = document.getElementById("truck-edit-popup");
                 if (nextActive) {
                     isHidingTruckPopupForPick = true;
                     if (popup) popup.classList.remove("open");
-                    if (banner) {
-                        banner.textContent = "지도에서 트럭 위치를 터치하세요";
-                        banner.classList.add("open");
-                    }
+                    showPickGuideBanner("지도에서 트럭 위치를 터치하세요");
                 } else {
                     isHidingTruckPopupForPick = false;
-                    if (banner) banner.classList.remove("open");
+                    hidePickGuideBanner();
                     if (popup) popup.classList.add("open");
                 }
                 syncTruckPickButtonUI();
@@ -1196,26 +1203,32 @@
                     saved_at: new Date().toISOString()
                 };
                 saveTruckToStorage();
-                renderMapMarkersAndRoute();
-                updateBoardAndStackUI();
+                refreshAll();
                 window.closeTruckEditPopup();
             };
 
             window.toggleTruckLocationPick = function() {
                 if (mapTypeMode === "hybrid") {
-                    alert("항공사진 모드에서는 건물 시차 오차를 막기 위해 트럭 위치 지정이 비활성화됩니다. 일반지도로 전환해 주세요.");
-                    return;
+                    mapTypeMode = "roadmap";
+                    applyMapTypeMode();
                 }
-                isPickingTruckLocation = !isPickingTruckLocation;
+
+                const nextActive = !isPickingTruckLocation;
+                isPickingLocation = false;
+                isHidingPopupForLocationPick = false;
                 isHidingTruckPopupForPick = false;
-                if (isPickingTruckLocation) {
-                    setPickLocationMode(false);
+                isPickingTruckLocation = nextActive;
+
+                if (nextActive) {
                     window.closeTreeActionPopup();
-                    window.closeTruckEditPopup();
+                    document.getElementById("truck-edit-popup").classList.remove("open");
                     window.toggleSettingsPopover(false);
+                    showPickGuideBanner("지도에서 트럭 위치를 터치하세요");
                 } else {
-                    setPickLocationMode(false);
+                    hidePickGuideBanner();
                 }
+
+                mapContainer.classList.toggle("picking-location", isPickingTruckLocation);
                 syncTruckPickButtonUI();
             };
 
@@ -1228,8 +1241,7 @@
                 saveTruckToStorage();
                 setPickLocationMode(false);
                 window.closeTruckEditPopup();
-                renderMapMarkersAndRoute();
-                updateBoardAndStackUI();
+                refreshAll();
             };
 
             window.togglePickLocationMode = function() {
@@ -1239,7 +1251,6 @@
                 }
                 isPickingTruckLocation = false;
                 isHidingTruckPopupForPick = false;
-                syncTruckPickButtonUI();
                 const nextActive = !isPickingLocation;
                 setPickLocationMode(nextActive);
 
@@ -1442,7 +1453,7 @@
 
                 if (truckLocation && Number.isFinite(truckLocation.lat) && Number.isFinite(truckLocation.lng)) {
                     const truckPt = proj.containerPointFromCoords(new kakao.maps.LatLng(truckLocation.lat, truckLocation.lng));
-                    if (Math.hypot(truckPt.x - clickPt.x, truckPt.y - clickPt.y) <= Math.max(28, thresholdPx * 1.4)) {
+                    if (Math.hypot(truckPt.x - clickPt.x, truckPt.y - clickPt.y) <= Math.max(34, thresholdPx * 1.7)) {
                         return true;
                     }
                 }
@@ -1456,32 +1467,20 @@
 
             kakao.maps.event.addListener(map, "click", function(mouseEvent) {
                 const latLng = mouseEvent.latLng;
-                if (mapTypeMode === "hybrid") {
-                    if (isPickingLocation || isPickingTruckLocation) {
-                        const wasTruckPick = isHidingTruckPopupForPick;
-                        const wasTreePick = isHidingPopupForLocationPick;
-                        isHidingPopupForLocationPick = false;
-                        isHidingTruckPopupForPick = false;
-                        isPickingTruckLocation = false;
-                        setPickLocationMode(false);
-                        if (wasTreePick && activePopupTreeId !== null) {
-                            document.getElementById("tree-action-popup").classList.add("open");
-                        }
-                        if (wasTruckPick) {
-                            document.getElementById("truck-edit-popup").classList.add("open");
-                        }
-                    }
-                    return;
-                }
+
+                // 트럭 위치 지정 모드 최우선 처리
                 if (isPickingTruckLocation) {
                     const latVal = latLng.getLat();
                     const lngVal = latLng.getLng();
+
                     if (isHidingTruckPopupForPick) {
                         document.getElementById("truck-lat").value = latVal.toFixed(6);
                         document.getElementById("truck-lng").value = lngVal.toFixed(6);
                         isHidingTruckPopupForPick = false;
                         isPickingTruckLocation = false;
-                        setPickLocationMode(false);
+                        mapContainer.classList.remove("picking-location");
+                        hidePickGuideBanner();
+                        syncTruckPickButtonUI();
                         document.getElementById("truck-edit-popup").classList.add("open");
                     } else {
                         truckLocation = {
@@ -1494,14 +1493,27 @@
                             saved_at: new Date().toISOString()
                         };
                         isPickingTruckLocation = false;
-                        setPickLocationMode(false);
+                        mapContainer.classList.remove("picking-location");
+                        hidePickGuideBanner();
+                        syncTruckPickButtonUI();
                         saveTruckToStorage();
-                        renderMapMarkersAndRoute();
-                        updateBoardAndStackUI();
-                        window.openTruckEditPopup();
+                        refreshAll();
                     }
                     return;
                 }
+
+                if (mapTypeMode === "hybrid") {
+                    if (isPickingLocation) {
+                        const wasTreePick = isHidingPopupForLocationPick;
+                        isHidingPopupForLocationPick = false;
+                        setPickLocationMode(false);
+                        if (wasTreePick && activePopupTreeId !== null) {
+                            document.getElementById("tree-action-popup").classList.add("open");
+                        }
+                    }
+                    return;
+                }
+
                 if (isPickingLocation) {
                     document.getElementById("popup-lat").value = latLng.getLat().toFixed(6);
                     document.getElementById("popup-lng").value = latLng.getLng().toFixed(6);
@@ -1512,6 +1524,7 @@
                     }
                     return;
                 }
+
                 if (isNearExistingMarker(latLng)) return;
 
                 pendingNewCoord = { lat: latLng.getLat(), lng: latLng.getLng() };
@@ -1599,7 +1612,7 @@
             }
 
             function updateBoardAndStackUI() {
-                document.getElementById("stack-count").textContent = String(sendStack.length);
+                document.getElementById("stack-count").textContent = String(sendStack.length + (truckLocation ? 1 : 0));
                 let totalQty = 0, doneQty = 0;
                 const bySpecies = { "장송": { total: 0, done: 0 }, "조형수": { total: 0, done: 0 }, "반송": { total: 0, done: 0 } };
 
